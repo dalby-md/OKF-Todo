@@ -31,4 +31,6 @@ dotnet restore .\Okf-Todo.UiTests\Okf-Todo.UiTests.csproj
 
 The opt-in capture uses the existing UI-test fixture, real frontend, bridge, services, migrations and sample-data seeder. It creates and removes a temporary SQLite database and isolated preferences. It never opens the user's task database. The capture code is compiled only with `ScreenshotCapture=true`; normal test builds do not include it. No application behavior is changed. MCP applicability: none, because this change only creates listing artwork and an opt-in capture utility.
 
+The same run also captures `docs/images/okf-path.png`, the **Copy prompt** box from **Help → OKF layer** used in [AI assistants](../../ai-assistants.md). The temporary fixture's real paths include the capturing user's name, so the capture replaces the two path lines with the standard direct-installation paths for a user named `you`. The rest of the prompt is the application's own text.
+
 Review regenerated images before publishing, especially after UI changes. Sample deadlines follow the capture date. The app version comes from the checkout being captured; generating these assets does not publish a listing or change the application package.

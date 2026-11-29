@@ -147,4 +147,59 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator("[data-preference-section='database']").ClickAsync();
         await Capture("06-protect-your-local-work.png");
     }
+
+    // The isolated fixture runs from temporary folders whose paths include the
+    // capturing user's name. The two path lines are replaced with the standard
+    // direct-installation paths for a neutral user before the capture.
+    [Fact]
+    public async Task CaptureOkfPromptScreenshot()
+    {
+        var output = Environment.GetEnvironmentVariable("OKF_SCREENSHOT_OUTPUT")
+            ?? throw new InvalidOperationException("Set OKF_SCREENSHOT_OUTPUT to the screenshot directory.");
+        Directory.CreateDirectory(output);
+        await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks: true);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new()
+        {
+            Channel = "msedge", Headless = true
+        });
+        await using var context = await browser.NewContextAsync(new()
+        {
+            ViewportSize = new() { Width = 1600, Height = 900 },
+            DeviceScaleFactor = 1.5f, Locale = "en-GB", ColorScheme = ColorScheme.Light
+        });
+        await context.AddInitScriptAsync(BridgeAdapterScript);
+        var page = await context.NewPageAsync();
+        await page.GotoAsync($"{fixture.BaseUrl}/index.html");
+        await page.Locator("#task-list .task-row").First.WaitForAsync();
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.Locator("#task-selection-coachmark-dismiss").ClickAsync();
+
+        await page.Locator("#help-button").ClickAsync();
+        await page.Locator(".help-topic-button[data-help-topic='okf-layer']").ClickAsync();
+        var promptBlock = page.Locator("#help-content .help-copy-block").First;
+        await promptBlock.WaitForAsync();
+        await promptBlock.EvaluateAsync(@"(block, paths) => {
+            const code = block.querySelector('pre code');
+            const lines = code.textContent.split('\n');
+            const entry = lines.findIndex(line => line.startsWith('Use the OKF Todo context starting at:'));
+            const database = lines.findIndex(line => line.startsWith('Use this OKF Todo SQLite database:'));
+            if (entry < 0 || database < 0) throw new Error('The OKF prompt layout has changed.');
+            lines[entry + 1] = paths.entry;
+            lines[database + 1] = paths.database;
+            code.textContent = lines.join('\n');
+        }", new
+        {
+            entry = @"C:\Users\you\AppData\Local\Programs\Okf-Todo\okf\todo-database\index.md",
+            database = @"C:\Users\you\AppData\Local\Okf-Todo\okf-todo.db"
+        });
+        await promptBlock.ScrollIntoViewIfNeededAsync();
+        await page.Mouse.MoveAsync(1598, 898);
+        await page.EvaluateAsync("document.fonts.ready");
+        await page.WaitForTimeoutAsync(500);
+        await promptBlock.ScreenshotAsync(new()
+        {
+            Path = Path.Combine(output, "okf-path.png"), Animations = ScreenshotAnimations.Disabled
+        });
+    }
 }

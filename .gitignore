@@ -76,3 +76,6 @@ dist/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Playwright MCP browser logs
+.playwright-mcp/

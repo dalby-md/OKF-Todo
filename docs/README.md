@@ -31,6 +31,20 @@ other pages summarize it and link there instead of keeping another walkthrough.
 - [OKF database bundle](okf/todo-database/index.md): navigable schema and application semantics.
 - [Screenshot gallery](screenshots.md): current product illustrations.
 - [Worked example](source-to-plan.md): source material to a reviewed plan.
+- [Glossary](../GLOSSARY.md): the project's domain vocabulary.
+- Architecture decisions: [ADR 0001 rich text storage](adr-0001-rich-text-issue-storage.md),
+  [ADR 0002 automatic migrations](adr-0002-automatic-database-migrations.md) and
+  [ADR 0003 installed contract tests](adr-0003-installed-contract-tests.md).
+- [Release notes](release-notes/): one file per released version, used for
+  GitHub releases and the Store's "What's new".
+- [Installed contract tests: enable or disable](testing/installed-contract-tests.md)
+  and [their user stories](testing/installed-contract-test-user-stories.md).
+- [Waiting follow-up design](waiting-follow-up-design.md): a proposed, not yet
+  implemented follow-up date for waiting tasks (issue #5).
+- [Code-signing certificate documentation plan](code-signing-certificate-documentation-plan.md):
+  planned guide for obtaining and setting up the signing certificate.
+- [Agent instructions](agents/): issue tracker, triage labels and domain docs
+  for coding agents.
 
 ## Keeping the guides consistent
 

@@ -51,14 +51,15 @@ Glama. Keep that Glama badge: awesome-mcp-servers checks for it.
 | Where | Link | Shows | Update when | How |
 | --- | --- | --- | --- | --- |
 | AlternativeTo | [alternativeto.net/software/okf-todo](https://alternativeto.net/software/okf-todo/about/) | Short description (the pitch), full description, features, alternatives, video | The pitch or features change | Contribute → Edit / Update Information. Edits wait for moderation. The pitch was submitted on 28 November 2026. The retired video still needs removing. |
+| Dansk Tech Stack | [dansktechstack.dk](https://dansktechstack.dk/) | Name, project-page link, Danish description and alternatives (Todoist, Microsoft To Do). Not shown on the English version of the site. | The pitch or alternatives change | Listed since 15 October 2026 through [pull request #154](https://github.com/Boligforeningsweb/dansk-tech/pull/154). Update by pull request to `products.json` in `Boligforeningsweb/dansk-tech`; the description must be one or two sentences in Danish. This repository's `products.json` is a copy of the live entry. |
 | Product Hunt | [producthunt.com/products/okf-todo](https://www.producthunt.com/products/okf-todo) | Tagline (60-character short form) and description (pitch plus "Your data stays on your computer.") | The pitch changes; post updates for new videos or packages | Edit Product on the product page. |
 
 ## Articles and posts
 
 | Where | Link | Notes |
 | --- | --- | --- |
-| DEV: introduction | [OKF Todo: a free, open-source task manager with OKF and MCP](https://dev.to/soeredalby/okf-todo-a-free-open-source-task-manager-with-okf-and-mcp-a4n) | Corrected to MIT on 13 November 2026 |
-| DEV: walkthrough | [Picking up a failed deployment the next morning](https://dev.to/soeredalby/picking-up-a-failed-deployment-the-next-morning-with-okf-todo-5i3) | Links the sample data |
+| DEV: introduction | [OKF Todo: a free, open-source task manager with OKF and MCP](https://dev.to/soeredalby/okf-todo-a-free-open-source-task-manager-with-okf-and-mcp-a4n) | Corrected to MIT on 13 November 2026. Links the demonstration kit (`demonstratio-kit/README.md`), so keep that path. |
+| DEV: walkthrough | [Picking up a failed deployment the next morning](https://dev.to/soeredalby/picking-up-a-failed-deployment-the-next-morning-with-okf-todo-5i3) | Links the MCP server guide |
 | LinkedIn | [Introduction post](https://www.linkedin.com/posts/sdalby_codex-activity-7493181791499907072-Xhwk) | On hold |
 | Reddit | [r/localfirst](https://www.reddit.com/r/localfirst/comments/1vmm0ln/offline_todo_app_designed_to_work_directly_with/) · [r/ShowYourProduct](https://www.reddit.com/r/ShowYourProduct/comments/1wslb45/free_and_open_source_a_local_todo_manager/) · [r/opensourcealternative, 3 Oct](https://www.reddit.com/r/opensourcealternative/comments/1wwwasv/free_and_open_source_a_local_todo_manager/) · [r/opensourcealternative, 8 Oct](https://www.reddit.com/r/opensourcealternative/comments/1x0l3mu/free_and_open_source_a_local_todo_manager/) · [r/foss](https://www.reddit.com/r/foss/comments/1x0wkvs/free_and_open_source_a_local_todo_manager/) | Older posts; reply only with concrete updates |
 | YouTube | [Excel-to-tasks video](https://youtu.be/cXIRZgOagrA) | Retired on 22 November 2026; unlist or remove it |

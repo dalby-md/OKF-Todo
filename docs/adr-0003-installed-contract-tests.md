@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted. The `Okf-Todo.InstalledContractTests` project implements this decision; Milestone 15 in the implementation plan records which cases exist.
 
 ## Context
 

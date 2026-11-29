@@ -4,7 +4,7 @@ This demonstration uses fictional work notes. It is a new example of the workflo
 
 For a short explanation before running the example, read [From Excel notes to a task plan](../docs/source-to-plan.md). This page is the detailed reproduction guide.
 
-The first viewing copy of this demonstration was retired on 2026-11-22: it replayed planning and approval and showed the frontend in a browser test host instead of a native run. Its files remain under [video](video/transcript.md) for reference. A replacement should record a real run in the installed desktop application with a live assistant session.
+A first video of this demonstration was retired on 2026-11-22: it replayed planning and approval and showed the frontend in a browser test host instead of a native run. A replacement should record a real run in the installed desktop application with a live assistant session.
 
 ## Files
 
@@ -132,44 +132,15 @@ To demonstrate progress, add the comment `Demo review: source notes checked agai
 
 Close the demo normally afterward. Your usual shortcut opens your normal database again. Temporary demo files may remain for recording or follow-up; no deletion or reset is part of this walkthrough.
 
-## Recording outline
-
-Record the real run after the workflow has passed review. Keep a visible caption saying **Fictional example**.
-
-| Approximate time | Show |
-| --- | --- |
-| 0–10 seconds | Excel notes: related work, repetition, and missing details |
-| 10–20 seconds | Help's actual file paths and Copy prompt |
-| 20–40 seconds | Codex's proposed tasks and explanation of the grouping |
-| 40–55 seconds | Human review and the explicit decision/correction |
-| 55–75 seconds | Approval, save, and read-back verification |
-| 75–90 seconds | The actual tasks in OKF Todo and the review comment |
-
-These are editorial targets, not measured execution times. If waiting is cut or sped up, label that edit. Do not replace real results with a prepared answer. Add screenshot input as a later example after this Excel-only run works. No screenshot or Microsoft To Do migration claim is established by this first sample.
-
 ## Run record
 
-The [2026-09-27 technical rehearsal](rehearsal-2026-09-27.md) passed source reading, Help Copy prompt, approved saving, complete read-back, and frontend/comment checks. The native desktop run and recording remain pending. The browser frontend displayed Markdown as literal text; investigate this before recording.
+The [2026-09-27 technical rehearsal](rehearsal-2026-09-27.md) passed source reading, Help **Copy prompt**, approved saving, complete read-back, and a review comment. Codex saved the [approved plan](proposed-plan.md) as tasks 1 and 2 in an isolated, initially empty database, and the [saved-result evidence](evidence/saved-result.json) matches the proposal.
 
-- Run date: 2026-09-27.
-- Application: installed 1.0.0+128431ed76ed0e7434bf2b805bf808a0477bb264 command executable; current checkout frontend in a temporary browser harness. Full revisions and limitations are in the report.
-- Assistant and tools: Codex, local file access, installed application command adapter, browser automation.
-- Access route: CLI for task saves and read-back; real frontend bridge for the review comment.
-- Database: isolated promotion-demo.db under artifacts/promotion-rehearsal/OkfTodoPromotionDemo-20260927; initially empty.
-- Proposal: [exact plan](proposed-plan.md), approved by Søren with “I approve”; no content corrections.
-- Saved task IDs: 1 and 2. [Final evidence](evidence/saved-result.json).
-- Limitations: browser harness instead of native desktop; different installed/frontend revisions; expected outcome already known; Markdown presentation issue.
-- Recording/public link: not recorded or published.
+Limitations: the frontend ran in a browser test host instead of the native desktop application, the installed and frontend revisions differed, the expected outcome was already known, and the test frontend showed Markdown as literal text. The report has the full revisions and evidence.
 
-- [x] Confirm separate, initially empty database through Help and read-only inspection. Evidence: technical rehearsal report; Help checked through the real frontend in a browser harness.
-- [x] Analyze workbook without task writes. Evidence: source-notes.json and proposed-plan.md; this conversation already knew the expected outcome.
-- [x] Review final proposal and record the human decision. Explicit approval recorded in the proposal and report.
-- [x] Explicitly approve and save the exact proposal. Tasks 1 and 2.
-- [x] Read back and compare all saved fields and checklist/waiting state. Final evidence comparison passed.
-- [x] Inspect both tasks through the real frontend in a browser harness and verify the review comment through CLI.
-- [ ] Repeat the inspection in the native released desktop app; resolve or explain Markdown presentation.
-- [ ] Record the real workflow and review it before publication.
+Still open:
 
-Preparation validation: the workbook was rendered and visually inspected, and all six exported source records were read back and compared with the authored records. This does not validate a save to OKF Todo. This example adds no application or MCP behavior; it uses existing Help and access routes.
+- Repeat the inspection in the released desktop application, and resolve or explain the Markdown display.
+- Record the real workflow and review it before publication.
 
-[Reproduce the promotion video and rehearsal](../tools/promotion-demo/README.md).
+The workbook was rendered and visually inspected, and all six exported source records were compared with the authored records. This example adds no application or MCP behavior; it uses the existing Help and access routes.
