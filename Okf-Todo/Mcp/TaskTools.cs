@@ -132,7 +132,7 @@ public static class TaskTools
                 contextTaskId),
             cancellationToken);
 
-    [McpServerTool(Name = "task_update", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_update", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Replace the editable fields of an existing OKF Todo task. Call task_get first and pass every value that must be preserved; omitted optional fields are cleared.")]
     public static Task<TaskDetailDto> UpdateAsync(
         ApplicationCommandService commandService,
@@ -173,7 +173,7 @@ public static class TaskTools
                 taskListId),
             cancellationToken);
 
-    [McpServerTool(Name = "task_patch", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_patch", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Safely change only named editable task fields. The changes object may contain title, taskTypeCode, body, bodyFormatCode, taskPriorityCode, taskSourceCode, sourceReference, sourceUrl, deadline, activeWaitingForLabel, tags, owner, responsible, or taskListId. Explicit null clears a nullable field; omitted fields are preserved.")]
     public static async Task<TaskDetailDto> PatchAsync(
         ApplicationCommandService commandService,
@@ -190,7 +190,7 @@ public static class TaskTools
             cancellationToken);
     }
 
-    [McpServerTool(Name = "task_move_to_list", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_move_to_list", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Move one or more existing, non-Trash tasks to a concrete task list and record each move in the Timeline.")]
     public static Task<TaskListMoveResult> MoveToListAsync(
         ApplicationCommandService commandService,
@@ -203,7 +203,7 @@ public static class TaskTools
             new TaskListMoveRequest(taskIds, destinationListId),
             cancellationToken);
 
-    [McpServerTool(Name = "task_undo_list_move", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_undo_list_move", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Undo a task_move_to_list result. Pass the complete items array returned by that move.")]
     public static Task<TaskListMoveResult> UndoListMoveAsync(
         ApplicationCommandService commandService,

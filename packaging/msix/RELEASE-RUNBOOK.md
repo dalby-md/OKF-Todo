@@ -95,25 +95,22 @@ The prototype uses an isolated database and is not the Store artifact.
 
 Before every public Store submission, run the Windows App Certification Kit
 against the exact Store MSIX that will be uploaded. Run it from an elevated
-PowerShell window in an active user session:
+PowerShell window (Run as administrator) in an active user session, from the
+repository root:
 
 ```powershell
-$version = '1.0.0.0'
-$appCert = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
-$package = ".\artifacts\msix-store\output\Okf-Todo-$version-win-x64-store.msix"
-$reportDirectory = ".\artifacts\msix-store\wack\$version"
-$report = "$reportDirectory\Okf-Todo-$version-wack.xml"
-
-New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
-& $appCert reset
-& $appCert test -appxpackagepath $package -reportoutputpath $report
+.\packaging\msix\test-msix-store-wack.ps1 -Version 1.0.0.0
 ```
 
+The script checks that the window is elevated and that the kit and package
+exist, runs the test, and writes the report and a record beside it under
+`artifacts\msix-store\wack\<version>`. The record lists the MSIX version,
+source commit, App Certification Kit version, test date, result, and report
+path. The script exits with an error unless the result is a pass.
+
 Treat this as a release gate: do not upload the package unless the report says
-it passed. Record the MSIX version, source commit, App Certification Kit
-version, test date, pass/fail result, and report path in a text file beside the
-generated report. Keep the report and record under the ignored `artifacts`
-directory; summarize the pass in the release or repository history. If the
+it passed. Keep the report and record under the ignored `artifacts` directory;
+summarize the pass in the release or repository history. If the
 test fails, preserve the report, fix the package, increment the version when
 required, rebuild, and run the complete test again.
 

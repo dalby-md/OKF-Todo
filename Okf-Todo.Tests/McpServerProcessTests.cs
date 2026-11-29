@@ -172,6 +172,29 @@ public sealed class McpServerProcessTests
                 Assert.False(string.IsNullOrWhiteSpace(documented.Purpose));
             }
 
+            // MCP defines destructiveHint=false as "performs only additive updates".
+            // Only tools that add new records may be non-destructive writes.
+            var additiveWriteTools = advertisedTools
+                .Where(entry =>
+                {
+                    var annotations = entry.Value.GetProperty("annotations");
+                    return !annotations.GetProperty("readOnlyHint").GetBoolean()
+                        && !annotations.GetProperty("destructiveHint").GetBoolean();
+                })
+                .Select(entry => entry.Key)
+                .OrderBy(name => name, StringComparer.Ordinal);
+            Assert.Equal(
+                new[]
+                {
+                    "task_add_comment",
+                    "task_attachment_add",
+                    "task_checklist_add",
+                    "task_create",
+                    "task_list_create",
+                    "task_relationship_add"
+                },
+                additiveWriteTools);
+
             await SendAsync(process, new
             {
                 jsonrpc = "2.0",

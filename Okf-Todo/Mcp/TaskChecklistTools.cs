@@ -24,7 +24,7 @@ public static class TaskChecklistTools
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(commandService, "task.checklist.create", new TaskChecklistCreateRequest(taskId, text), cancellationToken);
 
-    [McpServerTool(Name = "task_checklist_update", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_checklist_update", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Replace the text of one checklist item.")]
     public static Task<IReadOnlyCollection<TaskChecklistItemDto>> UpdateAsync(
         ApplicationCommandService commandService,
@@ -34,7 +34,7 @@ public static class TaskChecklistTools
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(commandService, "task.checklist.update", new TaskChecklistUpdateRequest(taskId, checklistItemId, text), cancellationToken);
 
-    [McpServerTool(Name = "task_checklist_set_completed", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_checklist_set_completed", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Complete or reopen one checklist item.")]
     public static Task<IReadOnlyCollection<TaskChecklistItemDto>> SetCompletedAsync(
         ApplicationCommandService commandService,
@@ -44,7 +44,7 @@ public static class TaskChecklistTools
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(commandService, "task.checklist.complete", new TaskChecklistCompleteRequest(taskId, checklistItemId, isCompleted), cancellationToken);
 
-    [McpServerTool(Name = "task_checklist_reorder", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_checklist_reorder", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Replace checklist order. Supply every current checklist item ID exactly once.")]
     public static Task<IReadOnlyCollection<TaskChecklistItemDto>> ReorderAsync(
         ApplicationCommandService commandService,

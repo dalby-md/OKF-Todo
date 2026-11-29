@@ -7,7 +7,7 @@ namespace Photino.Okf_Todo.Mcp;
 [McpServerToolType]
 public static class TaskLifecycleTools
 {
-    [McpServerTool(Name = "task_complete", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = "task_complete", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Complete an active task and record the lifecycle transition in its Timeline.")]
     public static Task<TaskDetailDto> CompleteAsync(
         ApplicationCommandService commandService,
@@ -15,7 +15,7 @@ public static class TaskLifecycleTools
         CancellationToken cancellationToken = default) =>
         ExecuteTaskAsync(commandService, "task.complete", id, cancellationToken);
 
-    [McpServerTool(Name = "task_cancel", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = "task_cancel", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Cancel an active task and record the lifecycle transition in its Timeline.")]
     public static Task<TaskDetailDto> CancelAsync(
         ApplicationCommandService commandService,
@@ -23,7 +23,7 @@ public static class TaskLifecycleTools
         CancellationToken cancellationToken = default) =>
         ExecuteTaskAsync(commandService, "task.cancel", id, cancellationToken);
 
-    [McpServerTool(Name = "task_reopen", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = "task_reopen", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Reopen a completed or cancelled task as active.")]
     public static Task<TaskDetailDto> ReopenAsync(
         ApplicationCommandService commandService,
@@ -31,7 +31,7 @@ public static class TaskLifecycleTools
         CancellationToken cancellationToken = default) =>
         ExecuteTaskAsync(commandService, "task.reopen", id, cancellationToken);
 
-    [McpServerTool(Name = "task_set_starred", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_set_starred", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Star or unstar one task without changing its lifecycle state.")]
     public static Task<TaskDetailDto> SetStarredAsync(
         ApplicationCommandService commandService,
@@ -41,7 +41,7 @@ public static class TaskLifecycleTools
         McpToolExecutor.ExecuteAsync<TaskDetailDto>(
             commandService, "task.star.set", new TaskStarRequest(id, isStarred), cancellationToken);
 
-    [McpServerTool(Name = "task_bulk_set_starred", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_bulk_set_starred", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Star or unstar several non-Trash tasks in one operation.")]
     public static Task<TaskBulkActionResult> BulkSetStarredAsync(
         ApplicationCommandService commandService,
@@ -54,7 +54,7 @@ public static class TaskLifecycleTools
             new TaskBulkStarRequest(taskIds, isStarred),
             cancellationToken);
 
-    [McpServerTool(Name = "task_set_waiting", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = "task_set_waiting", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Set or replace the active waiting target while keeping the task active.")]
     public static Task<TaskDetailDto> SetWaitingAsync(
         ApplicationCommandService commandService,
@@ -64,7 +64,7 @@ public static class TaskLifecycleTools
         McpToolExecutor.ExecuteAsync<TaskDetailDto>(
             commandService, "task.waiting.add", new TaskWaitingForSaveRequest(id, label), cancellationToken);
 
-    [McpServerTool(Name = "task_clear_waiting", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = "task_clear_waiting", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Resolve and clear the task's active waiting target.")]
     public static Task<TaskDetailDto> ClearWaitingAsync(
         ApplicationCommandService commandService,
@@ -81,7 +81,7 @@ public static class TaskLifecycleTools
         McpToolExecutor.ExecuteAsync<TaskBulkActionResult>(
             commandService, "task.trash", new TaskIdsRequest(taskIds), cancellationToken);
 
-    [McpServerTool(Name = "task_restore_from_trash", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = "task_restore_from_trash", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Restore one or more tasks from Trash to normal views.")]
     public static Task<TaskBulkActionResult> RestoreFromTrashAsync(
         ApplicationCommandService commandService,

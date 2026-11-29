@@ -16,7 +16,7 @@ public static class TaskListTools
         McpToolExecutor.ExecuteAsync<TaskListDto>(
             commandService, "taskList.create", new TaskListCreateRequest(name), cancellationToken);
 
-    [McpServerTool(Name = "task_list_rename", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_list_rename", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Rename a concrete task list.")]
     public static Task<TaskListDto> RenameAsync(
         ApplicationCommandService commandService,
@@ -26,7 +26,7 @@ public static class TaskListTools
         McpToolExecutor.ExecuteAsync<TaskListDto>(
             commandService, "taskList.rename", new TaskListRenameRequest(id, name), cancellationToken);
 
-    [McpServerTool(Name = "task_list_reorder", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "task_list_reorder", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Replace manual task-list order. Supply every current list ID exactly once.")]
     public static Task<IReadOnlyCollection<TaskListDto>> ReorderAsync(
         ApplicationCommandService commandService,

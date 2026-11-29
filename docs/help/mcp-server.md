@@ -145,7 +145,7 @@ change anything until I approve the exact actions.
 
 After approval, MCP can add comments, create or update checklist items, complete or reopen checklist items, and create or remove typed task relationships. Relationship types use stable codes discovered through `task_relationship_options`.
 
-Comments are user notes. Lifecycle, checklist, attachment, relationship, and field changes continue to create the same automatic Timeline entries as changes made in the desktop application.
+Comments are user notes. Lifecycle, checklist, attachment, relationship, and field changes continue to create the same automatic Timeline entries as changes made in the desktop application. A body edit is logged as a change, but the Timeline does not keep the previous body text, so read the task before you approve a body change.
 
 ### Work with attachments deliberately
 
@@ -181,7 +181,15 @@ MCP deliberately does not permanently delete tasks, empty Trash, replace or rese
 
 ## Complete tool reference
 
-The mode indicates the effect declared by the MCP server. **Read** tools do not change OKF Todo. **Write** tools change data but are not classified as destructive. **Destructive** tools permanently remove content or perform a deletion-like action and deserve additional review. Moving a task to Trash is marked destructive even though it is reversible.
+The mode shows the effect the MCP server declares for each tool. It follows the MCP specification, where a tool counts as destructive unless it only adds something new.
+
+- **Read** tools do not change OKF Todo.
+- **Write** tools only add something new: a task, comment, checklist item, relationship, attachment, or list. They do not change or remove anything that already exists.
+- **Destructive, changes** tools replace, clear, reorder, or move existing values. Most everyday edits belong here, such as changing a priority, editing the body, renaming a list, or completing a task. Many can be reversed with another tool, but the earlier value is not always kept. For most fields the Timeline records the old and new value; for the body it records only that the text changed, not the previous text.
+- **Destructive, removes** tools permanently delete content.
+- **Destructive, reversible** marks moving tasks to Trash. Their content is kept and `task_restore_from_trash` brings them back.
+
+An MCP client may use these labels to decide when to ask before calling a tool. OKF Todo's own guidance asks for your approval before every write, whatever its label. Before you approve a destructive change, compare the current value with the proposed one.
 
 The application contract tests compare this reference with the tools advertised by the real stdio MCP server. Adding, removing, or renaming a tool without updating this section fails the test.
 
@@ -203,31 +211,31 @@ The application contract tests compare this reference with the tools advertised 
 | Tool | Mode | Purpose |
 | --- | --- | --- |
 | `task_create` | Write | Create an approved task using stable lookup codes and explicit or inferred list ownership. |
-| `task_patch` | Write | Change only named fields; omitted fields are preserved and explicit `null` clears a nullable field. |
-| `task_update` | Write | Replace every editable task field. Read first and preserve every value that should remain. |
-| `task_move_to_list` | Write | Move one or more non-Trash tasks to a concrete list and return move information. |
-| `task_undo_list_move` | Write | Undo a previous list move using the complete items returned by `task_move_to_list`. |
+| `task_patch` | Destructive, changes | Change only named fields; omitted fields are preserved and explicit `null` clears a nullable field. |
+| `task_update` | Destructive, changes | Replace every editable task field. Read first and preserve every value that should remain. |
+| `task_move_to_list` | Destructive, changes | Move one or more non-Trash tasks to a concrete list and return move information. |
+| `task_undo_list_move` | Destructive, changes | Undo a previous list move using the complete items returned by `task_move_to_list`. |
 
 ### Lifecycle, focus, and Trash
 
 | Tool | Mode | Purpose |
 | --- | --- | --- |
-| `task_complete` | Write | Complete an active task and record the transition. |
-| `task_cancel` | Write | Cancel an active task and record the transition. |
-| `task_reopen` | Write | Reopen a completed or cancelled task as active. |
-| `task_set_starred` | Write | Star or unstar one task. |
-| `task_bulk_set_starred` | Write | Star or unstar several non-Trash tasks together. |
-| `task_set_waiting` | Write | Set or replace the active waiting target while keeping the task active. |
-| `task_clear_waiting` | Write | Resolve and clear the active waiting target. |
+| `task_complete` | Destructive, changes | Complete an active task and record the transition. |
+| `task_cancel` | Destructive, changes | Cancel an active task and record the transition. |
+| `task_reopen` | Destructive, changes | Reopen a completed or cancelled task as active. |
+| `task_set_starred` | Destructive, changes | Star or unstar one task. |
+| `task_bulk_set_starred` | Destructive, changes | Star or unstar several non-Trash tasks together. |
+| `task_set_waiting` | Destructive, changes | Set or replace the active waiting target while keeping the task active. |
+| `task_clear_waiting` | Destructive, changes | Resolve and clear the active waiting target. |
 | `task_move_to_trash` | Destructive, reversible | Move tasks to Trash while preserving their content and lifecycle state. |
-| `task_restore_from_trash` | Write | Restore tasks from Trash to normal views. |
+| `task_restore_from_trash` | Destructive, changes | Restore tasks from Trash to normal views. |
 
 ### Comments and Timeline
 
 | Tool | Mode | Purpose |
 | --- | --- | --- |
 | `task_add_comment` | Write | Add an approved progress note or observation to a task Timeline. |
-| `task_delete_comment` | Destructive | Permanently delete one user comment; automatic history cannot be deleted. |
+| `task_delete_comment` | Destructive, removes | Permanently delete one user comment; automatic history cannot be deleted. |
 
 ### Checklists
 
@@ -235,10 +243,10 @@ The application contract tests compare this reference with the tools advertised 
 | --- | --- | --- |
 | `task_checklist_list` | Read | Read the ordered checklist and completion state for one task. |
 | `task_checklist_add` | Write | Append an approved checklist item. |
-| `task_checklist_update` | Write | Replace one checklist item's text. |
-| `task_checklist_set_completed` | Write | Complete or reopen one checklist item. |
-| `task_checklist_reorder` | Write | Replace checklist order using every current checklist item ID exactly once. |
-| `task_checklist_delete` | Destructive | Permanently delete one checklist item. |
+| `task_checklist_update` | Destructive, changes | Replace one checklist item's text. |
+| `task_checklist_set_completed` | Destructive, changes | Complete or reopen one checklist item. |
+| `task_checklist_reorder` | Destructive, changes | Replace checklist order using every current checklist item ID exactly once. |
+| `task_checklist_delete` | Destructive, removes | Permanently delete one checklist item. |
 
 ### Relationships
 
@@ -247,7 +255,7 @@ The application contract tests compare this reference with the tools advertised 
 | `task_relationship_options` | Read | Discover active relationship type codes and eligible target tasks. |
 | `task_relationship_list` | Read | Read all forward and reverse relationships for one task. |
 | `task_relationship_add` | Write | Add a typed relationship between two non-Trash tasks and log it on both. |
-| `task_relationship_delete` | Destructive | Permanently remove a relationship and log the removal on both tasks. |
+| `task_relationship_delete` | Destructive, removes | Permanently remove a relationship and log the removal on both tasks. |
 
 ### Attachments
 
@@ -256,16 +264,16 @@ The application contract tests compare this reference with the tools advertised 
 | `task_attachment_list` | Read | Read attachment names, types, sizes, descriptions, and IDs without file content. |
 | `task_attachment_get` | Read | Read one attachment as base64 content after inspecting its metadata. |
 | `task_attachment_add` | Write | Store an approved base64 attachment subject to the 25 MB file limit. |
-| `task_attachment_delete` | Destructive | Permanently remove one attachment from a task. |
+| `task_attachment_delete` | Destructive, removes | Permanently remove one attachment from a task. |
 
 ### Task-list organization
 
 | Tool | Mode | Purpose |
 | --- | --- | --- |
 | `task_list_create` | Write | Create a concrete task list with a unique name. |
-| `task_list_rename` | Write | Rename a concrete task list. |
-| `task_list_reorder` | Write | Replace manual list order using every current list ID exactly once. |
-| `task_list_delete` | Destructive | Delete a list, transactionally moving its tasks when a destination is required. |
+| `task_list_rename` | Destructive, changes | Rename a concrete task list. |
+| `task_list_reorder` | Destructive, changes | Replace manual list order using every current list ID exactly once. |
+| `task_list_delete` | Destructive, removes | Delete a list, transactionally moving its tasks when a destination is required. |
 
 <!-- MCP-TOOL-REFERENCE-END -->
 
