@@ -1,0 +1,80 @@
+# Where OKF Todo is listed
+
+This is the current inventory of every public place that describes OKF Todo,
+and how to keep each one accurate. Update it in the same change whenever a
+listing is added, changed, or removed. Dated history and outcomes are kept
+separately in the promotion plan's Log.
+
+Last checked: 29 November 2026.
+
+## The message
+
+Use the same words everywhere unless a site's length limit forces a shorter
+form.
+
+- **Headline:** Turn emails, notes and spreadsheets into tasks with your own AI assistant.
+- **Pitch:** OKF Todo is a free, open-source desktop task manager whose included
+  MCP server lets Claude Code, Codex and other compatible assistants propose
+  tasks and checklists that you approve before anything is saved.
+- **Short (60 characters):** Turn emails and notes into tasks with your own AI assistant
+- **Short (100 characters):** Local desktop task manager. AI assistants propose
+  tasks you approve before anything is saved.
+
+## Official pages
+
+| Where | Link | Shows | Update when | How |
+| --- | --- | --- | --- | --- |
+| Project page | [dalby.md/projects/okf-todo](https://dalby.md/projects/okf-todo) | Headline, pitch, install links, screenshot, structured data | The pitch, install links, or platforms change | DalbyWeb: `Services/PortfolioContentService.cs`, `Views/Projects/OkfTodo.cshtml`, `Models/SeoMetadata.cs` |
+| Release notes | [dalby.md/projects/okf-todo/releases](https://dalby.md/projects/okf-todo/releases) | Every release, newest first | Every release | DalbyWeb: add the release to `content/releases/okf-todo.json` |
+| Screenshot tour | [dalby.md/projects/okf-todo/screenshots](https://dalby.md/projects/okf-todo/screenshots) | Seven product screenshots | The interface changes noticeably | DalbyWeb: `Models/OkfTodoScreenshot.cs` and its images |
+| GitHub repository | [github.com/dalby-md/OKF-Todo](https://github.com/dalby-md/OKF-Todo) | README: headline, install links, MCP listings | The pitch or setup changes | `README.md` in this repository |
+| GitHub releases | [Releases](https://github.com/dalby-md/OKF-Todo/releases) | Installers and release notes | Every release | [Windows installer guide](installer-build-and-signing.md) |
+| Microsoft Store | [9PP5FM2933BR](https://apps.microsoft.com/detail/9PP5FM2933BR) | Store listing and package | Every Store release | [Store release runbook](../packaging/msix/RELEASE-RUNBOOK.md) |
+
+## MCP directories
+
+| Where | Link | Shows | Update when | How |
+| --- | --- | --- | --- | --- |
+| Official MCP Registry | [io.github.dalby-md/okf-todo](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.dalby-md/okf-todo) | 100-character description, website, repository, version 1.0.2. No package; links to the project page. | Every release | Bump `version` in `server.json`, then `mcp-publisher publish`. See step 7 of the [Store release runbook](../packaging/msix/RELEASE-RUNBOOK.md). The registry is in preview and may reset its data. |
+| Glama | [glama.ai/mcp/servers/dalby-md/OKF-Todo](https://glama.ai/mcp/servers/dalby-md/OKF-Todo) | Description, OKF Todo icon, categories, quality scores, release 0.1.0 | The description or build changes | Claimed by dalby-md. Edit under Admin → Listing. The build is configured under Admin → Dockerfile: it installs .NET 8 on Debian, publishes the app and starts it with `--mcp --database-path /data/okf-todo.db`. The Admin → Releases page has an auto-release option for new GitHub releases. |
+| awesome-mcp-servers | [Pull request #21100](https://github.com/punkpeye/awesome-mcp-servers/pull/21100) | One line under Workplace & Productivity, with the Glama badge | The pitch changes | Pull request from the `dalby-md/awesome-mcp-servers` fork. The list requires the Glama backlink in this repository's README. |
+
+The README's "Connect an MCP client" section links to the MCP Registry and
+Glama. Keep that Glama badge: awesome-mcp-servers checks for it.
+
+## Software directories
+
+| Where | Link | Shows | Update when | How |
+| --- | --- | --- | --- | --- |
+| AlternativeTo | [alternativeto.net/software/okf-todo](https://alternativeto.net/software/okf-todo/about/) | Short description (the pitch), full description, features, alternatives, video | The pitch or features change | Contribute → Edit / Update Information. Edits wait for moderation. The pitch was submitted on 28 November 2026. The retired video still needs removing. |
+| Product Hunt | [producthunt.com/products/okf-todo](https://www.producthunt.com/products/okf-todo) | Tagline (60-character short form) and description (pitch plus "Your data stays on your computer.") | The pitch changes; post updates for new videos or packages | Edit Product on the product page. |
+
+## Articles and posts
+
+| Where | Link | Notes |
+| --- | --- | --- |
+| DEV: introduction | [OKF Todo: a free, open-source task manager with OKF and MCP](https://dev.to/soeredalby/okf-todo-a-free-open-source-task-manager-with-okf-and-mcp-a4n) | Corrected to MIT on 13 November 2026 |
+| DEV: walkthrough | [Picking up a failed deployment the next morning](https://dev.to/soeredalby/picking-up-a-failed-deployment-the-next-morning-with-okf-todo-5i3) | Links the sample data |
+| LinkedIn | [Introduction post](https://www.linkedin.com/posts/sdalby_codex-activity-7493181791499907072-Xhwk) | On hold |
+| Reddit | [r/localfirst](https://www.reddit.com/r/localfirst/comments/1vmm0ln/offline_todo_app_designed_to_work_directly_with/) · [r/ShowYourProduct](https://www.reddit.com/r/ShowYourProduct/comments/1wslb45/free_and_open_source_a_local_todo_manager/) · [r/opensourcealternative, 3 Oct](https://www.reddit.com/r/opensourcealternative/comments/1wwwasv/free_and_open_source_a_local_todo_manager/) · [r/opensourcealternative, 8 Oct](https://www.reddit.com/r/opensourcealternative/comments/1x0l3mu/free_and_open_source_a_local_todo_manager/) · [r/foss](https://www.reddit.com/r/foss/comments/1x0wkvs/free_and_open_source_a_local_todo_manager/) | Older posts; reply only with concrete updates |
+| YouTube | [Excel-to-tasks video](https://youtu.be/cXIRZgOagrA) | Retired on 22 November 2026; unlist or remove it |
+
+## Feeds
+
+| Feed | Link | Carries |
+| --- | --- | --- |
+| dalby.md | [dalby.md/briefs/feed.xml](https://dalby.md/briefs/feed.xml) | Technical Briefs and OKF Todo releases |
+| GitHub releases | [releases.atom](https://github.com/dalby-md/OKF-Todo/releases.atom) | Every GitHub release |
+
+Both work in a feed reader without an account.
+
+## On each release
+
+1. Publish the GitHub release and, when applicable, the Store release.
+2. Add the release to DalbyWeb's `content/releases/okf-todo.json`, so the
+   release notes page and the dalby.md feed include it.
+3. Bump `version` in `server.json` and publish it to the MCP Registry.
+4. Check that Glama built and released the new version, or start a build under
+   Admin → Dockerfile.
+5. If the pitch, features, or platforms changed, update the project page, this
+   README, and the directory listings above, then update this file.

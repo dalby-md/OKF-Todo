@@ -122,6 +122,12 @@ Treat MCP as a broad secondary or primary way to use OKF Todo. Every new or chan
 - Do not mirror a UI control merely because it exists. Native dialogs, presentation-only behavior, application preferences, and environment-wide or irreversible maintenance operations may remain desktop-only unless a deliberate safe headless contract is designed.
 - A feature may be excluded from MCP only for a concrete reason such as being presentation-only, requiring native user interaction, lacking a safe headless contract, or creating disproportionate destructive risk. Record that reason in the implementation plan or task completion report. Never omit MCP consideration silently.
 
+## Public Listings
+
+- `docs/listings.md` is the inventory of every public place that describes OKF Todo: stores, registries, directories, articles, and feeds.
+- When a change adds, changes, or removes a public listing, or changes the pitch, features, platforms, or install links that listings describe, update `docs/listings.md` in the same change.
+- On each release, follow its "On each release" checklist, and report any listing that still needs a manual update.
+
 ## Development Approach
 
 - Use small vertical slices.

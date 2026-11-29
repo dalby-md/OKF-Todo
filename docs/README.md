@@ -20,6 +20,7 @@ other pages summarize it and link there instead of keeping another walkthrough.
 | Run browser tests | [UI tests](testing/ui-tests.md) |
 | Test an installed product | [Installed contract tests](../Okf-Todo.InstalledContractTests/README.md) |
 | Check native desktop behavior | [Interactive checks](testing/interactive-repository-check.md) |
+| Find or update OKF Todo's public listings | [Where OKF Todo is listed](listings.md) |
 
 ## Product and implementation references
 
