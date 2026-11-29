@@ -24,6 +24,34 @@ The package identity name and publisher are assigned by Partner Center. Do not
 rename or normalize them. The user-facing Store and Start-menu name remains
 **OKF Todo**.
 
+## Store listing values
+
+These are the agreed values for the Partner Center **Store listing** and
+**Properties** pages. Check every submission against them instead of trusting
+values copied from the previous one. winget shows several of them too, because
+`winget install okf-todo` installs through the Store.
+
+| Field | Value |
+| --- | --- |
+| Product name | OKF Todo |
+| Short title | OKF Todo |
+| Description (first two paragraphs) | Turn emails, notes and spreadsheets into tasks with your own AI assistant.<br><br>OKF Todo is a free, open-source desktop task manager whose included MCP server lets Claude Code, Codex and other compatible assistants propose tasks and checklists that you approve before anything is saved. |
+| Short description | Turn emails, notes and spreadsheets into tasks with your own AI assistant. OKF Todo is a free, open-source desktop task manager: assistants propose tasks and checklists, and nothing is saved until you approve. No account or subscription. |
+| Copyright and trademark info | Copyright (c) 2026 Søren Dalby |
+| Additional license terms | MIT License: https://github.com/dalby-md/OKF-Todo/blob/main/LICENSE |
+| Website | https://github.com/dalby-md/OKF-Todo |
+| Support contact | https://github.com/dalby-md/OKF-Todo/issues |
+| Privacy policy URL | https://github.com/dalby-md/OKF-Todo#data-and-privacy |
+| Category | Productivity |
+| Pricing | Free |
+| Screenshot | `docs/images/okf-todo-task-workspace.png`, with no private task data |
+| Store logo (1:1) | `docs/images/okf-todo-store-logo.png` |
+| What's new | The release notes for the submitted version, `docs/release-notes/v<version>.md` |
+
+The copyright line must match `LICENSE` exactly; MIT requires that notice to stay
+with every copy. The pitch and other listings are tracked in
+[Where OKF Todo is listed](../../docs/listings.md).
+
 ## Build the Store artifact
 
 Install Microsoft's lightweight Windows App Development CLI once:

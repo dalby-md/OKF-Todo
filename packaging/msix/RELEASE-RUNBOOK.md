@@ -133,8 +133,8 @@ required, rebuild, and run the complete test again.
    - **What's new in this version** describes user-visible changes;
    - use `docs/images/okf-todo-task-workspace.png` as the required current UI screenshot and confirm that it contains no private task data;
    - use `docs/images/okf-todo-store-logo.png` as the 1:1 Store logo;
-   - use `docs/release-notes/v1.0.0.md` as the source for the 1.0 **What's new** text;
-   - copyright, support URL, website, and privacy URL remain correct.
+   - use `docs/release-notes/v<version>.md` for the submitted version as the source for the **What's new** text;
+   - check copyright, license terms, website, support contact, privacy URL, category, and pricing against the [Store listing values](STORE.md#store-listing-values), and correct any that differ.
 7. Complete **Submission options**, including the `runFullTrust` explanation,
    useful certification notes, and manual publication after certification. Do
    not allow the Store submission to publish automatically for a coordinated
