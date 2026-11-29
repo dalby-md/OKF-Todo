@@ -35,3 +35,20 @@ jobs:
 
       - name: Validate the OKF bundle
         run: python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py docs/okf/todo-database
+
+      # Proves the check can fail: a copy of the bundle with one broken link
+      # must be rejected for exactly that link. The copy sits beside the real
+      # bundle so its links out of the bundle still resolve.
+      - name: Check that the validator rejects a broken link
+        run: |
+          copy=docs/okf/ci-broken-link
+          cp -r docs/okf/todo-database "$copy"
+          echo "[Missing table](missing-table.md)" >> "$copy/tables/task-items.md"
+          if python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py "$copy" > "$RUNNER_TEMP/broken.txt"; then
+            cat "$RUNNER_TEMP/broken.txt"
+            echo "::error::The validator accepted a bundle with a broken link."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/broken.txt"
+          grep -q "missing internal link missing-table.md" "$RUNNER_TEMP/broken.txt"
+          grep -q "Validation failed with 1 error(s)." "$RUNNER_TEMP/broken.txt"
