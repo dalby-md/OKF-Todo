@@ -71,7 +71,7 @@ Copy-Item -Recurse <backup>\skills "$env:USERPROFILE\.claude\skills"
 | Skill | What it does | Needs |
 | --- | --- | --- |
 | `dalby-writing` | Writes and proofreads Help, README files and release notes in the house style | Nothing |
-| `domain-modeling` | Keeps the glossary and ADRs in `docs` up to date | Nothing |
+| `domain-modeling` | Keeps the glossary (`GLOSSARY.md`) and ADRs in `docs` up to date | Nothing |
 | `grilling` | Stress-tests a plan or design | Nothing |
 | `grill-with-docs` | Grills you and writes ADRs and glossary entries as it goes. It only runs when you type `/grill-with-docs` | Nothing |
 | `excalidraw-skill` | Draws diagrams on a live Excalidraw canvas | Node.js and the `excalidraw` MCP server (section 4) |

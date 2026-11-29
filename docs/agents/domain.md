@@ -3,7 +3,7 @@
 This repository uses a single-context layout:
 
 - `GLOSSARY.md` at the repository root.
-- Architecture decision records under `docs/adr/`.
+- Architecture decision records in `docs/`, named `adr-NNNN-<topic>.md`.
 
 Before exploring the codebase, read the glossary and any ADRs relevant
 to the work. If they do not exist, proceed silently. Create them through
