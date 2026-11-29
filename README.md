@@ -74,7 +74,7 @@ The current architecture is deliberately simple and local-first.
 
 An open question is whether OKF Todo should remain that way or evolve toward optional multi-user/server functionality, for example with a .NET backend or another server-side database.
 
-Feedback on that direction is very welcome.
+[Join the project-direction discussion](https://github.com/dalby-md/OKF-Todo/discussions/12) and say what would make OKF Todo more useful to you.
 
 ## Product Highlights
 
