@@ -192,6 +192,26 @@ publication times and verify both public listings.
 5. Record the published MSIX version, publication date, source commit, and any
    certification notes in the release or repository history.
 
+### 7. Update the MCP Registry entry
+
+OKF Todo is listed in the official MCP Registry as
+`io.github.dalby-md/okf-todo`. The entry is described by `server.json` in the
+repository root. It has no package; it links to the dalby.md project page.
+
+1. Set `version` in `server.json` to the released version, for example `1.0.3`.
+2. From the repository root, run `mcp-publisher validate`, then
+   `mcp-publisher login github` if the stored sign-in has expired, then
+   `mcp-publisher publish`. Get `mcp-publisher` from the
+   [modelcontextprotocol/registry releases](https://github.com/modelcontextprotocol/registry/releases)
+   and check its SHA-256 against the release.
+3. Confirm the new version at
+   `https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.dalby-md/okf-todo`.
+
+The registry is in preview and may reset its data; if the entry is missing,
+publish it again. Also add the release to
+`content/releases/okf-todo.json` in DalbyWeb so its feed and release notes page
+include it.
+
 ## Common update scenarios
 
 ### Change only a screenshot or Store text

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.dalby-md/okf-todo",
+  "title": "OKF Todo",
+  "description": "Local desktop task manager. AI assistants propose tasks you approve before anything is saved.",
+  "websiteUrl": "https://dalby.md/projects/okf-todo",
+  "repository": {
+    "url": "https://github.com/dalby-md/OKF-Todo",
+    "source": "github"
+  },
+  "version": "1.0.2"
+}

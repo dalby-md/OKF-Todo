@@ -8,7 +8,7 @@ OKF Todo is a free, open-source desktop task manager for developers and support 
 
 [![OKF Todo task workspace showing checklist progress, attached files, and Timeline history for a failed deployment](docs/images/screenshots/04-keep-the-details-together.png)](docs/images/screenshots/04-keep-the-details-together.png)
 
-[Explore the screenshot gallery](docs/screenshots.md) · [Read the user guide](docs/help/using-okf-todo.md)
+[Explore the screenshot gallery](docs/screenshots.md) · [Read the user guide](docs/help/using-okf-todo.md) · [Release notes](https://dalby.md/projects/okf-todo/releases)
 
 <a id="ai-integration"></a>
 
@@ -173,6 +173,12 @@ checklists, relationships, attachments, reversible Trash, and task-list manageme
 See the [complete tool reference](docs/help/mcp-server.md#complete-tool-reference)
 for available operations and their safety boundaries. Prefer `task_patch` for
 partial changes; `task_update` deliberately replaces editable fields.
+
+The MCP server is listed in the
+[official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.dalby-md/okf-todo)
+as `io.github.dalby-md/okf-todo` and on Glama:
+
+[![dalby-md/OKF-Todo MCP server](https://glama.ai/mcp/servers/dalby-md/OKF-Todo/badges/score.svg)](https://glama.ai/mcp/servers/dalby-md/OKF-Todo)
 
 ## Back up and restore data
 
