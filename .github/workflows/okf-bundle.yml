@@ -1,0 +1,37 @@
+# Validates the OKF database bundle under docs/okf/todo-database: required
+# frontmatter, ISO-8601 timestamps, index entries, and every internal link.
+# Reproduce a failure locally with:
+#   python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py docs/okf/todo-database
+name: OKF bundle
+
+on:
+  push:
+    paths:
+      - "docs/okf/**"
+      - "docs/DATA_MODEL.md"
+      - ".agents/skills/compile-okf-context/scripts/validate_okf_bundle.py"
+      - ".github/workflows/okf-bundle.yml"
+  pull_request:
+    paths:
+      - "docs/okf/**"
+      - "docs/DATA_MODEL.md"
+      - ".agents/skills/compile-okf-context/scripts/validate_okf_bundle.py"
+      - ".github/workflows/okf-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate the OKF bundle
+        run: python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py docs/okf/todo-database

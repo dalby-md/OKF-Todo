@@ -20,6 +20,8 @@ Open **Help → OKF layer → Copy prompt** in the running app. The prompt inclu
 
 The [Open Knowledge Format (OKF)](docs/what-is-okf.md) instructions describe how to work with the task data. The optional MCP server and CLI commands let the assistant act through application services.
 
+[![OKF bundle](https://github.com/dalby-md/OKF-Todo/actions/workflows/okf-bundle.yml/badge.svg?branch=main)](https://github.com/dalby-md/OKF-Todo/actions/workflows/okf-bundle.yml) Every change to the [OKF database bundle](docs/okf/todo-database/index.md) is checked for valid structure and working links.
+
 OKF Todo is designed to help an [AI assistant with access to local tools](docs/ai-assistants.md) turn unstructured work into practical artifacts. Give Codex, Claude Code, or another compatible assistant a customer email thread, support transcript, meeting notes, diagnostic output, or similar source material and ask it to prepare an internal task, investigation plan, customer reply, handover, status update, or another useful artifact.
 
 The application is not dependent on AI. It also works as a traditional desktop To-Do application where you can create, organize, update, and complete tasks entirely through the user interface. No hosted account is required, and your data remains local. See [Using OKF Todo day to day](docs/help/using-okf-todo.md) for the complete end-user workflow.
