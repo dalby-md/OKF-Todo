@@ -27,9 +27,9 @@ For packaging/publish work:
 
 
 
-2. Prefer explicit publish commands, for example:
-
-  dotnet publish -c Release -r win-x64 --self-contained false
+2. Publish self-contained `win-x64` output. In OKF Todo, use `installer/build-installer.ps1`
+  and `packaging/msix/build-msix-store.ps1`, which already publish that way, rather than a
+  hand-written `dotnet publish` command.
 
 
 
@@ -41,7 +41,7 @@ For packaging/publish work:
 
 
 
-5. For TFS/Azure DevOps:
+5. For a CI or release pipeline (OKF Todo uses GitHub Actions under `.github/workflows`):
 
   - identify artifact staging folder
 

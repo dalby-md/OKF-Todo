@@ -103,7 +103,7 @@ Use `TaskItem` as the C# entity name instead of `Task` to avoid confusion with `
 - Keep `Okf-Todo/wwwroot/favicon.ico` synchronized with that source icon. It is the shared icon input for the .NET executable and Photino window, Inno Setup, and generated MSIX visual assets.
 - After changing the source icon, regenerate the multi-size ICO and verify the Release build, the Inno Setup installer icon, and the generated Microsoft Store/MSIX assets all use the updated mark.
 - Always use `C:\git\Okf-Todo\docs\images\okf-todo-task-workspace.png` (`docs/images/okf-todo-task-workspace.png` in the GitHub repository) for the Microsoft Store listing.
-- For every new release, try to update this screenshot so it accurately represents the current released task workspace.
+- For every new release, regenerate this screenshot with `docs/images/screenshots/capture.ps1` and check that it represents the current released task workspace.
 
 ## OKF Database Context
 
@@ -128,12 +128,15 @@ Treat MCP as a broad secondary or primary way to use OKF Todo. Every new or chan
 - When a change adds, changes, or removes a public listing, or changes the pitch, features, platforms, or install links that listings describe, update `docs/listings.md` in the same change.
 - On each release, follow its "On each release" checklist, and report any listing that still needs a manual update.
 
+## No Visitor Profiles
+
+- Never add anything to OKF Todo or its promotion that asks users or visitors to create a profile, sign up, or have their information stored: no email sign-ups, newsletters, analytics, cookies, or UTM and other tracking parameters. OKF Todo's message is local-first with no accounts.
+- Linking to GitHub Issues, Discussions, or release feeds is fine, even though posting on GitHub needs an account. Offer RSS/Atom feeds for following releases, not subscriptions.
+
 ## Development Approach
 
-- Use small vertical slices.
-- Do not implement schema, lifecycle, UI, attachments, tags, stakeholders, and relationships in one change.
+- Use small vertical slices: change one feature at a time rather than several in one change.
 - Keep local data portable.
-- Avoid introducing integrations before the local core works.
 
 ## Git Ownership
 
