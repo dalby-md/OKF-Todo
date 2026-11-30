@@ -179,20 +179,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator(".help-topic-button[data-help-topic='okf-layer']").ClickAsync();
         var promptBlock = page.Locator("#help-content .help-copy-block").First;
         await promptBlock.WaitForAsync();
-        await promptBlock.EvaluateAsync(@"(block, paths) => {
-            const code = block.querySelector('pre code');
-            const lines = code.textContent.split('\n');
-            const entry = lines.findIndex(line => line.startsWith('Use the OKF Todo context starting at:'));
-            const database = lines.findIndex(line => line.startsWith('Use this OKF Todo SQLite database:'));
-            if (entry < 0 || database < 0) throw new Error('The OKF prompt layout has changed.');
-            lines[entry + 1] = paths.entry;
-            lines[database + 1] = paths.database;
-            code.textContent = lines.join('\n');
-        }", new
-        {
-            entry = @"C:\Users\you\AppData\Local\Programs\Okf-Todo\okf\todo-database\index.md",
-            database = @"C:\Users\you\AppData\Local\Okf-Todo\okf-todo.db"
-        });
+        await ReplaceHelpPathsAsync(page);
         await promptBlock.ScrollIntoViewIfNeededAsync();
         await page.Mouse.MoveAsync(1598, 898);
         await page.EvaluateAsync("document.fonts.ready");
@@ -201,5 +188,112 @@ public sealed partial class NewTaskDialogUiTests
         {
             Path = Path.Combine(output, "okf-path.png"), Animations = ScreenshotAnimations.Disabled
         });
+    }
+
+    // Replaces the fixture's real OKF entry and database paths, which include the
+    // capturing user's name, with the standard direct-installation paths for a
+    // neutral user, everywhere in the open Help topic.
+    private static Task ReplaceHelpPathsAsync(IPage page) =>
+        page.Locator("#help-content").EvaluateAsync(@"(content, paths) => {
+            const code = content.querySelector('.help-copy-block pre code');
+            const lines = code.textContent.split('\n');
+            const entry = lines.findIndex(line => line.startsWith('Use the OKF Todo context starting at:'));
+            const database = lines.findIndex(line => line.startsWith('Use this OKF Todo SQLite database:'));
+            if (entry < 0 || database < 0) throw new Error('The OKF prompt layout has changed.');
+            const realEntry = lines[entry + 1].trim();
+            const realDatabase = lines[database + 1].trim();
+            const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                node.nodeValue = node.nodeValue.split(realEntry).join(paths.entry).split(realDatabase).join(paths.database);
+            }
+            if (content.textContent.includes(realEntry) || content.textContent.includes(realDatabase)) {
+                throw new Error('A real path is still visible in Help.');
+            }
+        }", new
+        {
+            entry = @"C:\Users\you\AppData\Local\Programs\Okf-Todo\okf\todo-database\index.md",
+            database = @"C:\Users\you\AppData\Local\Okf-Todo\okf-todo.db"
+        });
+
+    // Pictures for the OKF Todo project page on dalby.md. Not part of capture.ps1;
+    // run it on its own (see README.md) and copy the two files to DalbyWeb's
+    // wwwroot/images/okf-todo/ as task-workspace.png and ready-to-use-prompt-light.png.
+    [Fact]
+    public async Task CaptureDalbyProjectPageImages()
+    {
+        var output = Environment.GetEnvironmentVariable("OKF_SCREENSHOT_OUTPUT")
+            ?? throw new InvalidOperationException("Set OKF_SCREENSHOT_OUTPUT to the screenshot directory.");
+        Directory.CreateDirectory(output);
+        await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks: true);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new()
+        {
+            Channel = "msedge", Headless = true
+        });
+
+        // Workspace: 1455 x 1000 CSS pixels at 2.16 gives the page's 3143 x 2160 format.
+        await using (var context = await browser.NewContextAsync(new()
+        {
+            ViewportSize = new() { Width = 1455, Height = 1000 },
+            DeviceScaleFactor = 2.16f, Locale = "en-GB", ColorScheme = ColorScheme.Light
+        }))
+        {
+            await context.AddInitScriptAsync(BridgeAdapterScript);
+            var page = await context.NewPageAsync();
+            await page.GotoAsync($"{fixture.BaseUrl}/index.html");
+            await page.Locator("#task-list .task-row").First.WaitForAsync();
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await page.Locator("#task-selection-coachmark-dismiss").ClickAsync();
+            const string title = "Fix failed production deployment";
+            if (await page.Locator("#task-title").InputValueAsync() != title)
+                await page.Locator("#task-list .task-row").Filter(new() { HasText = title }).ClickAsync();
+            await page.WaitForFunctionAsync("title => document.querySelector('#task-title')?.value === title", title);
+            await page.Locator("#checklist-list input[type='checkbox']").First.WaitForAsync();
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await page.Mouse.MoveAsync(1453, 998);
+            await page.EvaluateAsync("document.fonts.ready");
+            await page.WaitForTimeoutAsync(700);
+            await AssertNoHorizontalPageOverflowAsync(page);
+            await page.ScreenshotAsync(new()
+            {
+                Path = Path.Combine(output, "task-workspace.png"), Animations = ScreenshotAnimations.Disabled
+            });
+        }
+
+        // Help showing the ready-to-use prompt, framed like the earlier picture.
+        await using (var context = await browser.NewContextAsync(new()
+        {
+            ViewportSize = new() { Width = 1600, Height = 1040 },
+            DeviceScaleFactor = 1.5f, Locale = "en-GB", ColorScheme = ColorScheme.Light
+        }))
+        {
+            await context.AddInitScriptAsync(BridgeAdapterScript);
+            var page = await context.NewPageAsync();
+            await page.GotoAsync($"{fixture.BaseUrl}/index.html");
+            await page.Locator("#task-list .task-row").First.WaitForAsync();
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            // The selection tip was dismissed in the workspace capture and stays dismissed.
+            var tip = page.Locator("#task-selection-coachmark-dismiss");
+            if (await tip.IsVisibleAsync())
+                await tip.ClickAsync();
+            await page.Locator("#help-button").ClickAsync();
+            await page.Locator(".help-topic-button[data-help-topic='okf-layer']").ClickAsync();
+            var promptBlock = page.Locator("#help-content .help-copy-block").First;
+            await promptBlock.WaitForAsync();
+            await ReplaceHelpPathsAsync(page);
+            // Start the visible part just above the paragraph that introduces the prompt.
+            await page.Locator("#help-content").EvaluateAsync(@"content => {
+                const block = content.querySelector('.help-copy-block');
+                const intro = block.previousElementSibling || block;
+                content.scrollTop += intro.getBoundingClientRect().top - content.getBoundingClientRect().top - 24;
+            }");
+            await page.Mouse.MoveAsync(1598, 1038);
+            await page.EvaluateAsync("document.fonts.ready");
+            await page.WaitForTimeoutAsync(500);
+            await page.Locator(".help-dialog").ScreenshotAsync(new()
+            {
+                Path = Path.Combine(output, "ready-to-use-prompt-light.png"), Animations = ScreenshotAnimations.Disabled
+            });
+        }
     }
 }

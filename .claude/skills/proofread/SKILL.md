@@ -8,7 +8,7 @@ description: Draft, rewrite and proofread prose in Søren's plain, concrete hous
 ## Reader and voice
 
 - Make the text understandable on the first reading.
-- Technical articles: write for a working developer with average, general experience who wants to build their skills and may not know the particular tool or its terms.
+- Technical articles: write for a developer who may not know the particular tool or its terms. For Technical Briefs, the reader is the one described in DalbyWeb's editorial guide.
 - End-user Help and general audiences: use the reader's task and vocabulary; assume no developer knowledge.
 - Be calm, direct and practical; write developer to developer in project announcements when that fits. No hype, sales language, vague claims or invented personal stories.
 - Keep the author's meaning, language (Danish or English) and spelling. Simplify without becoming patronising.
@@ -45,7 +45,7 @@ Read the result as someone meeting the subject for the first time: what does it 
 
 ## Repository notes
 
-- **DalbyWeb:** Technical Briefs also follow `docs/TECHNICAL-BRIEFS-EDITORIAL-GUIDE.md`, which wins on structure, sources and disclosure. Keep public URLs stable unless a route change is requested, and after site changes follow `AGENTS.md` and run the checks in `docs/development.md`.
+- **DalbyWeb** (the private repository behind dalby.md; these paths exist only there): Technical Briefs also follow `docs/TECHNICAL-BRIEFS-EDITORIAL-GUIDE.md`, which wins on structure, sources, disclosure and the reader. Keep public URLs stable unless a route change is requested, and after site changes follow `AGENTS.md` and run the checks in `docs/development.md`.
 - **OKF-Todo:** keep exact UI labels. Distinguish the assistant that interprets source material from the application that holds the tasks, and explain OKF as context and MCP as an optional action bridge. Follow `AGENTS.md` for the canonical Help files and their in-app synchronization.
 
-Master copy: DalbyWeb. Edits made in OKF-Todo are welcome and are pulled back into DalbyWeb before the next update.
+Master copy: the maintainer's private DalbyWeb repository. Edits made in OKF-Todo are welcome and are pulled back into the master before the next update.

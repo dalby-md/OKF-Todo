@@ -48,8 +48,10 @@ affects:
   server or say in the pull request why it stays desktop-only.
 - **Database changes:** include a reviewed EF Core migration and regenerate
   the OKF bundle in [docs/okf/todo-database](docs/okf/todo-database/index.md).
-  The [OKF bundle workflow](.github/workflows/okf-bundle.yml) checks it on
-  every pull request.
+  When a pull request changes the bundle, the
+  [OKF bundle workflow](.github/workflows/okf-bundle.yml) checks its structure
+  and links. It cannot tell whether the bundle still matches the database, so
+  regenerating it is part of the change.
 - **User data:** installing, updating or removing the app must never replace
   or delete a user's database.
 

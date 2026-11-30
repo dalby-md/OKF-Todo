@@ -14,9 +14,9 @@ Run the commands on this page from the repository root. See the
 | Goal | Script |
 | --- | --- |
 | Build an installer | `installer/build-installer.ps1` |
-| Build and publish the next GitHub alpha release | `installer/update_release_exe.ps1` |
+| Build and publish the next GitHub alpha release (refuses once a stable release exists, as v1.0.0 does) | `installer/update_release_exe.ps1` |
 | Publish an installer that is already built | `installer/publish-github-release.ps1` |
-| Run the build-and-release shortcut | `build_all.ps1` |
+| Run the alpha build-and-release shortcut (calls `update_release_exe.ps1`, so it refuses too) | `build_all.ps1` |
 
 `build-installer.ps1` also loads `packaging/packaging-safety.ps1`. The safety
 checks prevent a user database from being packaged or managed by the installer.

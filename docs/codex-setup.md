@@ -153,4 +153,4 @@ codex mcp list
 ```
 
 Then start a Codex session in the repository and ask it to list its skills and
-MCP servers. You should see the four repository skills in that list.
+MCP servers. You should see every repository skill from the table above in that list.

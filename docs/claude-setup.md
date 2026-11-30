@@ -138,4 +138,4 @@ claude mcp list
 ```
 
 Then start a session in the repository and ask Claude to list its active skills
-and MCP servers. You should see the four repository skills in that list.
+and MCP servers. You should see every repository skill from the table above in that list.

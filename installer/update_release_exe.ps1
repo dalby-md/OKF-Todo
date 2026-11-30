@@ -107,6 +107,24 @@ try {
         throw "Invalid release tag '$Tag'. Expected a tag such as v0.1.5-alpha."
     }
 
+    # This script publishes alpha releases and marks them as latest. Once a stable
+    # release exists, that would point the stable download link
+    # (releases/latest/download/Okf-Todo-win-x64-setup.exe) at an alpha build, and
+    # releases are immutable. Refuse, and use the coordinated release procedure.
+    if (-not $ReplaceExistingAsset) {
+        if ($null -eq $knownReleaseTags) {
+            Assert-GitHubCli
+            $knownReleaseTags = @(Get-GitHubReleaseTags)
+        }
+
+        $stableTags = @($knownReleaseTags | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' })
+        if ($stableTags.Count -gt 0) {
+            throw ("Stable releases exist ($($stableTags -join ', ')). This script would publish $Tag as " +
+                'the latest release and redirect the stable download link to an alpha build. Use the ' +
+                'coordinated release procedure in docs/installer-build-and-signing.md instead.')
+        }
+    }
+
     $major = [int]$tagMatch.Groups['major'].Value
     $minor = [int]$tagMatch.Groups['minor'].Value
     $patch = [int]$tagMatch.Groups['patch'].Value

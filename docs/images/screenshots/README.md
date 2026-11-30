@@ -33,4 +33,13 @@ The opt-in capture uses the existing UI-test fixture, real frontend, bridge, ser
 
 The same run also captures `docs/images/okf-path.png`, the **Copy prompt** box from **Help → OKF layer** used in [AI assistants](../../ai-assistants.md). The temporary fixture's real paths include the capturing user's name, so the capture replaces the two path lines with the standard direct-installation paths for a user named `you`. The rest of the prompt is the application's own text.
 
+Two further pictures for the OKF Todo page on dalby.md are captured separately, because they are not used in this repository: the workspace (3143 × 2160) and the Help window with the ready-to-use prompt. The same path replacement applies. From the repository root in PowerShell, with `$out` set to an empty folder:
+
+```powershell
+$env:OKF_SCREENSHOT_OUTPUT = $out
+dotnet test .\Okf-Todo.UiTests\Okf-Todo.UiTests.csproj -c Release -p:ScreenshotCapture=true --filter 'FullyQualifiedName~CaptureDalbyProjectPageImages'
+```
+
+Copy `task-workspace.png` and `ready-to-use-prompt-light.png` to `wwwroot/images/okf-todo/` in the dalby.md repository.
+
 Review regenerated images before publishing, especially after UI changes. Sample deadlines follow the capture date. The app version comes from the checkout being captured; generating these assets does not publish a listing or change the application package.
