@@ -71,7 +71,6 @@ Copy-Item -Recurse <backup>\skills "$env:USERPROFILE\.claude\skills"
 
 | Skill | What it does | Needs |
 | --- | --- | --- |
-| `dalby-writing` | The maintainer's personal copy of the house style. Not needed here: the repository's `proofread` skill holds the same rules | Nothing |
 | `domain-modeling` | Keeps the glossary (`GLOSSARY.md`) and ADRs in `docs` up to date | Nothing |
 | `grilling` | Stress-tests a plan or design | Nothing |
 | `grill-with-docs` | Grills you and writes ADRs and glossary entries as it goes. It only runs when you type `/grill-with-docs` | Nothing |

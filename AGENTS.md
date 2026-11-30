@@ -174,6 +174,9 @@ is a committed copy for Claude Code.
 - After every change under `.agents/skills`, run `.\tools\sync-claude-skills.ps1`
   in the same change.
 - Before finishing, confirm that `.\tools\sync-claude-skills.ps1 -Check` passes.
+- `proofread` is maintained in the DalbyWeb repository and copied here. Edits
+  here are welcome; the maintainer pulls them into DalbyWeb before the next
+  update.
 
 ## When Finishing A Task
 
