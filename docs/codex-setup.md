@@ -26,6 +26,7 @@ setup. The repository skills are:
 | `photino-diagnostics` | Build, startup, asset or messaging failures in the Photino app |
 | `photino-feature` | Adding or changing a desktop feature |
 | `photino-packaging` | Publishing and packaging release output |
+| `proofread` | Writing and proofreading Help, README files, release notes, and other prose in the house style |
 
 Mark the repository as trusted, so that Codex loads its project settings. Add
 this to `config.toml`, or accept the trust prompt the first time you open the
@@ -56,7 +57,7 @@ In `%USERPROFILE%\.codex\skills`:
 
 | Skill | What it does | Needs |
 | --- | --- | --- |
-| `dalby-writing` | Writes and proofreads Help, README files and release notes in the house style | Nothing |
+| `dalby-writing` | The maintainer's personal copy of the house style. Not needed here: the repository's `proofread` skill holds the same rules | Nothing |
 | `domain-modeling` | Keeps the glossary (`GLOSSARY.md`) and ADRs in `docs` up to date | Nothing |
 | `grilling` | Stress-tests a plan or design | Nothing |
 | `grill-with-docs` | Grills you and writes ADRs and glossary entries as it goes. It only runs when you ask for it by name | Nothing |

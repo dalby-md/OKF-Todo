@@ -160,6 +160,11 @@ read `docs/agents/triage-labels.md`.
 Use a single-context layout. Before exploring the codebase,
 read `docs/agents/domain.md`.
 
+### Writing
+
+For any prose, including end-user Help, README files, release notes,
+documentation, and listing text, use the repository's `proofread` skill.
+
 ### Repository skill copy
 
 `.agents/skills` is the source of truth for repository skills. `.claude/skills`
