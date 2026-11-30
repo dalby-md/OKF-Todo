@@ -1,0 +1,23 @@
+# Line endings. The repository stores text with LF. A Windows checkout normally
+# gets CRLF, following each machine's core.autocrlf; these rules make that
+# independent of machine settings where it matters.
+* text=auto
+
+# Windows-only scripts and installer files always use CRLF.
+*.ps1 text eol=crlf
+*.psd1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.iss text eol=crlf
+
+# Scripts that may run on Linux or macOS always use LF.
+*.sh text eol=lf
+*.py text eol=lf
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.ico binary
+*.xlsx binary
+*.msix binary
+*.exe binary
