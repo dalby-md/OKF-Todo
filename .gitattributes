@@ -21,3 +21,12 @@
 *.xlsx binary
 *.msix binary
 *.exe binary
+
+# GitHub language statistics. Bundled third-party libraries are not counted,
+# so the repository shows its own languages (C#, then the app's JS and CSS).
+Okf-Todo/wwwroot/tinymce/** linguist-vendored
+Okf-Todo/wwwroot/toastui/** linguist-vendored
+Okf-Todo/wwwroot/codemirror/** linguist-vendored
+Okf-Todo/wwwroot/js/jquery.min.js linguist-vendored
+Okf-Todo/wwwroot/js/select2.min.js linguist-vendored
+Okf-Todo/wwwroot/css/select2.min.css linguist-vendored
