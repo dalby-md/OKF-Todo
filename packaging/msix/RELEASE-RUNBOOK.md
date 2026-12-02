@@ -206,8 +206,8 @@ repository root. It has no package; it links to the dalby.md project page.
 
 The registry is in preview and may reset its data; if the entry is missing,
 publish it again. Also add the release to
-`content/releases/okf-todo.json` in DalbyWeb so its feed and release notes page
-include it.
+`content/releases/okf-todo.json` in the maintainer's private DalbyWeb
+repository, so the dalby.md feed and release notes page include it.
 
 ## Common update scenarios
 

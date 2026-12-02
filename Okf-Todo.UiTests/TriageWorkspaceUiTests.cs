@@ -79,11 +79,10 @@ public sealed partial class NewTaskDialogUiTests
             var taskId = await page.Locator("#task-list .task-row").First.GetAttributeAsync("data-task-id");
             var taskTitle = await page.Locator("#task-list .task-row-title").First.TextContentAsync();
             await page.Locator("#task-list .task-row").First.ClickAsync();
-            // The title is filled in before the rest of the task loads. The final load step
-            // re-renders the waiting field, so wait until the form is no longer busy.
-            await page.WaitForFunctionAsync(
-                "title => { const form = document.querySelector('#task-form'); return document.querySelector('#task-title')?.value === title && form && !form.hasAttribute('aria-busy'); }",
-                taskTitle);
+            // The title is filled in before the rest of the task loads, and the final load step
+            // re-renders the waiting field.
+            await WaitForAppIdleAsync(page);
+            Assert.Equal(taskTitle, await page.Locator("#task-title").InputValueAsync());
 
             Assert.True(await page.Locator("#waiting-clear-button").IsHiddenAsync());
             await page.Locator("#waiting-text").FillAsync("Temporary wait");
@@ -95,15 +94,17 @@ public sealed partial class NewTaskDialogUiTests
 
             await page.Locator("#waiting-text").FillAsync("External response");
             await page.Locator("#save-button").ClickAsync();
-            await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Saved'");
-            await page.WaitForFunctionAsync("() => document.querySelector('#task-list-title').textContent === 'Waiting'");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
+            Assert.Equal("Waiting", await page.Locator("#task-list-title").TextContentAsync());
 
             Assert.True(await page.Locator("#waiting-clear-button").IsVisibleAsync());
             await page.Locator("#waiting-clear-button").ClickAsync();
             Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
             Assert.Equal("Waiting", await page.Locator("#task-list-title").TextContentAsync());
             await page.Locator("#save-button").ClickAsync();
-            await page.WaitForFunctionAsync("() => document.querySelector('#task-list-title').textContent === 'Ready'");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Ready", await page.Locator("#task-list-title").TextContentAsync());
             Assert.Equal("", await page.Locator("#waiting-text").InputValueAsync());
             Assert.True(await page.Locator("#waiting-clear-button").IsHiddenAsync());
             Assert.Equal(taskId, await page.Locator(".task-row[aria-current='true']").GetAttributeAsync("data-task-id"));
@@ -264,8 +265,9 @@ public sealed partial class NewTaskDialogUiTests
     /// </summary>
     private static async Task WaitForFirstTaskLoadedAsync(IPage page)
     {
+        await WaitForAppIdleAsync(page);
         await page.Locator(".tox-tinymce").WaitForAsync();
-        await page.WaitForFunctionAsync(
-            "() => { const form = document.querySelector('#task-form'); return form && !form.hidden && !form.hasAttribute('aria-busy') && document.querySelector('#task-title')?.value; }");
+        Assert.False(await page.Locator("#task-form").IsHiddenAsync());
+        Assert.NotEqual("", await page.Locator("#task-title").InputValueAsync());
     }
 }

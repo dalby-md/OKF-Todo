@@ -219,7 +219,10 @@
   let dirtyTrackingSuppressions = 0
   let taskEditorLoadsInProgress = 0
   let taskEditorLoadGeneration = 0
+  let taskSelectionGeneration = 0
   let taskListLoadGeneration = 0
+  let appActivitiesInProgress = 0
+  let appIdleTimer = null
   let activeHelpTopic = 'using-okf-todo'
   let activePreferenceSection = 'appearance'
   let databaseStatus = {
@@ -285,7 +288,56 @@
     throw new Error('Photino message bridge is unavailable.')
   }
 
+  // <body data-app-idle="true"> means that no bridge request, task load, list reload, save
+  // or lifecycle action is in flight. UI tests wait for it after each action. A modal that
+  // is waiting for the user counts as idle.
+  // The attribute is set one timer tick after the last activity ends, so work that
+  // continues in promise callbacks never looks idle, and timers queued while finishing
+  // (such as the end of dirty-tracking suppression) have run first.
+  function beginAppActivity() {
+    appActivitiesInProgress += 1
+    window.clearTimeout(appIdleTimer)
+    appIdleTimer = null
+    document.body.removeAttribute('data-app-idle')
+
+    let hasEnded = false
+    return function endAppActivity() {
+      if (hasEnded) {
+        return
+      }
+
+      hasEnded = true
+      appActivitiesInProgress = Math.max(0, appActivitiesInProgress - 1)
+      if (appActivitiesInProgress > 0) {
+        return
+      }
+
+      window.clearTimeout(appIdleTimer)
+      appIdleTimer = window.setTimeout(function () {
+        appIdleTimer = null
+        if (appActivitiesInProgress === 0) {
+          document.body.setAttribute('data-app-idle', 'true')
+        }
+      }, 0)
+    }
+  }
+
+  async function trackAppActivity(work) {
+    const endAppActivity = beginAppActivity()
+    try {
+      return await work()
+    } finally {
+      endAppActivity()
+    }
+  }
+
   function sendBridgeMessage(type, payload) {
+    return trackAppActivity(function () {
+      return sendBridgeMessageNow(type, payload)
+    })
+  }
+
+  function sendBridgeMessageNow(type, payload) {
     const messageId = createMessageId()
     const timeoutMs = type === 'database.backup.create'
       || type === 'database.restore.prepare'
@@ -4524,8 +4576,13 @@
     cleanTaskSnapshot = null
     clearValidationState()
 
+    const emptyEditorHtml = '<div class="empty-editor">Select a task to edit the body.</div>'
     if (window.Editor && typeof window.Editor.destroy === 'function') {
-      window.Editor.destroy()
+      // The editor shows the placeholder once any editor that is still initializing has
+      // finished; replacing the host earlier would break that editor's initialization.
+      window.Editor.destroy(emptyEditorHtml)
+    } else {
+      $('#editor-host').html(emptyEditorHtml)
     }
 
     $('#task-status-label')
@@ -4558,7 +4615,6 @@
     $('#task-detail-context-menu-button').prop('hidden', true)
     closeTaskActionMenu()
     $('#editor-mode').prop('disabled', !lookups)
-    $('#editor-host').html('<div class="empty-editor">Select a task to edit the body.</div>')
     $('#comment-text').val('').removeClass('is-invalid')
     setCommentControlsEnabled(false)
     renderRelationships([])
@@ -5737,8 +5793,9 @@
       return
     }
 
-    await selectTask(firstTask.id)
-    focusTaskRow(firstTask.id)
+    if (await selectTask(firstTask.id)) {
+      focusTaskRow(firstTask.id)
+    }
   }
 
   async function setTaskStarred(taskId, isStarred) {
@@ -6080,8 +6137,10 @@
         return null
       }
 
-      return selectTask(taskId).then(function () {
-        focusTaskRow(taskId)
+      return selectTask(taskId).then(function (isSelected) {
+        if (isSelected) {
+          focusTaskRow(taskId)
+        }
       })
     }).catch(function (error) {
       setStatus(getErrorMessage(error, 'Could not load task'), 'error')
@@ -6177,7 +6236,7 @@
 
     const editorMode = modeCode === 'MARKDOWN' ? 'markdown' : 'html'
 
-    await window.Editor.initialize({
+    const isEditorCurrent = await window.Editor.initialize({
       mode: editorMode,
       selector: '#text-body',
       hostSelector: '#editor-host',
@@ -6194,6 +6253,10 @@
       onMarkdownEditTypeChanged: handleMarkdownEditTypeChanged,
       onShortcut: handleApplicationShortcut
     })
+    // A newer editor request replaced this one. That request owns the editor state.
+    if (!isEditorCurrent) {
+      return false
+    }
 
     if (typeof window.Editor.setHeight === 'function') {
       window.Editor.setHeight(preferredEditorHeight)
@@ -6203,7 +6266,7 @@
     isEditorReady = true
     setEditorHeightControlEnabled(true)
     applyCurrentTaskEditability()
-
+    return true
   }
 
   async function initializeEditorForTask(task) {
@@ -6212,11 +6275,10 @@
     const body = getEditorDisplayBody(task.body)
 
     if (modeCode === 'MARKDOWN' && storedModeCode === 'HTML') {
-      await initializeEditor(modeCode, '', body)
-      return
+      return initializeEditor(modeCode, '', body)
     }
 
-    await initializeEditor(modeCode, body, null)
+    return initializeEditor(modeCode, body, null)
   }
 
   function describeWaiting(waitingFor) {
@@ -6818,6 +6880,9 @@
   }
 
   async function renderTaskEditor(task) {
+    const endAppActivity = beginAppActivity()
+    // Opening a task directly also replaces any task selection that is still loading.
+    taskSelectionGeneration += 1
     const releaseDirtyTracking = suppressDirtyTracking()
     // Tell assistive technology (and UI tests) that the form is not ready until the
     // editor, relationships, checklist, attachments and timeline have all loaded.
@@ -6863,8 +6928,10 @@
       $('#editor-mode').prop('disabled', false)
       renderTaskHeaderAndActions(task)
 
-      await initializeEditorForTask(task)
-      if (isOutdated()) return
+      // A newer editor request (another task load, or the empty editor) supersedes this
+      // one; the editor then reports that it did not become the active editor.
+      const isEditorCurrent = await initializeEditorForTask(task)
+      if (isOutdated() || !isEditorCurrent) return
       isDirty = false
       setCleanTaskSnapshot()
       window.Editor.markClean()
@@ -6890,6 +6957,7 @@
       if (taskEditorLoadsInProgress === 0) {
         $('#task-form').removeAttr('aria-busy')
       }
+      endAppActivity()
     }
   }
 
@@ -6949,10 +7017,12 @@
     setStatus('Switching editor', 'ready')
 
     try {
-      if (targetModeCode === 'MARKDOWN') {
-        await initializeEditor('MARKDOWN', '', window.Editor.getHtml())
-      } else {
-        await initializeEditor('HTML', window.Editor.getHtml(), null)
+      const isEditorCurrent = targetModeCode === 'MARKDOWN'
+        ? await initializeEditor('MARKDOWN', '', window.Editor.getHtml())
+        : await initializeEditor('HTML', window.Editor.getHtml(), null)
+      // Another task load or the empty editor replaced the editor while it switched.
+      if (!isEditorCurrent) {
+        return
       }
 
       currentTask.bodyFormatCode = targetModeCode
@@ -6988,7 +7058,13 @@
     })
   }
 
-  async function loadTasks(options) {
+  function loadTasks(options) {
+    return trackAppActivity(function () {
+      return loadTasksNow(options)
+    })
+  }
+
+  async function loadTasksNow(options) {
     const keepSelection = options && options.keepSelection
     const selectFirst = options && options.selectFirst
     const revealTaskId = options && Number(options.revealTaskId)
@@ -7042,8 +7118,9 @@
           return null
         }
 
-        await selectTask(firstVisibleTask.id)
-        focusTaskRow(firstVisibleTask.id)
+        if (await selectTask(firstVisibleTask.id)) {
+          focusTaskRow(firstVisibleTask.id)
+        }
         return currentTask
       }
 
@@ -7061,13 +7138,25 @@
       clearTaskTransitionReveal(false)
     }
 
+    // When tasks are selected quickly, an older response can arrive after a newer one.
+    // Only the latest selection opens its task. Returns whether this selection opened it.
+    const selectionGeneration = ++taskSelectionGeneration
     const task = await sendBridgeMessage('task.get', {
       id
     })
+    if (selectionGeneration !== taskSelectionGeneration) {
+      return false
+    }
+
     await renderTaskEditor(task)
+    return true
   }
 
-  async function saveTask() {
+  function saveTask() {
+    return trackAppActivity(saveTaskNow)
+  }
+
+  async function saveTaskNow() {
     if (!currentTask) {
       return false
     }
@@ -7160,7 +7249,13 @@
     }
   }
 
-  async function runLifecycleAction(type) {
+  function runLifecycleAction(type) {
+    return trackAppActivity(function () {
+      return runLifecycleActionNow(type)
+    })
+  }
+
+  async function runLifecycleActionNow(type) {
     if (!currentTask || !currentTask.id) {
       return
     }
@@ -8724,6 +8819,7 @@
     bindModalFocusManagement()
     renderEmptyEditor()
 
+    const endStartupActivity = beginAppActivity()
     try {
       await waitForNextPaint()
       await loadLayoutPreference()
@@ -8736,6 +8832,8 @@
       scheduleEditorPreload()
     } catch (error) {
       showFatalError(error)
+    } finally {
+      endStartupActivity()
     }
   })
 })(jQuery)

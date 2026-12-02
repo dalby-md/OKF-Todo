@@ -426,7 +426,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=appearance-font-size",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         Assert.False(await page.EvaluateAsync<bool>("() => window.__firstRunModalWasVisible"));
         var htmlEditorBody = page.FrameLocator("#editor-host .tox-edit-area iframe").Locator("body");
         await htmlEditorBody.WaitForAsync();
@@ -460,7 +460,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator("#settings-close-button").ClickAsync();
 
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         Assert.Equal(
             "20px",
             await page.EvaluateAsync<string>("() => getComputedStyle(document.documentElement).fontSize"));
@@ -552,7 +552,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=function-key-shortcuts-{bodyFormatCode.ToLowerInvariant()}",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
 
         Assert.Equal("F1", await page.Locator("#help-button").GetAttributeAsync("aria-keyshortcuts"));
@@ -580,6 +580,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
         await FocusEditorAsync(page);
         await page.Keyboard.PressAsync("F3");
         await page.WaitForFunctionAsync("() => document.activeElement?.id === 'task-search'");
@@ -604,11 +605,13 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator("#task-title").FillAsync(updatedTitle);
         await FocusEditorAsync(page);
         await page.Keyboard.PressAsync("F8");
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Saved'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
         Assert.Contains("task.update", fixture.BridgeMessageTypes);
 
         await FocusEditorAsync(page);
         await page.Keyboard.PressAsync("F9");
+        await WaitForAppIdleAsync(page);
         await page.WaitForFunctionAsync(
             """
             () => document.querySelector('#task-read-only-title')?.textContent === 'Completed task — read only'
@@ -657,7 +660,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             WaitUntil = WaitUntilState.DOMContentLoaded
         });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
         Assert.Equal(
             $"/css/app.css?v={startupVersion}",
@@ -673,6 +676,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
 
         Assert.Equal(taskTitle, await page.Locator("#task-title").InputValueAsync());
         Assert.Equal(bodyFormatCode, await page.Locator("#editor-mode").InputValueAsync());
@@ -741,7 +745,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=task-title-rail-option-3",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
 
         const string taskTitle = "Prepare release readiness checklist";
@@ -752,6 +756,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
         if (await page.Locator("#task-selection-coachmark").IsVisibleAsync())
         {
             await page.Locator("#task-selection-coachmark-dismiss").ClickAsync();
@@ -857,7 +862,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=project-links",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
 
         var links = page.Locator(".app-brand-link");
         Assert.Equal(2, await links.CountAsync());
@@ -903,7 +908,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=end-user-help",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
 
         await page.Locator("#help-button").ClickAsync();
         await page.Locator("#help-overlay").WaitForAsync(new LocatorWaitForOptions
@@ -997,7 +1002,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=dark-help",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await page.EvaluateAsync(
             """
             () => {
@@ -1050,7 +1055,8 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=new-task-reveal-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list .task-row').length > 10");
+        await WaitForAppStartedAsync(page);
+        Assert.True(await page.Locator("#task-list .task-row").CountAsync() > 10);
         await page.Locator("#task-sort").SelectOptionAsync("TITLE_ASC");
         await page.WaitForFunctionAsync(
             "() => document.querySelector('#task-list')?.scrollHeight > document.querySelector('#task-list')?.clientHeight");
@@ -1065,6 +1071,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
 
         await page.WaitForFunctionAsync(
             """
@@ -1132,7 +1139,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=markdown-unsaved-task-switch-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
 
         async Task CreateTaskAsync(string title)
@@ -1144,6 +1151,7 @@ public sealed partial class NewTaskDialogUiTests
             {
                 State = WaitForSelectorState.Hidden
             });
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "expectedTitle => document.querySelector('#task-title')?.value === expectedTitle",
                 title);
@@ -1161,9 +1169,8 @@ public sealed partial class NewTaskDialogUiTests
             .Filter(new LocatorFilterOptions { HasText = targetTitle });
 
         await sourceRow.ClickAsync();
-        await page.WaitForFunctionAsync(
-            "expectedTitle => document.querySelector('#task-title')?.value === expectedTitle",
-            sourceTitle);
+        await WaitForAppIdleAsync(page);
+        Assert.Equal(sourceTitle, await page.Locator("#task-title").InputValueAsync());
         await page.Locator("#editor-host .CodeMirror").First.WaitForAsync();
         await page.EvaluateAsync(
             "value => window.Editor.load(value)",
@@ -1186,9 +1193,8 @@ public sealed partial class NewTaskDialogUiTests
         await targetRow.ClickAsync();
         await page.Locator("#unsaved-changes-overlay").WaitForAsync();
         await page.Locator("#unsaved-save-button").ClickAsync();
-        await page.WaitForFunctionAsync(
-            "expectedTitle => document.querySelector('#task-title')?.value === expectedTitle",
-            targetTitle);
+        await WaitForAppIdleAsync(page);
+        Assert.Equal(targetTitle, await page.Locator("#task-title").InputValueAsync());
         Assert.Contains("task.update", fixture.BridgeMessageTypes);
         Assert.Equal(changedMarkdown, await fixture.ReadTaskBodyAsync(sourceTitle));
     }
@@ -1214,7 +1220,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             WaitUntil = WaitUntilState.DOMContentLoaded
         });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
         Assert.Equal(
             "/css/app.css?v=ownership-fields-contract",
@@ -1228,6 +1234,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
 
         Assert.True(await page.Locator(".ownership-grid").IsHiddenAsync());
         Assert.True(await page.Locator(".owner-field").IsHiddenAsync());
@@ -1248,9 +1255,10 @@ public sealed partial class NewTaskDialogUiTests
         Assert.True(await page.Locator(".responsible-field").IsHiddenAsync());
 
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await page.Locator("#task-title").WaitForAsync();
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status').textContent === 'Loaded'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Loaded", await page.Locator("#save-status").TextContentAsync());
         Assert.False(await page.Locator(".owner-field").IsHiddenAsync());
         Assert.True(await page.Locator(".responsible-field").IsHiddenAsync());
 
@@ -1302,7 +1310,8 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator("#task-owner").FillAsync("North Support");
         await page.Locator("#task-responsible").FillAsync("Anna Jensen");
         await page.Locator("#save-button").ClickAsync();
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status').textContent === 'Saved'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
 
         await page.Locator("#task-search").FillAsync("north support");
         await page.Locator("#task-list .task-row").GetByText(taskTitle).WaitForAsync();
@@ -1323,8 +1332,9 @@ public sealed partial class NewTaskDialogUiTests
         Assert.False(await page.Locator(".responsible-field").IsHiddenAsync());
 
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status').textContent === 'Loaded'");
+        await WaitForAppStartedAsync(page);
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Loaded", await page.Locator("#save-status").TextContentAsync());
         Assert.True(await page.Locator(".owner-field").IsHiddenAsync());
         Assert.False(await page.Locator(".responsible-field").IsHiddenAsync());
 
@@ -1359,7 +1369,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=semantic-task-detail-slots",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
 
         const string taskTitle = "Review optional task details";
@@ -1370,6 +1380,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
 
         await OpenTaskDetailsPreferencesAsync(page);
         await page.Locator("#show-source-fields").CheckAsync();
@@ -1414,7 +1425,8 @@ public sealed partial class NewTaskDialogUiTests
                 .Select(index => $"<p>Review detail {index}: preserve this information for the finished task.</p>"));
         await page.EvaluateAsync("value => window.Editor.load(value)", longBody);
         await page.Locator("#save-button").ClickAsync();
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Saved'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
 
         await page.Locator("#complete-button").ClickAsync();
         await AssertCurrentTaskReadOnlyAsync(page, "Completed task — read only");
@@ -1481,7 +1493,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=lifecycle-destination-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
 
         const string taskTitle = "Lifecycle destination browser contract";
         await page.Locator("#new-task-button").ClickAsync();
@@ -1491,6 +1503,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
 
         var workspaceScrollPosition = await ReadWorkspaceScrollPositionAsync(page);
         await page.Locator("#complete-button").ClickAsync();
@@ -1608,7 +1621,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=final-task-editing-preference-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
 
         const string taskTitle = "Final task editing browser contract";
@@ -1619,6 +1632,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
+        await WaitForAppIdleAsync(page);
 
         await page.Locator("#complete-button").ClickAsync();
         await page.WaitForFunctionAsync(
@@ -1698,8 +1712,9 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=task-markdown-export-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await page.Locator(".task-view-rail-button[data-task-view='active']").ClickAsync();
+        await WaitForAppIdleAsync(page);
         await page.WaitForFunctionAsync(
             "() => document.querySelector('#task-list-title')?.textContent === 'Active'"
                 + " && !document.querySelector('#task-export-button')?.hidden");
@@ -1913,7 +1928,8 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=selection-header-discoverability",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list .task-row').length > 0");
+        await WaitForAppStartedAsync(page);
+        Assert.True(await page.Locator("#task-list .task-row").CountAsync() > 0);
         await page.Locator("#task-selection-coachmark").WaitForAsync();
 
         Assert.Equal("Select tasks", await page.Locator(".task-select-mode-label").TextContentAsync());
@@ -1931,7 +1947,8 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Contains("layout.preference.save", fixture.BridgeMessageTypes);
 
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list .task-row').length > 0");
+        await WaitForAppStartedAsync(page);
+        Assert.True(await page.Locator("#task-list .task-row").CountAsync() > 0);
         Assert.True(await page.Locator("#task-selection-coachmark").IsHiddenAsync());
 
         await page.Locator("#task-select-mode-button").ClickAsync();
@@ -1948,8 +1965,8 @@ public sealed partial class NewTaskDialogUiTests
         Assert.True(await page.Locator("#task-selection-bar").IsHiddenAsync());
 
         await page.Locator(".task-view-rail-button[data-task-view='all']").ClickAsync();
-        await page.WaitForFunctionAsync(
-            "() => !document.querySelector('#task-view-overflow-button')?.hidden");
+        await WaitForAppIdleAsync(page);
+        Assert.False(await page.Locator("#task-view-overflow-button").IsHiddenAsync());
         Assert.Equal("More", await page.Locator(".task-view-overflow-label").TextContentAsync());
 
         await page.SetViewportSizeAsync(430, 820);
@@ -1984,7 +2001,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v=view-wide-trash-actions-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await DismissFirstRunPromptAsync(page);
 
         const string selectedTitle = "Move selected task from Active";
@@ -2000,9 +2017,13 @@ public sealed partial class NewTaskDialogUiTests
             {
                 State = WaitForSelectorState.Hidden
             });
+            await WaitForAppIdleAsync(page);
+            // The dialog closes before the create has reloaded the lists and tasks and marked the
+            // editor clean, so the wait for idle above keeps the next New task click from
+            // overlapping that work.
+            Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
         }
-        await page.WaitForFunctionAsync(
-            "() => document.querySelectorAll('#task-list .task-row').length === 4");
+        Assert.Equal(4, await page.Locator("#task-list .task-row").CountAsync());
 
         Assert.True(await page.Locator("#task-view-overflow-button").IsHiddenAsync());
         await page.Locator("#task-search").FillAsync(selectedTitle);
@@ -2017,25 +2038,31 @@ public sealed partial class NewTaskDialogUiTests
             "Move all selected to Trash",
             await page.Locator("#task-bulk-trash").TextContentAsync());
         await page.Locator("#task-bulk-trash").ClickAsync();
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('#save-status')?.textContent === 'Task moved to Trash'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Task moved to Trash", await page.Locator("#save-status").TextContentAsync());
         Assert.Contains("task.trash", fixture.BridgeMessageTypes);
 
         await page.Locator("#task-undo-button").ClickAsync(new LocatorClickOptions { Force = true });
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('#save-status')?.textContent === 'Task restored'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Task restored", await page.Locator("#save-status").TextContentAsync());
         await page.Locator("#task-search").FillAsync("");
 
         foreach (var title in new[] { cancelledTitleOne, cancelledTitleTwo })
         {
             await page.Locator(".task-row").Filter(new LocatorFilterOptions { HasText = title }).ClickAsync();
-            await page.WaitForFunctionAsync(
-                "taskTitle => document.querySelector('#task-title')?.value === taskTitle",
-                title);
+            // The title appears before the editor has finished loading the task. Waiting for idle
+            // keeps Cancel from overlapping that load.
+            await WaitForAppIdleAsync(page);
+            Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
             await page.Locator("#cancel-button").ClickAsync();
-            await page.WaitForFunctionAsync(
-                "taskTitle => document.querySelector('#task-list-title')?.textContent === 'All' && document.querySelector('#task-title')?.value === taskTitle && document.querySelector('#complete-button')?.textContent === 'Reopen'",
-                title);
+            // The editor shows Reopen before the lifecycle action has reloaded the list and run its
+            // reveal step, which clears a search that would hide the changed task. Waiting for idle
+            // keeps the next search from being cleared by that step.
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("All", await page.Locator("#task-list-title").TextContentAsync());
+            Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
+            Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
+            Assert.Equal("Read only", await page.Locator("#save-status").TextContentAsync());
         }
 
         await page.Locator("#task-search").FillAsync(activeTitle);
@@ -2056,13 +2083,14 @@ public sealed partial class NewTaskDialogUiTests
             "all 2 cancelled tasks in All",
             await page.Locator("#confirmation-message").TextContentAsync());
         await page.Locator("#confirmation-confirm-button").ClickAsync();
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('#save-status')?.textContent === 'Tasks moved to Trash'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Tasks moved to Trash", await page.Locator("#save-status").TextContentAsync());
 
         await page.Locator("#task-search").FillAsync("");
         await page.Locator(".task-view-rail-button[data-task-view='trash']").DispatchEventAsync("click");
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('#task-list-title')?.textContent === 'Trash' && document.querySelectorAll('#task-list .task-row').length === 2");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Trash", await page.Locator("#task-list-title").TextContentAsync());
+        Assert.Equal(2, await page.Locator("#task-list .task-row").CountAsync());
         await page.Locator("#task-view-overflow-button").ClickAsync();
         Assert.Equal(0, await page.Locator("#task-view-move-starred").CountAsync());
         Assert.True(await page.Locator("#task-view-move-cancelled").IsHiddenAsync());
@@ -2226,6 +2254,7 @@ public sealed partial class NewTaskDialogUiTests
         string expectedTitle,
         string expectedLifecycleAction = "Reopen")
     {
+        await WaitForAppIdleAsync(page);
         await page.WaitForFunctionAsync(
             """
             ({ expectedTitle, expectedLifecycleAction }) => {
@@ -2259,9 +2288,10 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal("false", await editorBody.GetAttributeAsync("contenteditable"));
     }
 
-    private static Task AssertCurrentTaskEditableAsync(IPage page)
+    private static async Task AssertCurrentTaskEditableAsync(IPage page)
     {
-        return page.WaitForFunctionAsync(
+        await WaitForAppIdleAsync(page);
+        await page.WaitForFunctionAsync(
             """
             () => document.querySelector('#task-read-only-notice')?.hidden === true
               && document.querySelector('#task-title')?.disabled === false

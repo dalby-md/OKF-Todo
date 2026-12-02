@@ -55,7 +55,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.GotoAsync(
             $"{fixture.BaseUrl}/index.html?v={pageVersion}",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-type option').length > 0");
+        await WaitForAppStartedAsync(page);
         await test(page, fixture);
 
         if (failOnConsoleErrors)
@@ -65,6 +65,27 @@ public sealed partial class NewTaskDialogUiTests
                 Assert.Empty(consoleErrors);
             }
         }
+    }
+
+    /// <summary>
+    /// Waits until the app is idle: no bridge request, task load, list reload, save or lifecycle
+    /// action is in flight. Call it after each action whose result the test depends on.
+    /// The app starts the work synchronously when a click or key press arrives, so the signal
+    /// cannot report the state from before the action.
+    /// </summary>
+    private static Task WaitForAppIdleAsync(IPage page) =>
+        page.WaitForFunctionAsync("() => document.body.hasAttribute('data-app-idle')");
+
+    /// <summary>
+    /// Waits until a freshly opened page has finished starting: lookups, lists, tasks and the
+    /// first task are loaded.
+    /// </summary>
+    private static async Task WaitForAppStartedAsync(IPage page)
+    {
+        await WaitForAppIdleAsync(page);
+        Assert.True(
+            await page.Locator("#task-type option").CountAsync() > 0,
+            "Expected the task lookups to be loaded after startup.");
     }
 
     /// <summary>
@@ -80,12 +101,13 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Saved'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
     }
 
     /// <summary>
-    /// Opens a task view from the rail and waits until its list has finished loading.
-    /// The heading changes immediately; the list itself is busy until it has been reloaded.
+    /// Opens a task view from the rail and waits until its list and first task have loaded.
+    /// The heading changes immediately; the list and the editor follow.
     /// </summary>
     private static async Task OpenTaskViewAsync(IPage page, string view, string heading, bool dispatchClick = false)
     {
@@ -99,9 +121,8 @@ public sealed partial class NewTaskDialogUiTests
             await button.ClickAsync();
         }
 
-        await page.WaitForFunctionAsync(
-            "heading => document.querySelector('#task-list-title')?.textContent === heading && !document.querySelector('#task-list').hasAttribute('aria-busy')",
-            heading);
+        await WaitForAppIdleAsync(page);
+        Assert.Equal(heading, await page.Locator("#task-list-title").TextContentAsync());
     }
 
     private static ILocator TaskRowShell(IPage page, string title) =>

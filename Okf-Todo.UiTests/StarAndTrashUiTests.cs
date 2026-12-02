@@ -25,6 +25,7 @@ public sealed partial class NewTaskDialogUiTests
 
             var starredShell = TaskRowShell(page, starredTitle);
             await starredShell.Locator(".task-row").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "title => document.querySelector('#task-title')?.value === title",
                 starredTitle);
@@ -81,6 +82,7 @@ public sealed partial class NewTaskDialogUiTests
             Assert.True(await page.Locator("#task-bulk-delete-permanently").IsHiddenAsync());
 
             await page.Locator("#task-bulk-trash").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "() => document.querySelector('#save-status')?.textContent === 'Tasks moved to Trash' && document.querySelector('#task-list .empty-list')");
         });
@@ -162,6 +164,7 @@ public sealed partial class NewTaskDialogUiTests
             Assert.Equal("Delete permanently", await page.Locator("#confirmation-confirm-button").TextContentAsync());
             await page.Locator("#confirmation-confirm-button").ClickAsync();
 
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "() => document.querySelector('#save-status')?.textContent === 'Task deleted permanently' && document.querySelectorAll('#task-list .task-row').length === 1");
             Assert.Contains("task.trash.delete", fixture.BridgeMessageTypes);
@@ -183,6 +186,7 @@ public sealed partial class NewTaskDialogUiTests
             await OpenTaskViewAsync(page, "trash", "Trash", dispatchClick: true);
             await page.Locator(".task-row").Filter(new LocatorFilterOptions { HasText = title }).ClickAsync();
             await page.Locator("#task-read-only-reopen-button").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "() => document.querySelector('#task-list-title')?.textContent === 'Active' && !document.querySelector('#task-title')?.disabled");
             Assert.Contains("task.trash.restore", fixture.BridgeMessageTypes);
@@ -200,6 +204,7 @@ public sealed partial class NewTaskDialogUiTests
             Assert.False(await page.Locator("#task-action-menu [data-task-action='trash']").IsHiddenAsync());
             Assert.True(await page.Locator("#task-action-menu [data-task-action='delete-permanently']").IsHiddenAsync());
             await page.Locator("#task-action-menu [data-task-action='toggle-star']").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "() => document.querySelector('#save-status')?.textContent === 'Star removed'");
             await WaitForStarStateAsync(page, title, isStarred: false);
@@ -209,6 +214,7 @@ public sealed partial class NewTaskDialogUiTests
                 "Star task",
                 await page.Locator("#task-action-menu [data-task-action='toggle-star'] span:last-child").TextContentAsync());
             await page.Locator("#task-action-menu [data-task-action='toggle-star']").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "() => document.querySelector('#save-status')?.textContent === 'Task starred'");
             await WaitForStarStateAsync(page, title, isStarred: true);
@@ -240,6 +246,7 @@ public sealed partial class NewTaskDialogUiTests
                 await page.Locator("#confirmation-message").TextContentAsync());
             await page.Locator("#confirmation-confirm-button").ClickAsync();
 
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "() => document.querySelector('#task-view-overflow-button')?.hidden && document.querySelector('#task-list .empty-list')");
             Assert.Contains("task.trash.delete", fixture.BridgeMessageTypes);
@@ -269,8 +276,11 @@ public sealed partial class NewTaskDialogUiTests
         await fixture.SendBridgeAsync("task.trash", new { taskIds });
     }
 
-    private static Task WaitForStarStateAsync(IPage page, string title, bool isStarred) =>
-        page.WaitForFunctionAsync(
+    private static async Task WaitForStarStateAsync(IPage page, string title, bool isStarred)
+    {
+        await WaitForAppIdleAsync(page);
+        await page.WaitForFunctionAsync(
             "args => [...document.querySelectorAll('.task-row-shell')].find(shell => shell.textContent.includes(args.title))?.querySelector('.task-row-star-button')?.getAttribute('aria-pressed') === args.pressed",
             new { title, pressed = isStarred ? "true" : "false" });
+    }
 }

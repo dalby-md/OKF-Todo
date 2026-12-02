@@ -25,6 +25,30 @@ description: Draft, rewrite and proofread prose in Søren's plain, concrete hous
 8. Review the title, summary, headings, body and conclusion together, including grammar and punctuation.
 9. When asked to edit, deliver the revision or update the file; do not stop at suggestions.
 
+## Patterns to avoid
+
+These patterns make prose read as staged or padded. Fix them by stating the point directly, not by swapping phrases. One weak sign on its own is not a problem; look for several together.
+
+- **"Not X but Y" contrasts** that reject a claim nobody made, including a closing "…, not …" line. Keep a contrast that corrects a real, likely misreading.
+- **Closers and verdicts** that restate the paragraph: a one-line final paragraph, "Overall" or "Ultimately", or a sentence that says what the example just showed.
+- **Sayings dressed as insight**, such as "the real question is" or "at its core".
+- **Announcing the point** instead of making it: "Let's look at", "Here's what you need to know", "The short answer is".
+- **Arguing with no one:** rebutting objections or options the text never raised, such as "This isn't about…".
+- **Forced threes:** lists of three that exist for rhythm, not because there are three things.
+- **Repeated openings:** several sentences in a row that start with the same subject.
+- **Dashes as all-purpose connectors.** Use a full stop, comma, colon or parentheses.
+- **Stacked hedges**, such as "could potentially". Hedge once, where the uncertainty is real.
+- **Vague links and -ing tails:** "associated with" or "tied to" without saying how, and "highlighting…" or "reflecting…" added to a fact.
+- **Inflated significance:** ordinary details called pivotal, a milestone or a sign of things to come.
+- **Unnamed authority:** "experts say", "many developers". Name the source or drop the claim.
+- **"Serves as", "stands as", "boasts", "features"** where "is" or "has" says it plainly.
+- **A first sentence that repeats its heading.**
+- **Narrating the document**, such as "The table below compares…" or "This section explains…". A sentence that settles a term for the reader, such as which name the text uses for something, is fine.
+
+Two of these give way to other rules. Date fast-changing facts ("when checked on 1 December 2026") as the Technical Briefs editorial guide requires; that is evidence, not a disclaimer. Bold lead-ins on list items are fine where they help scanning.
+
+Adapted from the MIT-licensed [humanizer](https://github.com/blader/humanizer) skill, which draws on Wikipedia's "Signs of AI writing".
+
 ## Honest scope
 
 - Keep built-in features, optional extensions and hypothetical examples apart, and label examples as examples.

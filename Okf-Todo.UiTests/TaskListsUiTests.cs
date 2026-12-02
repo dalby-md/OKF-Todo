@@ -29,12 +29,14 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-list-detail-name").FillAsync("Support draft");
             Assert.False(await page.Locator("#task-list-detail-save").IsDisabledAsync());
             await page.Locator("#task-list-detail-save").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list-switcher option').length === 3");
 
             Assert.Equal("Support draft", await page.Locator("#task-list-detail-name").InputValueAsync());
             await page.Locator("#task-list-detail-name").FillAsync(SupportListName);
             Assert.Equal("Save changes", await page.Locator("#task-list-detail-save").TextContentAsync());
             await page.Locator("#task-list-detail-save").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(
                 "name => [...document.querySelectorAll('#task-list-switcher option')].some(option => option.textContent === name)",
                 SupportListName);
@@ -42,6 +44,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-list-new-button").ClickAsync();
             await page.Locator("#task-list-detail-name").FillAsync("Temporary");
             await page.Locator("#task-list-detail-save").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list-switcher option').length === 4");
             await TaskListManagerRow(page, "Default list").Locator(".task-list-manager-select").ClickAsync();
             await CaptureViewportAsync(page, "task-list-manager-master-detail.png");
@@ -50,9 +53,11 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-list-delete-overlay").WaitForAsync();
             Assert.Equal("Delete list", await page.Locator("#task-list-delete-confirm").TextContentAsync());
             await page.Locator("#task-list-delete-confirm").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list-switcher option').length === 3");
 
             await TaskListManagerRow(page, SupportListName).DragToAsync(TaskListManagerRow(page, "Default list"));
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'List order saved'");
             Assert.Equal(
                 SupportListName,
@@ -101,7 +106,8 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#new-task-list-select").SelectOptionAsync(new SelectOptionValue { Label = SupportListName });
             await page.Locator("#new-task-save-button").ClickAsync();
             await page.Locator("#new-task-overlay").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Hidden });
-            await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Saved'");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
 
             Assert.Equal(SupportListName, await page.Locator("#task-list-owner option:checked").TextContentAsync());
             Assert.Equal(SupportListName, await page.Locator(".task-row.is-selected .task-list-pill").TextContentAsync());
@@ -263,19 +269,26 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator("#new-task-list-select").SelectOptionAsync(new SelectOptionValue { Label = listName });
         await page.Locator("#new-task-save-button").ClickAsync();
         await page.Locator("#new-task-overlay").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Hidden });
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Saved'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
     }
 
     private static ILocator TaskListManagerRow(IPage page, string listName) =>
         page.Locator(".task-list-manager-row").Filter(new LocatorFilterOptions { HasText = listName });
 
-    private static Task WaitForSelectedTaskListPillAsync(IPage page, string listName) =>
-        page.WaitForFunctionAsync(
+    private static async Task WaitForSelectedTaskListPillAsync(IPage page, string listName)
+    {
+        await WaitForAppIdleAsync(page);
+        await page.WaitForFunctionAsync(
             "name => document.querySelector('.task-row.is-selected .task-list-pill')?.textContent.trim() === name",
             listName);
+    }
 
-    private static Task WaitForListScopeAndTaskAsync(IPage page, string listName, string taskTitle) =>
-        page.WaitForFunctionAsync(
+    private static async Task WaitForListScopeAndTaskAsync(IPage page, string listName, string taskTitle)
+    {
+        await WaitForAppIdleAsync(page);
+        await page.WaitForFunctionAsync(
             "args => document.querySelector('#task-list-switcher option:checked')?.textContent === args.listName && document.querySelector('#task-title')?.value === args.taskTitle",
             new { listName, taskTitle });
+    }
 }

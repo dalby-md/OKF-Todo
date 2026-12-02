@@ -22,6 +22,9 @@ form.
 
 ## Official pages
 
+DalbyWeb is the maintainer's private repository behind dalby.md. The
+DalbyWeb paths on this page exist only there.
+
 | Where | Link | Shows | Update when | How |
 | --- | --- | --- | --- | --- |
 | Project page | [dalby.md/projects/okf-todo](https://dalby.md/projects/okf-todo) | Headline, pitch, install links, screenshot, structured data | The pitch, install links, or platforms change | DalbyWeb: `Services/PortfolioContentService.cs`, `Views/Projects/OkfTodo.cshtml`, `Models/SeoMetadata.cs` |
@@ -76,8 +79,9 @@ Both work in a feed reader without an account.
 ## On each release
 
 1. Publish the GitHub release and, when applicable, the Store release.
-2. Add the release to DalbyWeb's `content/releases/okf-todo.json`, so the
-   release notes page and the dalby.md feed include it.
+2. Add the release to `content/releases/okf-todo.json` in the private
+   DalbyWeb repository, so the release notes page and the dalby.md feed
+   include it.
 3. Bump `version` in `server.json` and publish it to the MCP Registry.
 4. Check that Glama built and released the new version, or start a build under
    Admin → Dockerfile.

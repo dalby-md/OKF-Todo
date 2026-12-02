@@ -10,6 +10,14 @@ Run the UI tests on Windows with Microsoft Edge installed:
 dotnet test .\Okf-Todo.UiTests\Okf-Todo.UiTests.csproj -c Release
 ```
 
+## Waiting for the app
+
+Most actions in the app finish in several steps: a click on a task fills in the title at once, then loads the editor, relationships, checklist, attachments and Timeline. A test that checks the page after the first visible change can act while the app is still working, and fails when the machine is busy.
+
+The app sets `data-app-idle="true"` on `<body>` when no bridge request, task load, list reload, save or lifecycle action is in flight. It removes the attribute as soon as new work starts, and the work starts during the click or key press itself. After an action whose result the test depends on, call `WaitForAppIdleAsync(page)` and then assert the result directly. A newly opened page waits with `WaitForAppStartedAsync(page)`. An open dialog that waits for the user counts as idle.
+
+Wait for a specific element only when the app has no work in flight, such as a menu opening or focus moving.
+
 `SaveNewTask_WithoutMainSave_PersistsTaskEnablesControlsAndFocusesEditor` verifies the complete New task workflow in both HTML and Markdown modes:
 
 1. Open the New task dialog.

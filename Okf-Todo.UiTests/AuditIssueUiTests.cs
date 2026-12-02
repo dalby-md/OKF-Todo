@@ -22,7 +22,8 @@ public sealed partial class NewTaskDialogUiTests
             {
                 await fixture.SendBridgeAsync("editor.preference.save", new { bodyFormatCode = "MARKDOWN", markdownEditType = "MARKDOWN", editorHeight = 360 });
                 await page.ReloadAsync();
-                await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Loaded'");
+                await WaitForAppIdleAsync(page);
+                Assert.Equal("Loaded", await page.Locator("#save-status").TextContentAsync());
             }
             await page.EvaluateAsync("size => document.documentElement.style.setProperty('--app-font-size', `${size}px`)", fontSize);
             await page.Locator("#new-task-button").ClickAsync();
@@ -31,11 +32,13 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#new-task-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
             // The dialog closes before the app reloads the task list. Wait until creation
             // has finished, so that reload cannot redraw the checklist under the test.
-            await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Saved'");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
             foreach (var item in new[] { "One", "Two" })
             {
                 await page.Locator("#checklist-new-text").FillAsync(item);
                 await page.Locator("#checklist-add-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
                 await page.WaitForFunctionAsync("text => [...document.querySelectorAll('.checklist-text')].some(el => el.value === text)", item);
             }
             const string comment = "This saved comment must be reachable by scrolling.";
@@ -86,6 +89,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#settings-button").ClickAsync();
             await page.Locator("[data-preference-section='data-values']").ClickAsync();
             await page.Locator("#lookup-reset-all-colors-button").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.activeElement.id === 'confirmation-cancel-button'");
             await page.Keyboard.PressAsync("Shift+Tab");
             Assert.Equal("confirmation-confirm-button", await page.EvaluateAsync<string>("document.activeElement.id"));
@@ -113,12 +117,14 @@ public sealed partial class NewTaskDialogUiTests
         {
             await page.Locator("#task-search").FillAsync("Follow up on ServiceDesk incident");
             await page.Locator("#task-list .task-row").First.ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.querySelector('#task-title').value.includes('Follow up on ServiceDesk incident')");
             var longTag = "support-investigation-with-a-very-long-customer-reference-without-spaces";
             await page.Locator(".tags-field .select2-search__field").FillAsync(longTag);
             await page.Locator(".tags-field .select2-search__field").PressAsync("Enter");
             await page.Locator("#save-button").ClickAsync();
-            await page.WaitForFunctionAsync("() => document.querySelector('#save-status').textContent === 'Saved'");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
             foreach (var width in new[] { 1280, 1600 })
             {
                 await page.SetViewportSizeAsync(width, 900);
@@ -168,6 +174,7 @@ public sealed partial class NewTaskDialogUiTests
             });
             Assert.Contains("COMMENT_ADDED", await response.TextAsync());
             await page.Locator("#cancel-button").ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.querySelector('#task-form').classList.contains('is-task-read-only')");
             Assert.False(await page.Locator("#timeline-filter").IsDisabledAsync());
             await page.Locator("#timeline-filter").SelectOptionAsync("comments");
@@ -241,7 +248,8 @@ public sealed partial class NewTaskDialogUiTests
         var errors = new ConcurrentQueue<string>();
         page.PageError += (_, error) => errors.Enqueue(error);
         await page.GotoAsync($"{fixture.BaseUrl}/index.html", new() { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'Loaded'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("Loaded", await page.Locator("#save-status").TextContentAsync());
         if (await page.Locator("#task-selection-coachmark-dismiss").IsVisibleAsync())
             await page.Locator("#task-selection-coachmark-dismiss").ClickAsync();
         await check(page, fixture);

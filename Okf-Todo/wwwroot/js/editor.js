@@ -5,6 +5,7 @@
   let activeAdapter = null
   let activeMode = 'html'
   let activeInitialization = 0
+  let editorChangeQueue = Promise.resolve()
   let activeColorScheme = 'LIGHT'
   let activeBaseFontSize = 16
   let pickImage = null
@@ -231,6 +232,15 @@
     return `<button type="button" data-markdown-command="${command}" title="${label}" aria-label="${label}">${icon(iconName)}<span class="sr-only">${label}</span></button>`
   }
 
+  // Runs editor creation and removal strictly one after another. A failed change does not
+  // block the next one (the queue itself never rejects); its error still reaches the
+  // caller that requested it.
+  function runEditorChange(change) {
+    const result = editorChangeQueue.then(change)
+    editorChangeQueue = result.then(function () {}, function () {})
+    return result
+  }
+
   function destroyActiveAdapter() {
     if (!activeAdapter) {
       return
@@ -350,7 +360,7 @@
       initialize: async function () {
         await ensureTinyMceLoaded()
 
-        await window.tinymce.init({
+        const editors = await window.tinymce.init({
           target: textarea,
           base_url: options.baseUrl || '/tinymce',
           suffix: '.min',
@@ -387,8 +397,12 @@
           }
         })
 
-        editor = window.tinymce.get(elementId)
-        if (!editor) {
+        // Use the editor this call created. A lookup by ID could return an older editor
+        // that is still registered under the same ID.
+        editor = (editors || []).find(function (candidate) {
+          return candidate.targetElm === textarea
+        }) || null
+        if (!editor || editor.removed) {
           throw new Error('TinyMCE did not attach to the editor textarea.')
         }
 
@@ -920,29 +934,38 @@
       handleShortcut = editorOptions.onShortcut || null
 
       const initializationId = ++activeInitialization
-      destroyActiveAdapter()
-      const adapter = activeMode === 'markdown'
-        ? createToastUiAdapter(editorOptions)
-        : createTinyMceAdapter(editorOptions)
 
-      activeAdapter = adapter
-
-      try {
-        await adapter.initialize()
-      } catch (error) {
-        if (activeAdapter === adapter) {
-          activeAdapter = null
+      // Editors are created one at a time. Destroying a TinyMCE editor while it is still
+      // initializing leaves its init promise pending forever, and its half-built editor
+      // stays registered under the textarea ID, so the next editor on that ID attaches to
+      // the stale one and fails. A request therefore waits for the editor before it, and a
+      // request that a newer one replaced while it waited is skipped.
+      return runEditorChange(async function () {
+        if (initializationId !== activeInitialization) {
+          return false
         }
 
-        throw error
-      }
+        destroyActiveAdapter()
+        const adapter = activeMode === 'markdown'
+          ? createToastUiAdapter(editorOptions)
+          : createTinyMceAdapter(editorOptions)
 
-      if (initializationId !== activeInitialization) {
-        if (activeAdapter === adapter) {
-          adapter.destroy()
-          activeAdapter = null
+        activeAdapter = adapter
+
+        try {
+          await adapter.initialize()
+        } catch (error) {
+          if (activeAdapter === adapter) {
+            activeAdapter = null
+          }
+
+          throw error
         }
-      }
+
+        // A newer request replaces this editor as soon as it runs. Until then this editor
+        // stays active, so the page never holds a destroyed adapter.
+        return initializationId === activeInitialization
+      })
     },
 
     getMode: function () {
@@ -1025,9 +1048,23 @@
       changedCallbacks.push(callback)
     },
 
-    destroy: function () {
-      activeInitialization += 1
-      destroyActiveAdapter()
+    // Removes the editor and shows placeholderHtml in the host, once any editor that is
+    // still initializing has finished. Pending initialize requests are skipped.
+    destroy: function (placeholderHtml) {
+      const initializationId = ++activeInitialization
+      return runEditorChange(function () {
+        if (initializationId !== activeInitialization) {
+          return
+        }
+
+        destroyActiveAdapter()
+        if (placeholderHtml != null) {
+          const host = document.querySelector('#editor-host')
+          if (host) {
+            host.innerHTML = placeholderHtml
+          }
+        }
+      })
     }
   }
 })(window, document)
