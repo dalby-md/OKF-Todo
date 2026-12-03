@@ -2,11 +2,13 @@
 type: SQLite Database
 title: OKF Todo SQLite Database
 description: Describes the local SQLite database and its ownership boundary.
-resource: Okf-Todo/Data/DatabasePathProvider.cs
+resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Data/DatabasePathProvider.cs
 tags:
   - sqlite
   - todo
-timestamp: 2026-07-25T00:00:00Z
+generated:
+  by: "process:compile-okf-context"
+  at: "2026-07-25T00:00:00Z"
 ---
 
 # OKF Todo SQLite Database

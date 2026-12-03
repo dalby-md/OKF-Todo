@@ -1,5 +1,6 @@
 # Validates the OKF database bundle under docs/okf/todo-database: required
-# frontmatter, ISO-8601 timestamps, index entries, and every internal link.
+# frontmatter (OKF v0.3, including generated timestamps), index entries, and every
+# internal link.
 # Reproduce a failure locally with:
 #   python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py docs/okf/todo-database
 name: OKF bundle

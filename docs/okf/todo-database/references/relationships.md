@@ -1,12 +1,14 @@
 ---
 type: Database Relationships
 title: Database Relationships
-description: Summarizes database-enforced and service-level integrity rules.
-resource: Okf-Todo/Data/AppDbContext.cs
+description: Summarizes the foreign-key graph and delete behavior.
+resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
-timestamp: 2026-07-25T00:00:00Z
+generated:
+  by: "process:compile-okf-context"
+  at: "2026-07-25T00:00:00Z"
 ---
 
 # Database Relationships

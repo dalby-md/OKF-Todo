@@ -66,23 +66,38 @@ Concept documents are UTF-8 Markdown with YAML frontmatter. Use this key order:
 type: SQLite Table
 title: TaskItems
 description: Stores the primary task records and their lifecycle state.
-resource: Okf-Todo/Data/AppDbContext.cs
+resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
-timestamp: 2026-07-13T00:00:00Z
+generated:
+  by: "process:compile-okf-context"
+  at: "2026-07-13T00:00:00Z"
 ---
 ```
 
-Require nonempty `type`, `title`, `description`, and ISO-8601 `timestamp`. Use `resource` and `tags` when useful. Keep descriptions concise and identical between a concept's frontmatter and all index entries that point to it.
+The bundle targets OKF v0.3. Require nonempty `type`, `title`, `description`, and `generated` with `by` and a quoted RFC 3339 `at`. `generated.at` is the last meaningful change to the content; formatting, whitespace and link repairs do not change it. Do not write the v0.1 `timestamp` field. Use `resource` and `tags` when useful. `resource` is a full `https://github.com/dalby-md/OKF-Todo/blob/main/...` URL, because the source tree is outside the bundle and absent from installed copies. Keep descriptions concise and identical between a concept's frontmatter and all index entries that point to it.
 
-Index files have no frontmatter. Group entries beneath `# <group>` headings and use exactly:
+Do not add `verified` unless Søren has checked the content; only a `human:` actor may record a person's check.
+
+The bundle-root `index.md` has this frontmatter, which a regeneration must keep:
+
+```yaml
+---
+okf_version: "0.3"
+title: OKF Todo database
+description: Tables, relationships, integrity rules, schema lifecycle, and the supported command path of the OKF Todo SQLite database. Use it before reading or changing task data.
+license: MIT
+---
+```
+
+Other index files have no frontmatter. Group entries beneath `# <group>` headings and use exactly:
 
 ```markdown
 * [Title](relative/path.md) - Description
 ```
 
-Keep indexes one level deep where practical. Use relative Markdown links and deterministic alphabetical ordering. Links between concepts are directed graph edges; link table pages to related tables and reference concepts.
+Keep indexes one level deep where practical. Use relative Markdown links inside the bundle and deterministic alphabetical ordering. Links to files outside the bundle, such as `docs/DATA_MODEL.md`, use full GitHub URLs. Links between concepts are directed graph edges; link table pages to related tables and reference concepts.
 
 ## Table Document Content
 
@@ -110,4 +125,4 @@ State primary keys, alternate keys, foreign-key targets, delete behavior, unique
 
 ## Validation
 
-Run the validator after every regeneration. It checks required frontmatter, timestamps, index syntax, root index presence, and internal link targets. A successful application build does not prove that the OKF bundle is current.
+Run the validator after every regeneration. It checks required frontmatter, `generated` timestamps, the root index's `okf_version`, index syntax, that index descriptions match their concepts, and internal link targets. A successful application build does not prove that the OKF bundle is current.

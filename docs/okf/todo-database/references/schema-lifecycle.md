@@ -1,12 +1,14 @@
 ---
 type: Database Schema Lifecycle
 title: Database Schema Lifecycle
-description: Summarizes the foreign-key graph and delete behavior.
-resource: Okf-Todo/Program.cs
+description: Explains fresh-database creation and development reset behavior.
+resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Program.cs
 tags:
   - sqlite
   - todo
-timestamp: 2026-07-30T00:00:00Z
+generated:
+  by: "process:compile-okf-context"
+  at: "2026-07-30T00:00:00Z"
 ---
 
 # Database Schema Lifecycle

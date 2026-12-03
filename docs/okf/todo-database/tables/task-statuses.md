@@ -2,11 +2,13 @@
 type: SQLite Table
 title: TaskStatuses
 description: Defines stable task lifecycle statuses.
-resource: Okf-Todo/Data/AppDbContext.cs
+resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
-timestamp: 2026-07-25T00:00:00Z
+generated:
+  by: "process:compile-okf-context"
+  at: "2026-07-25T00:00:00Z"
 ---
 
 
@@ -51,5 +53,5 @@ Structural facts are generated from the inspected SQLite database. Application b
 
 ## Sources
 
-- [Data model](../../../DATA_MODEL.md)
+- [Data model](https://github.com/dalby-md/OKF-Todo/blob/main/docs/DATA_MODEL.md)
 - `Okf-Todo/Data/AppDbContext.cs`

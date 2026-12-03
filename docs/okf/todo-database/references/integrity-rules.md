@@ -1,12 +1,14 @@
 ---
 type: Database Integrity Rules
 title: Database Integrity Rules
-description: Defines the supported command path for agents that consume the OKF bundle and need to read or mutate tasks.
-resource: docs/DATA_MODEL.md
+description: Summarizes database-enforced and service-level integrity rules.
+resource: https://github.com/dalby-md/OKF-Todo/blob/main/docs/DATA_MODEL.md
 tags:
   - sqlite
   - todo
-timestamp: 2026-07-25T00:00:00Z
+generated:
+  by: "process:compile-okf-context"
+  at: "2026-07-25T00:00:00Z"
 ---
 
 # Database Integrity Rules

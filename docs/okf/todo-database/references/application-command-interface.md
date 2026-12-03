@@ -2,12 +2,14 @@
 type: Application Command Interface
 title: Task Application Command Interface
 description: Defines the supported command path for agents that consume the OKF bundle and need to read or mutate tasks.
-resource: Okf-Todo/Services/ApplicationCommandService.cs
+resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Services/ApplicationCommandService.cs
 tags:
   - okf
   - todo
   - commands
-timestamp: 2026-09-28T00:00:00Z
+generated:
+  by: "process:compile-okf-context"
+  at: "2026-09-28T00:00:00Z"
 ---
 
 # Task Application Command Interface

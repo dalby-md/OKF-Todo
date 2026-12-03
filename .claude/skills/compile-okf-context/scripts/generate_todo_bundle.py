@@ -10,6 +10,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+OKF_VERSION = "0.3"
+GENERATOR = "process:compile-okf-context"
+SOURCE_URL = "https://github.com/dalby-md/OKF-Todo/blob/main/"
+ROOT_FRONTMATTER = (
+    "---\n"
+    f'okf_version: "{OKF_VERSION}"\n'
+    "title: OKF Todo database\n"
+    "description: Tables, relationships, integrity rules, schema lifecycle, and the supported command path of the OKF Todo SQLite database. Use it before reading or changing task data.\n"
+    "license: MIT\n"
+    "---\n\n"
+)
+
 DESCRIPTIONS = {
     "BodyFormats": "Defines selectable body formats referenced by tasks.",
     "Images": "Stores issue and task image bytes with exactly one owning record.",
@@ -56,19 +68,32 @@ def slug(value: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "-", value).lower()
 
 
-def frontmatter(kind: str, title: str, description: str, resource: str, timestamp: str) -> str:
+def frontmatter(kind: str, title: str, description: str, resource: str, generated_at: str) -> str:
+    """Write OKF v0.3 concept frontmatter; `resource` is a repository path, published as a GitHub URL."""
     return (
         "---\n"
         f"type: {kind}\n"
         f"title: {title}\n"
         f"description: {description}\n"
-        f"resource: {resource}\n"
+        f"resource: {SOURCE_URL}{resource}\n"
         "tags:\n"
         "  - sqlite\n"
         "  - todo\n"
-        f"timestamp: {timestamp}\n"
+        "generated:\n"
+        f'  by: "{GENERATOR}"\n'
+        f'  at: "{generated_at}"\n'
         "---\n\n"
     )
+
+
+def root_frontmatter(path: Path) -> str:
+    """Keep existing bundle-root frontmatter, as OKF v0.3 section 8.1 requires."""
+    if path.is_file():
+        text = path.read_text(encoding="utf-8")
+        match = re.match(r"\A---\n.*?\n---\n", text, re.DOTALL)
+        if match:
+            return match.group(0) + "\n"
+    return ROOT_FRONTMATTER
 
 
 def index(group: str, entries: list[tuple[str, str, str]]) -> str:
@@ -147,7 +172,7 @@ def table_document(table: dict[str, object], table_names: set[str], timestamp: s
             "",
             "## Sources",
             "",
-            "- [Data model](../../../DATA_MODEL.md)",
+            f"- [Data model]({SOURCE_URL}docs/DATA_MODEL.md)",
             "- `Okf-Todo/Data/AppDbContext.cs`",
             "",
         ]
@@ -159,7 +184,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schema", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--timestamp", default=datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"))
+    parser.add_argument("--generated-at", "--timestamp", dest="timestamp", default=datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"))
     args = parser.parse_args()
     schema = json.loads(args.schema.read_text(encoding="utf-8"))
     tables = sorted(
@@ -178,7 +203,7 @@ def main() -> int:
         (str(table["name"]), f"{slug(str(table['name']))}.md", DESCRIPTIONS.get(str(table["name"]), f"Stores records for the {table['name']} application concept."))
         for table in tables
     ]
-    write(root / "index.md", index("Todo Database", [
+    write(root / "index.md", root_frontmatter(root / "index.md") + index("Todo Database", [
         ("OKF Todo SQLite Database", "databases/okf-todo.md", "Describes the local SQLite database and its ownership boundary."),
         ("Tables", "tables/index.md", "Indexes the physical application tables."),
         ("Database References", "references/index.md", "Indexes relationships, integrity rules, and schema lifecycle guidance."),
@@ -230,8 +255,8 @@ See [Database Schema Lifecycle](../references/schema-lifecycle.md).
                 f"- [{table['name']}](../tables/{slug(str(table['name']))}.md).`{relation['from']}` -> "
                 f"[{relation['table']}](../tables/{slug(str(relation['table']))}.md).`{relation['to']}`; delete `{relation['on_delete']}`."
             )
-    write(root / "references" / "relationships.md", frontmatter("Database Relationships", "Database Relationships", reference_entries[1][2], "Okf-Todo/Data/AppDbContext.cs", args.timestamp) + "# Database Relationships\n\n" + "\n".join(sorted(relationships)) + "\n")
-    write(root / "references" / "integrity-rules.md", frontmatter("Database Integrity Rules", "Database Integrity Rules", reference_entries[0][2], "docs/DATA_MODEL.md", args.timestamp) + """# Database Integrity Rules
+    write(root / "references" / "relationships.md", frontmatter("Database Relationships", "Database Relationships", reference_entries[2][2], "Okf-Todo/Data/AppDbContext.cs", args.timestamp) + "# Database Relationships\n\n" + "\n".join(sorted(relationships)) + "\n")
+    write(root / "references" / "integrity-rules.md", frontmatter("Database Integrity Rules", "Database Integrity Rules", reference_entries[1][2], "docs/DATA_MODEL.md", args.timestamp) + """# Database Integrity Rules
 
 - Every application connection enables SQLite foreign-key enforcement.
 - Required relationships use non-null foreign keys.
@@ -248,7 +273,7 @@ See [Database Schema Lifecycle](../references/schema-lifecycle.md).
 
 Lifecycle transitions and append-oriented history behavior are service-level rules; they are not fully expressible as SQLite constraints.
 """)
-    write(root / "references" / "schema-lifecycle.md", frontmatter("Database Schema Lifecycle", "Database Schema Lifecycle", reference_entries[2][2], "Okf-Todo/Program.cs", args.timestamp) + """# Database Schema Lifecycle
+    write(root / "references" / "schema-lifecycle.md", frontmatter("Database Schema Lifecycle", "Database Schema Lifecycle", reference_entries[3][2], "Okf-Todo/Program.cs", args.timestamp) + """# Database Schema Lifecycle
 
 At startup, the application first applies any validated restore or reset operation prepared during the previous session. It then calls EF Core `Database.Migrate()` before seeding or normal data access. EF Core creates a missing database and applies every migration not recorded in `__EFMigrationsHistory`.
 

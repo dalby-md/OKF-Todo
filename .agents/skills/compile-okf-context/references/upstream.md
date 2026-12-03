@@ -1,14 +1,17 @@
 # Upstream OKF Reference
 
-Use the upstream OKF material at this immutable revision:
+The bundle targets OKF v0.3. Use the upstream OKF material at this immutable revision:
 
-- Repository: `https://github.com/GoogleCloudPlatform/knowledge-catalog`
-- OKF root: `https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/d44368c15e38e7c92481c5992e4f9b5b421a801d/okf`
-- Specification: `https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/d44368c15e38e7c92481c5992e4f9b5b421a801d/okf/SPEC.md`
-- Reference bundles: `https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/d44368c15e38e7c92481c5992e4f9b5b421a801d/okf/bundles`
-- Stack Overflow root index: `https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/d44368c15e38e7c92481c5992e4f9b5b421a801d/okf/bundles/stackoverflow/index.md`
-- Stack Overflow table index: `https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/d44368c15e38e7c92481c5992e4f9b5b421a801d/okf/bundles/stackoverflow/tables/index.md`
-- Representative table concept: `https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/d44368c15e38e7c92481c5992e4f9b5b421a801d/okf/bundles/stackoverflow/tables/badges.md`
-- Revision: `d44368c15e38e7c92481c5992e4f9b5b421a801d`
+- Repository: `https://github.com/open-knowledge-format/open-knowledge-format`
+- Specification: `https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md`
+- Reference bundles: `https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/bundles`
+- Stack Overflow root index: `https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/bundles/stackoverflow/index.md`
+- Stack Overflow table index: `https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/bundles/stackoverflow/tables/index.md`
+- Representative table concept: `https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/bundles/stackoverflow/tables/badges.md`
+- Revision: `527e81aff55992be21507e97004286789126f88c`
 
-The local `references/okf/SPEC.md` is retained as an offline fallback. Upstream examples are intentionally not vendored. The validator requires the four fields used by the pinned reference producer: `type`, `title`, `description`, and `timestamp`.
+OKF development moved here from `GoogleCloudPlatform/knowledge-catalog` (v0.1) and `GoogleCloudPlatform/open-knowledge-format` (v0.2); both are deprecated.
+
+The local `references/okf/SPEC.md` is an unmodified copy of the v0.3 specification at that revision, retained as an offline fallback. It is published under the Apache License 2.0 by its authors. Upstream examples are intentionally not vendored.
+
+The validator requires `type`, `title`, `description`, and `generated` (with `by` and `at`) on every concept, and `okf_version: "0.3"` in the bundle-root `index.md`. `type` is the only key the specification itself requires; the others are this bundle's house rules.
