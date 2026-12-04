@@ -80,9 +80,11 @@ Then work through the places that are not done yet, in this order.
 - **Søren publishes,** from the repository root:
 
   ```powershell
-  mcp-publisher validate
-  mcp-publisher publish
+  & "$env:LOCALAPPDATA\Programs\mcp-publisher\mcp-publisher.exe" validate
+  & "$env:LOCALAPPDATA\Programs\mcp-publisher\mcp-publisher.exe" publish
   ```
+
+  `mcp-publisher` is not on the PATH, so give the full path (`docs/claude-setup.md`).
 
 - **Check** that the registry address in the table above shows the new version and status active. The registry is in preview and may reset its data, so if the entry is missing, publish again.
 
