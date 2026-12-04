@@ -1,6 +1,6 @@
 ---
 name: photino-packaging
-description: Use when publishing, packaging, deploying, or troubleshooting release output for a Photino.NET desktop application.
+description: Use when publishing, packaging, deploying, or troubleshooting release output for a Photino.NET desktop application. Not for crashes in a working publish (photino-diagnostics) or for the steps after a version is built, such as the GitHub release, Store and registries (release-follow-up).
 ---
 
 
