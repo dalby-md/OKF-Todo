@@ -174,6 +174,7 @@ is a committed copy for Claude Code.
 - After every change under `.agents/skills`, run `.\tools\sync-claude-skills.ps1`
   in the same change.
 - Before finishing, confirm that `.\tools\sync-claude-skills.ps1 -Check` passes.
+- When an instruction file's procedure becomes a skill, remove it from `docs/` in the same change: delete the file, or, when it also holds design or history, remove the procedure and leave a pointer to the skill. Update every link to it. Don't keep two copies of a procedure.
 - `proofread` is maintained in the maintainer's private DalbyWeb repository and
   copied here. Edits here are welcome; the maintainer pulls them into the master
   before the next update. Its DalbyWeb notes refer to files that exist only
