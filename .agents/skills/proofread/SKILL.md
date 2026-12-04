@@ -1,6 +1,6 @@
 ---
 name: proofread
-description: Draft, rewrite and proofread prose in Søren's plain, concrete house style for dalby.md and OKF Todo. Use for Technical Briefs, project pages, website copy, end-user Help, README files, documentation, release notes, listing and Store text, and drafts for the promotion channels in the promotion doc. Not for code-only changes, and not for social-media posts outside those channels (LinkedIn, Medium, YouTube).
+description: Draft, rewrite and proofread prose in Søren's plain, concrete house style for dalby.md and OKF Todo. Use for Technical Briefs, project pages, website copy, end-user Help, README files, documentation, release notes, listing and Store text, and drafts for the promotion channels in the promotion doc. Not for code-only changes, and not for social-media posts outside those channels (LinkedIn, Medium, YouTube), and not for a reader test or reader analysis of a brief, or for asking how a reader would understand it (brief-reader-test). Checking a brief yourself for jargon or hype is proofread.
 ---
 
 # Proofread
