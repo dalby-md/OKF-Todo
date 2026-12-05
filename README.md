@@ -208,6 +208,11 @@ Run the service and MCP tests:
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 ```
 
+Close OKF Todo first. On Windows, one test starts the desktop app with a
+temporary database and checks that it opens its window, and a second copy of
+OKF Todo exits at once while another is open. The app's window shows for a few
+seconds during that test.
+
 For browser coverage, follow the [UI test guide](docs/testing/ui-tests.md).
 Installed-product tests have [separate prerequisites](Okf-Todo.InstalledContractTests/README.md).
 

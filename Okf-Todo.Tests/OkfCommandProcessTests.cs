@@ -7,6 +7,7 @@ using Photino.Okf_Todo.Services;
 
 namespace Okf_Todo.Tests;
 
+[Collection(DesktopSingleInstanceCollection.Name)]
 public sealed class OkfCommandProcessTests
 {
     private const string ApplicationPathVariable = "OKF_TODO_TEST_APPLICATION_PATH";

@@ -32,6 +32,9 @@ dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 dotnet run --project .\Okf-Todo\Okf-Todo.csproj
 ```
 
+Close OKF Todo before running the tests: on Windows, one of them starts the
+desktop app, which exits at once while another copy is open.
+
 The [development section of the README](README.md#development) covers browser
 tests, installed-product tests and EF Core migrations.
 
