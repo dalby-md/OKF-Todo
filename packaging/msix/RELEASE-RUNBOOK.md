@@ -132,10 +132,16 @@ required, rebuild, and run the complete test again.
    - use `docs/images/okf-todo-store-logo.png` as the 1:1 Store logo;
    - use `docs/release-notes/v<version>.md` for the submitted version as the source for the **What's new** text;
    - check copyright, license terms, website, support contact, privacy URL, category, and pricing against the [Store listing values](STORE.md#store-listing-values), and correct any that differ.
-7. Complete **Submission options**, including the `runFullTrust` explanation,
-   useful certification notes, and manual publication after certification. Do
-   not allow the Store submission to publish automatically for a coordinated
-   GitHub, Inno Setup, and Store launch.
+7. Check the certification notes. They are not part of the submission: they
+   are under **Supplemental info → Additional Testing Information** in the
+   product's left menu, in the **Notes for Certification** box, and they stay
+   from one submission to the next. The box holds the `runFullTrust`
+   explanation and the certification notes from section 4; change them only
+   when the app's behaviour has changed. **Submission options** has only the
+   publishing choice. For a coordinated GitHub, Inno Setup, and Store launch,
+   choose **Don't publish this submission until I select Publish now**. When
+   the GitHub release is already out, for example for an urgent fix, choose
+   **Publish this submission as soon as it passes certification**.
 8. Review every section until Partner Center marks it complete, then select
    **Submit for certification**.
 
@@ -145,7 +151,10 @@ Keep `runFullTrust`. It is required because Photino runs OKF Todo as a packaged
 Win32 desktop application outside AppContainer. It does not request
 administrator elevation.
 
-Use this short explanation when Partner Center asks why it is required:
+On 5 December 2026, a new submission's **Submission options** had no field for
+it. The explanation is kept with the certification notes under **Supplemental
+info → Additional Testing Information** (step 3.7). This is the text to keep
+there:
 
 > OKF Todo is a packaged Photino.NET Win32 app requiring runFullTrust to launch outside AppContainer. It uses only the signed-in user's standard permissions and never requests administrator elevation. Full trust supports its desktop window, localhost-only server, local SQLite data, file dialogs, attachments, backup/export, and local command-line and MCP interfaces. It installs no services or drivers, makes no machine-wide changes, and sends no task data to cloud services.
 

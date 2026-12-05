@@ -215,6 +215,10 @@ outside the repository.
 
 ## Coordinate a Store and GitHub release
 
+Build the Store package before the installer. `packaging/msix/build-msix-store.ps1`
+runs `build-installer.ps1` to stage its files, and every run of that script empties
+`artifacts\installer`, including an installer you built earlier.
+
 For a coordinated Store and GitHub launch, first complete [Build a signed
 installer](#build-a-signed-installer), including its signature verification, for
 the chosen version. Run the applicable [installed contract tests](../Okf-Todo.InstalledContractTests/README.md)

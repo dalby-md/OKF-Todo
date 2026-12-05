@@ -1,6 +1,6 @@
 ---
 name: release-follow-up
-description: After an OKF Todo version is built, take it through every public place that must show it - GitHub release, Microsoft Store, dalby.md release notes and feed, MCP Registry, Glama and the directory listings - checking each one, leaving the publishing steps to Søren, and recording what is done and what is still open. Use when Søren says a release is out or ready, asks what is left for a release, or asks to follow up on a version.
+description: After an OKF Todo version is built, take it through every public place that must show it - GitHub release, Microsoft Store, dalby.md release notes and feed, MCP Registry, Glama, the directory listings and, when the OKF bundle changed, BundleDex, awesome-okf and the OKF discussion - checking each one, leaving the publishing steps to Søren, and recording what is done and what is still open. Use when Søren says a release is out or ready, asks what is left for a release, or asks to follow up on a version.
 ---
 
 # Release follow-up
@@ -14,7 +14,7 @@ Sources:
 
 ## Rules
 
-- **Søren publishes.** He creates the GitHub release, submits in Partner Center, runs `mcp-publisher publish` (it signs in with his GitHub account) and commits and pushes. Prepare each step, give him the exact command or values, and check the result afterwards.
+- **Søren publishes.** He creates the GitHub release, submits in Partner Center, runs `mcp-publisher publish` (it signs in with his GitHub account) and commits and pushes. Prepare each step, give him the exact command or values, and check the result afterwards. The exception is Glama (step 5): you sync and build it yourself in his signed-in Chrome, but ask before changing its settings.
 - **Never commit or push**, in OKF-Todo or DalbyWeb.
 - **Check, don't assume.** A version in `server.json` or a file in `docs/release-notes/` is not proof that anything is published. Check every public place.
 - **No tracking parameters** in any link.
@@ -32,8 +32,9 @@ Sources:
 | Microsoft Store | The Store catalog (below). The public Store page shows no version number |
 | dalby.md release notes and feed | `C:\git\DalbyWeb\content\releases\okf-todo.json`, then https://dalby.md/projects/okf-todo/releases once deployed |
 | MCP Registry | https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.dalby-md/okf-todo |
-| Glama | https://glama.ai/mcp/servers/dalby-md/OKF-Todo, or Glama's "Release … published" mail |
+| Glama | https://glama.ai/mcp/servers/dalby-md/OKF-Todo/admin/releases in Chrome, or Glama's "Release … published" mail |
 | Listings | `docs/listings.md`, only if the pitch, features or platforms changed |
+| OKF bundle listings | Only if the OKF bundle changed since the previous release (step 7) |
 
 The Store catalog gives the live package version, its "What's new" text and when it last changed:
 
@@ -124,7 +125,20 @@ Then work through the places that are not done yet, in this order.
 
 ## 5. Glama
 
-Glama builds from GitHub by itself and mails "Build succeeded" and "Release X.Y.Z published". If neither mail arrives within a day of the GitHub release, check the Glama page. If it still shows the old version, ask Søren to start a build under Admin → Dockerfile.
+Glama builds a Docker image of the MCP server from GitHub. Auto-release is on (Admin → Releases), so a new GitHub release should lead to the "Build succeeded" and "Release X.Y.Z published" mails. Glama numbers its releases after the GitHub tag. It didn't build 1.0.4 at all, because its copy of the repository was out of date and builds were pinned to the 1.0.3 commit. So check, and start the build yourself when it hasn't happened.
+
+**Check:** open https://glama.ai/mcp/servers/dalby-md/OKF-Todo/admin/releases. If X.Y.Z is listed as Latest, Glama is done; record it in step 8. Otherwise, build it as below once the GitHub release is published.
+
+**Build it yourself** in Claude in Chrome, where Søren is signed in to Glama through GitHub. The built-in browser pane has no Glama session. If Glama shows its sign-in page, ask Søren to sign in there; never sign in for him.
+
+1. **Sync:** on Admin → Repository (`…/admin/repository`), click **Sync Server**. "Last known commit" should change to the commit `git rev-parse --short origin/main` gives in OKF-Todo. Reload the page after 10 to 20 seconds to see it.
+2. **Pinned commit:** on Admin → Dockerfile (`…/admin/dockerfile`), read the "Pinned commit SHA (optional)" field. The page only shows its value; read the input `pinnedCommitSha` with JavaScript to tell a pinned value from the placeholder, which shows the head commit. An empty value means builds use the latest commit. If a value is pinned, show Søren which commit it is (`git log -1 <sha>`) and clear it only after his yes, because it changes Glama's settings. It was cleared on 5 December 2026 and should stay empty.
+3. **Wait out a running test:** a sync can start a test by itself, of the pinned commit if there is one. While a test runs, the Dockerfile page shows "A test is already in progress" instead of the form. Open the test from "Recent Tests" and wait until its status is `success` or `failed`; it takes about a minute. Don't create a release from a test of an old commit.
+4. **Build & Release:** with the pin empty and "Current head commit" at the release commit, click **Build & Release**. The page moves to the new test.
+5. **Check the test:** when its status is `success`, check its build log. It must say `git checkout <release commit>`, and the MCP handshake must report `serverInfo` version `X.Y.Z.0`. If it failed, show Søren the end of the log. Glama's build spec installs .NET 8 on Debian, so a change of target framework in `Okf-Todo.csproj` also needs the build steps changed under Admin → Dockerfile, after his yes.
+6. **Check the release:** after about a minute, Admin → Releases lists X.Y.Z as Latest with the GitHub release notes. If the test page still says no release has been created after a few minutes, tell Søren rather than clicking "Create Release".
+
+Close the Chrome tab you opened when you are done.
 
 ## 6. Listings
 
@@ -135,7 +149,16 @@ Only if this release changed the pitch, features, platforms or install links:
 
 Otherwise do nothing here.
 
-## 7. Record it
+## 7. OKF bundle listings
+
+These listings describe OKF Todo's OKF bundle, not the app version, so they matter only when the bundle changed. Find out with `git diff --stat vPREV vX.Y.Z -- docs/okf/todo-database` (`vPREV` is the previous release tag). No output means no change: do nothing here. On the 1.0.4 release the bundle moved to OKF v0.3 and nothing checked these places, so BundleDex still showed v0.1 two days later.
+
+If the bundle changed:
+- **BundleDex** (https://bundledex.net/bundles/okf-todo): its "OKF Version" must match `okf_version` in `docs/okf/todo-database/index.md`. It scans GitHub by itself, so give it a day. Its submit form is for bundles it doesn't list yet and says nothing about refreshing one it lists. If it still shows the old version after a day, draft a short note for Søren to send through its contact page (https://bundledex.net/contact: an email address or GitHub issues), asking it to read the repository again. Søren sends it.
+- **awesome-okf** (pull request #13 in `linyiru/awesome-okf`, see `docs/listings.md`): check with `gh pr view 13 -R linyiru/awesome-okf`. If it is merged, check that the list's generated concept file `bundle/community-tools/okf-todo.md` still describes the current bundle. If it is still open and the description is out of date, tell Søren what to change in the pull request.
+- **OKF Discussions** (https://github.com/open-knowledge-format/open-knowledge-format/discussions/33): if the bundle's OKF version, file count or generator changed, draft the edit to the post with the `community-post` skill (DalbyWeb). Søren posts it.
+
+## 8. Record it
 
 - **listings.md:** update "Last checked" in `docs/listings.md` and the rows you checked.
 - **Log tab:** add a dated paragraph to the relevant rows of the promotion doc's Log tab (https://claude.ai/artifact/XpaP8fRdsdZYGhDtCLXNCY, node `f519be77-8f4e`, full ids). The Microsoft Store, MCP Registry and Glama rows get one each.
