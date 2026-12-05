@@ -4,9 +4,9 @@
 		<OutputType>WinExe</OutputType>
 		<TargetFramework>net8.0</TargetFramework>
 		<Platforms>AnyCPU</Platforms>
-		<VersionPrefix>1.0.4</VersionPrefix>
-		<AssemblyVersion>1.0.4.0</AssemblyVersion>
-		<FileVersion>1.0.4.0</FileVersion>
+		<VersionPrefix>1.0.5</VersionPrefix>
+		<AssemblyVersion>1.0.5.0</AssemblyVersion>
+		<FileVersion>1.0.5.0</FileVersion>
 		<ApplicationIcon>wwwroot\favicon.ico</ApplicationIcon>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<ImplicitUsings>enable</ImplicitUsings>
@@ -35,6 +35,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- PhotinoServer.CreateStaticFileServer opens the embedded folder Resources/wwwroot and
+		     throws "Invalid path: 'Resources/wwwroot'" at startup when it is missing from the
+		     manifest. Keep Resources\wwwroot\.gitkeep: it is the file that puts the folder there.
+		     The UI itself is served from the physical wwwroot folder. -->
 		<EmbeddedResource Include="Resources\**" />
 		<EmbeddedResource Include="lookup-seed.json" LogicalName="LookupColorDefaults.json" />
 	</ItemGroup>
