@@ -79,3 +79,6 @@ nunit-*.xml
 
 # Playwright MCP browser logs
 .playwright-mcp/
+
+__pycache__/
+*.pyc
