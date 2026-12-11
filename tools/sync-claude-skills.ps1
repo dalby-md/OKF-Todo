@@ -8,6 +8,7 @@
 
     Run this script after every change under .agents\skills. With -Check, the
     script changes nothing and exits with code 1 if the copy is out of date.
+    Differences in line endings alone (CRLF or LF) do not count.
 
 .EXAMPLE
     .\tools\sync-claude-skills.ps1
@@ -35,6 +36,26 @@ function Get-RelativeFiles([string] $root) {
     Get-ChildItem $root -Recurse -File | ForEach-Object { $_.FullName.Substring($prefixLength) }
 }
 
+# Git stores the skill files with LF endings, but the working copy can hold CRLF
+# or mixed endings. Text files that differ only in line endings count as equal.
+# Files that contain a NUL byte are treated as binary and compared exactly.
+function Test-SameContent([string] $first, [string] $second) {
+    $firstBytes = [IO.File]::ReadAllBytes($first)
+    $secondBytes = [IO.File]::ReadAllBytes($second)
+    if ([Linq.Enumerable]::SequenceEqual($firstBytes, $secondBytes)) {
+        return $true
+    }
+
+    if ($firstBytes -contains 0 -or $secondBytes -contains 0) {
+        return $false
+    }
+
+    $encoding = [Text.Encoding]::UTF8
+    $firstText = $encoding.GetString($firstBytes).Replace("`r`n", "`n")
+    $secondText = $encoding.GetString($secondBytes).Replace("`r`n", "`n")
+    return $firstText -ceq $secondText
+}
+
 function Get-Differences {
     $sourceFiles = @(Get-RelativeFiles $source)
     $targetFiles = @(Get-RelativeFiles $target)
@@ -45,7 +66,7 @@ function Get-Differences {
         if (-not (Test-Path $targetFile)) {
             $differences += "missing: $file"
         }
-        elseif ((Get-FileHash (Join-Path $source $file)).Hash -ne (Get-FileHash $targetFile).Hash) {
+        elseif (-not (Test-SameContent (Join-Path $source $file) $targetFile)) {
             $differences += "changed: $file"
         }
     }
