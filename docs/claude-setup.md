@@ -161,13 +161,9 @@ You don't need to install any of these. Installing the desktop app is enough.
   `python "$env:USERPROFILE\.claude\skills\drawio-skill\scripts\diagramctl.py" doctor --probe`,
   which should report Python as `ok` and draw.io as `available`. The skill's
   own instructions call `python3`, so also check that `python3 --version`
-  prints a version. On Windows that takes two steps. First turn off the
-  `python.exe` and `python3.exe` App Installer aliases under Settings → Apps →
-  Advanced app settings → App execution aliases, so the Microsoft Store prompt
-  no longer answers. Then provide `python3` yourself, because the python.org
-  installer has no `python3.exe`: for example a `python3.cmd` containing
-  `@py -3 %*` in a folder on your PATH, plus an extensionless `python3` script
-  running `exec py -3 "$@"` there for Git Bash.
+  prints a version rather than opening the Microsoft Store. The Python install
+  manager from python.org provides `python3`; the user-level checklist
+  (`%USERPROFILE%\.claude\SETUP.md`) describes the setup.
 
 ## 6. Tools for building, testing and releasing
 
@@ -183,8 +179,10 @@ release what the machine supports.
 - [ ] **Microsoft Edge.** The UI tests in `Okf-Todo.UiTests` drive it through
   Playwright's `msedge` channel, so no Playwright browser download is needed.
   Check: `dotnet test Okf-Todo.slnx -c Release` passes.
-- [ ] **Inno Setup 6**, for the Windows installer. Check:
-  `Test-Path "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"`, or the
+- [ ] **Inno Setup 7**, for the Windows installer:
+  `winget install -e --id JRSoftware.InnoSetup.7`. `installer\build-installer.ps1`
+  also accepts Inno Setup 6, or a path in `ISCC_PATH`. Check:
+  `Test-Path "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"`, or the
   per-machine path under Program Files.
 - [ ] **SignTool and the code-signing certificate**, for a signed installer:
   the Windows SDK's `signtool.exe` and the Certum certificate through
@@ -205,11 +203,12 @@ release what the machine supports.
   runs, or the same from wherever you installed it.
 - [ ] **GitHub CLI**, signed in, for releases. Check: `gh auth status`.
 
-Status checked on 2 December 2026 on the maintainer's PC: .NET SDK 11.0.100
-with the .NET 8.0.34 runtime, `dotnet tool restore`, Microsoft Edge, Inno
-Setup 6, SignTool 10.0.26100.0, the App Certification Kit, WinApp CLI,
-mcp-publisher, the GitHub CLI and `sync-claude-skills.ps1 -Check` were present
-and passed, and `dotnet test Okf-Todo.slnx -c Release` passed. The `excalidraw`
-MCP server was connected, and the personal skill checks for `excalidraw-skill`,
-`drawio-skill` and `python3` passed. The code-signing certificate was not
-listed, as expected with SimplySign disconnected.
+Status checked on 11 December 2026 on the maintainer's new PC: .NET SDK
+11.0.101 with the .NET 8.0.34 runtime, `dotnet tool restore`, Microsoft Edge,
+Inno Setup 7.0.2, SignTool 10.0.26100.0, the App Certification Kit, WinApp CLI,
+the GitHub CLI and `sync-claude-skills.ps1 -Check` were present and passed. The
+`excalidraw` MCP server was added and its canvas reported healthy, and the
+`drawio-skill` and `python3` checks passed. mcp-publisher v1.8.26 was installed
+that day from the `modelcontextprotocol/registry` GitHub release and runs; it
+still needs `mcp-publisher login github` before the next publish. The
+code-signing certificate was not checked that day.
