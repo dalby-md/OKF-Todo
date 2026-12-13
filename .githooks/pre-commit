@@ -1,0 +1,29 @@
+#!/bin/sh
+# Stops a commit that changes the repository skills while .claude/skills is
+# out of date with the master in .agents/skills. Turn the hooks on once per
+# clone with:  git config core.hooksPath .githooks
+# Skip it for one commit with:  git commit --no-verify
+
+if ! git diff --cached --name-only -- .agents/skills .claude/skills | grep -q .; then
+    exit 0
+fi
+
+if command -v pwsh >/dev/null 2>&1; then
+    shell=pwsh
+else
+    shell=powershell
+fi
+
+root=$(git rev-parse --show-toplevel)
+if ! "$shell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$root/tools/sync-claude-skills.ps1" -Check; then
+    echo ""
+    echo "Commit stopped: run .\\tools\\sync-claude-skills.ps1, stage .claude/skills, and commit again."
+    exit 1
+fi
+
+# The check reads the working tree, so also make sure the synced copy is staged.
+if ! git diff --quiet -- .claude/skills || git ls-files --others --exclude-standard -- .claude/skills | grep -q .; then
+    echo ""
+    echo "Commit stopped: .claude/skills has changes that are not staged. Stage them with: git add .claude/skills"
+    exit 1
+fi

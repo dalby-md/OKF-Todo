@@ -47,8 +47,13 @@ To check the copy without changing anything:
 .\tools\sync-claude-skills.ps1 -Check
 ```
 
-Two checks catch a forgotten sync:
+Three checks catch a forgotten sync:
 
+- The pre-commit hook `.githooks/pre-commit` runs the `-Check` on every
+  commit that touches either skills folder, and also stops the commit when the
+  synced copy is not staged. Git only runs it after you turn the repository's
+  hooks on, once per clone: `git config core.hooksPath .githooks`. Skip it for
+  one commit with `git commit --no-verify`.
 - The GitHub Actions workflow `Claude skills sync`
   (`.github/workflows/claude-skills-sync.yml`) runs the `-Check` on every push
   and pull request that touches either skills folder or the script.
@@ -120,6 +125,8 @@ You don't need to install any of these. Installing the desktop app is enough.
 - [ ] The Claude copy of the repository skills matches `.agents/skills`.
   Check: `.\tools\sync-claude-skills.ps1 -Check` prints
   `.claude\skills matches .agents\skills.`
+- [ ] The repository's git hooks are on. Check: `git config --get core.hooksPath`
+  prints `.githooks`; if not, run `git config core.hooksPath .githooks`.
 - [ ] In a new session in the repository, `/mcp` lists the MCP servers from
   section 4 as connected. The desktop app does not put a `claude` command on
   PATH; if you install the Claude Code command-line tool, `claude mcp list`

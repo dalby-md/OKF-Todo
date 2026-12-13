@@ -174,6 +174,9 @@ is a committed copy for Claude Code.
 - After every change under `.agents/skills`, run `.\tools\sync-claude-skills.ps1`
   in the same change.
 - Before finishing, confirm that `.\tools\sync-claude-skills.ps1 -Check` passes.
+  The pre-commit hook in `.githooks/pre-commit` runs the same check on every
+  commit that touches the skills; each clone turns it on with
+  `git config core.hooksPath .githooks`.
 - When an instruction file's procedure becomes a skill, remove it from `docs/` in the same change: delete the file, or, when it also holds design or history, remove the procedure and leave a pointer to the skill. Update every link to it. Don't keep two copies of a procedure.
 - The list of every skill in use, for this repository, DalbyWeb and Søren's user skills, is in the maintainer's DalbyWeb repository (`docs/skills.md`). When a skill here is added, removed, renamed or changes purpose, update that list in the same task, or report that it needs updating.
 - `proofread` is maintained in the maintainer's private DalbyWeb repository and

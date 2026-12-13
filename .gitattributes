@@ -13,6 +13,7 @@
 # Scripts that may run on Linux or macOS always use LF.
 *.sh text eol=lf
 *.py text eol=lf
+.githooks/* text eol=lf
 
 # Binary files are never converted.
 *.png binary
