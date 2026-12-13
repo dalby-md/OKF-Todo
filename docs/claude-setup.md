@@ -79,38 +79,10 @@ Copy-Item -Recurse <backup>\skills "$env:USERPROFILE\.claude\skills"
 | `domain-modeling` | Keeps the glossary (`GLOSSARY.md`) and ADRs in `docs` up to date | Nothing |
 | `grilling` | Stress-tests a plan or design | Nothing |
 | `grill-with-docs` | Grills you and writes ADRs and glossary entries as it goes. It only runs when you type `/grill-with-docs` | Nothing |
-| `excalidraw-skill` | Draws diagrams on a live Excalidraw canvas | Node.js and the `excalidraw` MCP server (section 4) |
 | `drawio-skill` | Editable draw.io diagrams. It only runs when you type `/drawio-skill` | Python 3, and draw.io Desktop for exports. Optionally Graphviz (`winget install -e --id Graphviz.Graphviz`) for automatic layout of large diagrams; its installer does not add `C:\Program Files\Graphviz\bin` to PATH, so add it yourself. Install the skill for Claude Code with `npx skills add Agents365-ai/drawio-skill -g --agent claude-code`; `--agent codex` installs it where only Codex looks |
 | `civica-referat` | Board minutes PDF. Not related to this repository | Python 3 with `reportlab` |
 
 ## 4. MCP servers
-
-### excalidraw (user scope)
-
-Add the server:
-
-```powershell
-claude mcp add excalidraw -s user -e EXPRESS_SERVER_URL=http://127.0.0.1:3000 -- cmd /c npx -y mcp-excalidraw-server
-```
-
-The server only talks to a canvas server, which you start yourself before
-drawing:
-
-```powershell
-git clone https://github.com/yctimlin/mcp_excalidraw; cd mcp_excalidraw; npm ci; npm run build
-```
-
-```powershell
-$env:PORT=3000; npm run canvas
-```
-
-Then open http://127.0.0.1:3000 in a browser.
-
-To check that the canvas answers, run
-`node "$env:USERPROFILE\.claude\skills\excalidraw-skill\scripts\healthcheck.cjs"`;
-it should print `"status":"healthy"`. Recent versions of the MCP server can
-serve the canvas from their own process, so run the check before starting a
-separate canvas server.
 
 ### OKF Todo's own MCP server
 
@@ -156,8 +128,7 @@ You don't need to install any of these. Installing the desktop app is enough.
   from section 2 is listed. Skills added during a session appear only in the
   next one.
 - [ ] For each personal skill, its own check passes, not only its folder:
-  for `excalidraw-skill` the canvas health check in section 4, and for
-  `drawio-skill`
+  for `drawio-skill`,
   `python "$env:USERPROFILE\.claude\skills\drawio-skill\scripts\diagramctl.py" doctor --probe`,
   which should report Python as `ok` and draw.io as `available`. The skill's
   own instructions call `python3`, so also check that `python3 --version`
@@ -206,9 +177,10 @@ release what the machine supports.
 Status checked on 11 December 2026 on the maintainer's new PC: .NET SDK
 11.0.101 with the .NET 8.0.34 runtime, `dotnet tool restore`, Microsoft Edge,
 Inno Setup 7.0.2, SignTool 10.0.26100.0, the App Certification Kit, WinApp CLI,
-the GitHub CLI and `sync-claude-skills.ps1 -Check` were present and passed. The
-`excalidraw` MCP server was added and its canvas reported healthy, and the
-`drawio-skill` and `python3` checks passed. mcp-publisher v1.8.26 was installed
-that day from the `modelcontextprotocol/registry` GitHub release and runs; it
-still needs `mcp-publisher login github` before the next publish. The
-code-signing certificate was not checked that day.
+the GitHub CLI and `sync-claude-skills.ps1 -Check` were present and passed, and
+the `drawio-skill` and `python3` checks passed. The local `excalidraw` MCP
+server and `excalidraw-skill` were removed from Claude Code that day.
+mcp-publisher v1.8.26 was installed that day from the
+`modelcontextprotocol/registry` GitHub release and runs; it still needs
+`mcp-publisher login github` before the next publish. The code-signing
+certificate was not checked that day.
