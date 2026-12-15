@@ -73,42 +73,35 @@ In `%USERPROFILE%\.agents\skills`:
 ## 4. MCP servers
 
 All three servers start through `npx`, so Node.js must be installed. Add them
-with `codex mcp add`:
-
-```powershell
-codex mcp add excalidraw -- npx -y mcp-excalidraw-server
-```
-
-```powershell
-codex mcp add context7 -- npx -y @upstash/context7-mcp
-```
-
-```powershell
-codex mcp add playwright -- npx -y "@playwright/mcp@latest"
-```
-
-`codex mcp add` can't set a startup timeout. If `npx` is slow the first time
-it runs, you can either add `startup_timeout_sec = 60` to each server in
-`config.toml`, or write the servers there yourself. This is the configuration
-in use today, which calls Node by its full path so that it works under the
-Codex sandbox:
+to `%USERPROFILE%\.codex\config.toml`. This is the configuration in use on
+15 December 2026:
 
 ```toml
 [mcp_servers.excalidraw]
-command = "C:/Program Files/nodejs/node.exe"
-args = ["C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js", "-y", "mcp-excalidraw-server"]
-startup_timeout_sec = 60
+command = "npx"
+args = ["-y", "mcp-excalidraw-server"]
+
+[mcp_servers.excalidraw.env]
+EXPRESS_SERVER_URL = "http://127.0.0.1:3000"
+ENABLE_CANVAS_SYNC = "true"
 
 [mcp_servers.context7]
-command = "C:/Program Files/nodejs/node.exe"
-args = ["C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js", "-y", "@upstash/context7-mcp"]
-startup_timeout_sec = 60
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
 
 [mcp_servers.playwright]
-command = "C:/Program Files/nodejs/node.exe"
-args = ["C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js", "-y", "@playwright/mcp@latest"]
-startup_timeout_sec = 60
+command = "npx"
+args = ["@playwright/mcp@latest"]
 ```
+
+`EXPRESS_SERVER_URL` is the address of the Excalidraw canvas server described
+below.
+
+If `npx` is slow the first time it runs and a server times out, add
+`startup_timeout_sec = 60` to that server. If a server does not start with
+plain `npx` under the Codex sandbox, call Node by its full path instead: set
+`command = "C:/Program Files/nodejs/node.exe"` and put
+`"C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js"` first in `args`.
 
 | Server | Use it for |
 | --- | --- |
