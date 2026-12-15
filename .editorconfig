@@ -1,0 +1,14 @@
+root = true
+
+# Save text files as UTF-8 without a byte-order mark (BOM), as most files in
+# this repository already are. Visual Studio adds a BOM to new files from its
+# templates unless told otherwise. PowerShell scripts and the Inno Setup script
+# are left out: Windows PowerShell 5.1 and Inno Setup need a BOM to read a file
+# with non-ASCII characters as UTF-8.
+[*.{cs,cshtml,css,js,json,csproj,props,targets,slnx,xml,md}]
+charset = utf-8
+
+# EF Core writes migrations with a BOM (dotnet ef migrations add). Keep them as
+# generated, so a new migration does not make the others look inconsistent.
+[Okf-Todo/Migrations/*.cs]
+charset = utf-8-bom

@@ -69,6 +69,8 @@ The repository skills are:
 | `photino-feature` | Adding or changing a desktop feature |
 | `photino-packaging` | Publishing and packaging release output |
 | `proofread` | Writing and proofreading Help, README files, release notes, and other prose in the house style |
+| `release-follow-up` | Taking a built version through every public place that shows it: the GitHub release, the Microsoft Store, dalby.md, the MCP Registry, Glama and the listings in `docs/listings.md`. The maintainer does each publishing step |
+| `skill-gap-review` | After another skill has run, comparing the run with what the skill says and proposing changes to the skill |
 
 ## 3. Personal skills used with this repository
 
@@ -86,6 +88,8 @@ Copy-Item -Recurse <backup>\skills "$env:USERPROFILE\.claude\skills"
 | `grill-with-docs` | Grills you and writes ADRs and glossary entries as it goes. It only runs when you type `/grill-with-docs` | Nothing |
 | `drawio-skill` | Editable draw.io diagrams. It only runs when you type `/drawio-skill` | Python 3, and draw.io Desktop for exports. Optionally Graphviz (`winget install -e --id Graphviz.Graphviz`) for automatic layout of large diagrams; its installer does not add `C:\Program Files\Graphviz\bin` to PATH, so add it yourself. Install the skill for Claude Code with `npx skills add Agents365-ai/drawio-skill -g --agent claude-code`; `--agent codex` installs it where only Codex looks |
 | `civica-referat` | Board minutes PDF. Not related to this repository | Python 3 with `reportlab` |
+| `silent-breakage-audit` | Read-only audit of the maintainer's setup: broken links and paths, copies that have drifted apart, gaps in the configuration backup and leftover files. It reports and changes nothing | This repository and DalbyWeb, cloned to `C:\git` |
+| `skill-trigger-test` | Read-only test of whether each skill's description makes it start on the right requests | Nothing |
 
 ## 4. MCP servers
 

@@ -27,6 +27,8 @@ setup. The repository skills are:
 | `photino-feature` | Adding or changing a desktop feature |
 | `photino-packaging` | Publishing and packaging release output |
 | `proofread` | Writing and proofreading Help, README files, release notes, and other prose in the house style |
+| `release-follow-up` | Taking a built version through every public place that shows it: the GitHub release, the Microsoft Store, dalby.md, the MCP Registry, Glama and the listings in `docs/listings.md`. The maintainer does each publishing step |
+| `skill-gap-review` | After another skill has run, comparing the run with what the skill says and proposing changes to the skill |
 
 Mark the repository as trusted, so that Codex loads its project settings. Add
 this to `config.toml`, or accept the trust prompt the first time you open the
@@ -62,6 +64,9 @@ In `%USERPROFILE%\.codex\skills`:
 | `grill-with-docs` | Grills you and writes ADRs and glossary entries as it goes. It only runs when you ask for it by name | Nothing |
 | `excalidraw-skill` | Draws diagrams on a live Excalidraw canvas | Node.js and the `excalidraw` MCP server (section 4) |
 | `civica-referat` | Board minutes PDF. Not related to this repository | Python 3 with `reportlab` |
+| `proofread` | A copy of the repository's `proofread` skill, for work in folders outside the repositories. The maintainer copies it by hand from the master in DalbyWeb | Nothing |
+| `silent-breakage-audit` | Read-only audit of the maintainer's setup: broken links and paths, copies that have drifted apart, gaps in the configuration backup and leftover files. It reports and changes nothing | This repository and DalbyWeb, cloned to `C:\git` |
+| `skill-trigger-test` | Read-only test of whether each skill's description makes it start on the right requests | Nothing |
 
 In `%USERPROFILE%\.agents\skills`:
 
