@@ -21,7 +21,7 @@ OKF Todo writes a file named `mcp-config.json` with one entry, `okf-todo`, that 
 | Microsoft Store | No file is needed. The command is the Store app's alias, `%LOCALAPPDATA%\Microsoft\WindowsApps\okf-todo.exe`, written as a full path, with the single argument `--mcp`. `Get-Command okf-todo.exe` in PowerShell finds it when the Store app is installed. |
 | Windows installer from GitHub | `integration\mcp-config.json` in the install folder. The default folder is `%LOCALAPPDATA%\Programs\Okf-Todo`. |
 | Install folder not writable | `%LOCALAPPDATA%\Okf-Todo\integration\mcp-config.json`. An older copy may have left this file behind, so it can point to a program that is gone. |
-| Source checkout (Windows, macOS or Linux) | Under `bin` in the `Okf-Todo` project folder inside the checkout, for example `<checkout>/Okf-Todo/bin/Debug/net8.0/integration/mcp-config.json` |
+| Source checkout (Windows, macOS or Linux) | Under `bin` in the `Okf-Todo` project folder inside the checkout, for example `<checkout>/Okf-Todo/bin/Debug/net8.0/integration/mcp-config.json`. A checkout can have a Debug and a Release entry; use the one the user builds. An entry works only once that configuration has been built. |
 
 For each entry you find, check that its `command` exists; skip entries that point to a missing program. For a source checkout, check the project path in `args` instead, because the command is `dotnet`. If more than one copy is left, list them and ask the user which one they use. If they have no preference, suggest the Store copy: its alias keeps working after Store updates. By default every copy uses the same task database, so the choice decides which program runs, not which tasks the assistant sees.
 
@@ -33,7 +33,7 @@ Use the command and arguments exactly as the entry gives them, with every path e
 
 Use the assistant's own command where it has one. It adds the entry without rewriting the rest of the configuration. Put quotation marks around a path that contains spaces.
 
-**Claude Code** (available in every project for this user):
+**Claude Code** (writes to `~/.claude.json`; available in every project for this user):
 
 ```powershell
 claude mcp add --scope user okf-todo -- "<command>" <args>
