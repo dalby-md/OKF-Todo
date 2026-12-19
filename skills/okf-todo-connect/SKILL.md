@@ -76,7 +76,7 @@ The check passes when the assistant calls the `task_list` tool and shows the act
 
 If the check fails, the **If something does not work** table at the end of the same Help guide covers the usual causes. The two most common:
 
-- The configured path no longer exists after a reinstall or a move. Start OKF Todo again, find the configuration again and replace the entry.
+- The configured path no longer exists after a reinstall, an uninstall or a move. For example, uninstalling the Store app removes its `okf-todo.exe` alias. The assistant then keeps working, but without OKF Todo's tools: Claude Code shows the server as failed in `claude mcp list` and `/mcp`. A broken entry does not touch the tasks, because they live in OKF Todo's database, not in the configuration. Find the configuration of the copy the user now has, as in step 1, and replace the entry.
 - Tasks differ from those in the desktop application. OKF Todo was started with a custom database path, and the MCP server and the desktop application must use the same one.
 
 ## Tell the user what happens next
