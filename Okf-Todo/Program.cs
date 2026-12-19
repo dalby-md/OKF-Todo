@@ -49,6 +49,7 @@ namespace Photino.Okf_Todo
             var databasePath = isMcpMode
                 ? ResolveMcpDatabasePath(args)
                 : ResolveDatabasePath(args, isOkfCommandMode);
+            var preferencesPath = ResolvePreferencesPath(args);
 
             if (isMcpMode)
             {
@@ -56,7 +57,7 @@ namespace Photino.Okf_Todo
                 return;
             }
 
-            using var services = CreateServices(isOkfCommandMode, databasePath);
+            using var services = CreateServices(isOkfCommandMode, databasePath, preferencesPath);
             var startupLogger = services.GetRequiredService<ILogger<Program>>();
             startupLogger.LogInformation("Starting OKF Todo from {BaseDirectory}", AppContext.BaseDirectory);
             PendingDatabaseOperationApplier.Apply(databasePath, startupLogger);
@@ -213,6 +214,38 @@ namespace Photino.Okf_Todo
             }
 
             var fullPath = Path.GetFullPath(databasePath);
+            var directory = Path.GetDirectoryName(fullPath)
+                ?? throw new ArgumentException($"{optionName} requires a file path with a parent directory.");
+            Directory.CreateDirectory(directory);
+            return fullPath;
+        }
+
+        internal static string? ResolvePreferencesPath(string[] args)
+        {
+            const string optionName = "--preferences-path";
+            var optionIndexes = args
+                .Select((argument, index) => new { Argument = argument, Index = index })
+                .Where(item => string.Equals(item.Argument, optionName, StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.Index)
+                .ToList();
+
+            if (optionIndexes.Count == 0)
+            {
+                return null;
+            }
+
+            if (optionIndexes.Count != 1 || optionIndexes[0] + 1 >= args.Length)
+            {
+                throw new ArgumentException($"{optionName} requires exactly one absolute file path.");
+            }
+
+            var preferencesPath = args[optionIndexes[0] + 1];
+            if (string.IsNullOrWhiteSpace(preferencesPath) || !Path.IsPathFullyQualified(preferencesPath))
+            {
+                throw new ArgumentException($"{optionName} requires an absolute file path.");
+            }
+
+            var fullPath = Path.GetFullPath(preferencesPath);
             var directory = Path.GetDirectoryName(fullPath)
                 ?? throw new ArgumentException($"{optionName} requires a file path with a parent directory.");
             Directory.CreateDirectory(directory);
@@ -423,7 +456,10 @@ namespace Photino.Okf_Todo
             throw new InvalidOperationException($"Static UI did not become ready at {appUrl}.", lastException);
         }
 
-        private static ServiceProvider CreateServices(bool logToStandardError, string databasePath)
+        private static ServiceProvider CreateServices(
+            bool logToStandardError,
+            string databasePath,
+            string? preferencesPath = null)
         {
             var services = new ServiceCollection();
 
@@ -445,7 +481,7 @@ namespace Photino.Okf_Todo
                 options.UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath)));
             services.AddSingleton<HtmlSanitizerService>();
             services.AddSingleton<WindowPlacementService>();
-            services.AddSingleton<IAppPreferencePathProvider, AppPreferencePathProvider>();
+            services.AddSingleton<IAppPreferencePathProvider>(new AppPreferencePathProvider(preferencesPath));
             services.AddSingleton<PhotinoFileSavePicker>();
             services.AddSingleton<IBackupDestinationPicker>(serviceProvider =>
                 serviceProvider.GetRequiredService<PhotinoFileSavePicker>());

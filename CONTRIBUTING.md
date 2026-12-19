@@ -20,9 +20,8 @@ can agree on the approach first.
 
 ## Build and test
 
-You need a .NET SDK that supports `.slnx` solutions (9.0.200 or later) and the
-.NET 8 runtime. See [Requirements](README.md#requirements) for the platform
-webview.
+You need the .NET 10 SDK (or a newer SDK with the .NET 10 runtime). See
+[Requirements](README.md#requirements) for the platform webview.
 
 From the repository root:
 
@@ -32,8 +31,9 @@ dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 dotnet run --project .\Okf-Todo\Okf-Todo.csproj
 ```
 
-Close OKF Todo before running the tests: on Windows, one of them starts the
-desktop app, which exits at once while another copy is open.
+Close OKF Todo before running the tests: `Okf-Todo.Tests` runs the service, MCP,
+Playwright browser, and real Photino desktop GUI tests, and on Windows a second
+copy of the desktop app exits at once while another copy is open.
 
 The [development section of the README](README.md#development) covers browser
 tests, installed-product tests and EF Core migrations.

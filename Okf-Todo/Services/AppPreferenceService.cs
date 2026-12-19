@@ -15,7 +15,7 @@ public sealed class AppPreferenceService(
     private const string DefaultMarkdownEditType = MarkdownEditTypes.Markdown;
     private const string DefaultLayoutMode = LayoutPreferenceModes.Auto;
     private const string DefaultTaskFilterLayout = TaskFilterLayoutModes.Compact;
-    private const string DefaultUnsavedLifecycleAction = UnsavedLifecycleActions.Save;
+    private const string DefaultUnsavedChangesAction = UnsavedChangesActions.Ask;
     private const string DefaultColorScheme = ColorSchemes.Light;
     private const string DefaultFontSize = FontSizeModes.Standard;
     private const bool DefaultShowSourceFields = false;
@@ -132,7 +132,7 @@ public sealed class AppPreferenceService(
             NormalizeTaskListScope(preferences.TaskListScope),
             NormalizeOrDefaultTaskFilterLayout(preferences.TaskFilterLayout),
             fontSize,
-            NormalizeOrDefaultUnsavedLifecycleAction(preferences.UnsavedLifecycleAction));
+            NormalizeOrDefaultUnsavedChangesAction(preferences.UnsavedChangesAction));
     }
 
     public async Task<LayoutPreferenceDto> SaveLayoutPreferenceAsync(
@@ -200,9 +200,9 @@ public sealed class AppPreferenceService(
             var taskFilterLayout = request.TaskFilterLayout is null
                 ? NormalizeOrDefaultTaskFilterLayout(preferences.TaskFilterLayout)
                 : NormalizeTaskFilterLayout(request.TaskFilterLayout);
-            var unsavedLifecycleAction = request.UnsavedLifecycleAction is null
-                ? NormalizeOrDefaultUnsavedLifecycleAction(preferences.UnsavedLifecycleAction)
-                : NormalizeUnsavedLifecycleAction(request.UnsavedLifecycleAction);
+            var unsavedChangesAction = request.UnsavedChangesAction is null
+                ? NormalizeOrDefaultUnsavedChangesAction(preferences.UnsavedChangesAction)
+                : NormalizeUnsavedChangesAction(request.UnsavedChangesAction);
 
             preferences = preferences with
             {
@@ -222,17 +222,17 @@ public sealed class AppPreferenceService(
                 TaskListScope = taskListScope,
                 TaskFilterLayout = taskFilterLayout,
                 FontSize = fontSize,
-                UnsavedLifecycleAction = unsavedLifecycleAction
+                UnsavedChangesAction = unsavedChangesAction
             };
             await WritePreferencesCoreAsync(preferences, cancellationToken);
 
             logger.LogInformation(
-                "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, unsaved lifecycle action {UnsavedLifecycleAction}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
+                "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, unsaved changes action {UnsavedChangesAction}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
                 taskListWidth,
                 taskListHeight,
                 layoutMode,
                 taskFilterLayout,
-                unsavedLifecycleAction,
+                unsavedChangesAction,
                 fontSize,
                 showSourceFields,
                 showOwner,
@@ -263,7 +263,7 @@ public sealed class AppPreferenceService(
                 taskListScope,
                 taskFilterLayout,
                 fontSize,
-                unsavedLifecycleAction);
+                unsavedChangesAction);
         }
         finally
         {
@@ -653,7 +653,7 @@ public sealed class AppPreferenceService(
             DefaultColorScheme,
             TaskFilterLayout: DefaultTaskFilterLayout,
             FontSize: DefaultFontSize,
-            UnsavedLifecycleAction: DefaultUnsavedLifecycleAction);
+            UnsavedChangesAction: DefaultUnsavedChangesAction);
     }
 
     private static string? NormalizeTaskListScope(string? value)
@@ -698,15 +698,15 @@ public sealed class AppPreferenceService(
         }
     }
 
-    private static string NormalizeOrDefaultUnsavedLifecycleAction(string? unsavedLifecycleAction)
+    private static string NormalizeOrDefaultUnsavedChangesAction(string? unsavedChangesAction)
     {
         try
         {
-            return NormalizeUnsavedLifecycleAction(unsavedLifecycleAction);
+            return NormalizeUnsavedChangesAction(unsavedChangesAction);
         }
         catch (ValidationException)
         {
-            return DefaultUnsavedLifecycleAction;
+            return DefaultUnsavedChangesAction;
         }
     }
 
@@ -813,18 +813,18 @@ public sealed class AppPreferenceService(
         throw new ValidationException("Task filter layout is invalid.", "taskFilterLayout");
     }
 
-    private static string NormalizeUnsavedLifecycleAction(string? unsavedLifecycleAction)
+    private static string NormalizeUnsavedChangesAction(string? unsavedChangesAction)
     {
-        var normalized = string.IsNullOrWhiteSpace(unsavedLifecycleAction)
-            ? DefaultUnsavedLifecycleAction
-            : unsavedLifecycleAction.Trim().ToUpperInvariant();
+        var normalized = string.IsNullOrWhiteSpace(unsavedChangesAction)
+            ? DefaultUnsavedChangesAction
+            : unsavedChangesAction.Trim().ToUpperInvariant();
 
-        if (normalized is UnsavedLifecycleActions.Save or UnsavedLifecycleActions.Ask)
+        if (normalized is UnsavedChangesActions.Ask or UnsavedChangesActions.Save)
         {
             return normalized;
         }
 
-        throw new ValidationException("Unsaved lifecycle action preference is invalid.", "unsavedLifecycleAction");
+        throw new ValidationException("Unsaved changes action preference is invalid.", "unsavedChangesAction");
     }
 
     private IReadOnlyList<string> NormalizeOrDefaultTaskExportColumns(
@@ -1088,10 +1088,15 @@ public interface IAppPreferencePathProvider
     string GetPreferencesPath();
 }
 
-public sealed class AppPreferencePathProvider : IAppPreferencePathProvider
+public sealed class AppPreferencePathProvider(string? customPreferencesPath = null) : IAppPreferencePathProvider
 {
     public string GetPreferencesPath()
     {
+        if (!string.IsNullOrWhiteSpace(customPreferencesPath))
+        {
+            return customPreferencesPath;
+        }
+
         var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var preferencesDirectory = Path.Combine(appDataPath, "Okf-Todo");
 
@@ -1122,10 +1127,10 @@ public static class TaskFilterLayoutModes
     public const string Expanded = "EXPANDED";
 }
 
-public static class UnsavedLifecycleActions
+public static class UnsavedChangesActions
 {
-    public const string Save = "SAVE";
     public const string Ask = "ASK";
+    public const string Save = "SAVE";
 }
 
 public static class ColorSchemes
@@ -1200,7 +1205,7 @@ public sealed record LayoutPreferenceDto(
     string? TaskListScope,
     string TaskFilterLayout,
     string FontSize,
-    string UnsavedLifecycleAction = UnsavedLifecycleActions.Save);
+    string UnsavedChangesAction = UnsavedChangesActions.Ask);
 
 public sealed record LayoutPreferenceSaveRequest(
     double? TaskListWidth,
@@ -1219,7 +1224,7 @@ public sealed record LayoutPreferenceSaveRequest(
     string? TaskListScope = null,
     string? TaskFilterLayout = null,
     string? FontSize = null,
-    string? UnsavedLifecycleAction = null);
+    string? UnsavedChangesAction = null);
 
 public sealed record WindowPreferenceDto(int? Left, int? Top, int? Width, int? Height, bool IsMaximized);
 
@@ -1265,4 +1270,4 @@ internal sealed record StoredPreferences(
     string? FontSize = null,
     string? TaskExportSortMode = null,
     IReadOnlyDictionary<string, string>? TaskExportSortDirections = null,
-    string? UnsavedLifecycleAction = null);
+    string? UnsavedChangesAction = null);

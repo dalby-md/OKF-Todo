@@ -67,9 +67,8 @@ Native placement validation on 20 September 2026: the real Photino window on the
 ```powershell
 Set-Location -LiteralPath 'C:\git\Okf-Todo' -ErrorAction Stop
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
-dotnet test .\Okf-Todo.UiTests\Okf-Todo.UiTests.csproj -c Release
 node --check .\Okf-Todo\wwwroot\js\app.js
-cmd /c fc /b docs\help\using-okf-todo.md Okf-Todo\bin\Release\net8.0\wwwroot\help\using-okf-todo.md
+cmd /c fc /b docs\help\using-okf-todo.md Okf-Todo\bin\Release\net10.0\wwwroot\help\using-okf-todo.md
 ```
 
 The service suite includes real MCP stdio checks; browser tests use actual application services with temporary databases. They do not establish native WebView, operating-system clipboard, file-picker, or installer correctness. The steps above cover the native app checks. Before a release, also rebuild and run the documented [installed contract tests](installed-contract-tests.md) for the exact package being shipped.

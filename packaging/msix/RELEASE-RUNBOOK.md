@@ -77,15 +77,18 @@ certificate.
 
 ### 2. Build and test
 
-From the repository root:
+Close any open OKF Todo window, build the solution, and run the complete built-code test suite (service, MCP, Playwright browser UI, and `Category=DesktopSmoke` Photino desktop GUI tests) from the repository root:
 
 ```powershell
 dotnet build -c Release
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 ```
 
-When an installed-package change is involved, also run the applicable installed
-contract tests described in `Okf-Todo.InstalledContractTests/README.md`.
+After building and installing the candidate Windows installer, run the installed contract suite (which also verifies the installed Photino desktop window under `Category=DesktopSmoke`), as described in `Okf-Todo.InstalledContractTests/README.md`:
+
+```powershell
+dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release
+```
 
 Build the selected version using the [Store package build procedure](STORE.md#build-the-store-artifact).
 That guide owns the build command, output location, and package identity.

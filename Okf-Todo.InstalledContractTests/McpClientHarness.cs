@@ -60,6 +60,21 @@ internal sealed class McpClientHarness : IAsyncDisposable
         return document.RootElement.Clone();
     }
 
+    public async Task<string> CallExpectingErrorAsync(
+        string toolName,
+        IReadOnlyDictionary<string, object?> arguments,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await client.CallToolAsync(
+            toolName,
+            arguments,
+            cancellationToken: cancellationToken);
+        Assert.True(
+            result.IsError is true,
+            $"Expected installed MCP tool '{toolName}' to return IsError=true.");
+        return ReadText(result);
+    }
+
     private static string ReadText(CallToolResult result)
     {
         var text = result.Content.OfType<TextContentBlock>().SingleOrDefault()?.Text;

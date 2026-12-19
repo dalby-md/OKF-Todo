@@ -219,10 +219,10 @@ Build the Store package before the installer. `packaging/msix/build-msix-store.p
 runs `build-installer.ps1` to stage its files, and every run of that script empties
 `artifacts\installer`, including an installer you built earlier.
 
-For a coordinated Store and GitHub launch, first complete [Build a signed
-installer](#build-a-signed-installer), including its signature verification, for
-the chosen version. Run the applicable [installed contract tests](../Okf-Todo.InstalledContractTests/README.md)
-against the installed build. The example below assumes that version is `1.0.0`.
+For a coordinated Store and GitHub launch, first run the complete built-code test suite (`dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release`, which includes service, MCP, Playwright browser UI, and `Category=DesktopSmoke` Photino desktop GUI tests), complete [Build a signed
+installer](#build-a-signed-installer) including its signature verification for
+the chosen version, install that candidate build, and run the [installed contract tests](../Okf-Todo.InstalledContractTests/README.md)
+(`dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release`). Both suites must pass before creating a release; see [Pre-Release Rules](../README.md#pre-release-rules). The example below assumes that version is `1.0.0`.
 Create the GitHub draft from the exact source commit used for that build:
 
 ```powershell

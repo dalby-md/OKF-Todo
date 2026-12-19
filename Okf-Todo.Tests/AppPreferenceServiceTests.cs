@@ -182,7 +182,7 @@ public sealed class AppPreferenceServiceTests
             var loaded = await service.GetLayoutPreferenceAsync(CancellationToken.None);
             Assert.Equal(TaskListSortModes.DueDate, loaded.TaskSortModes["ready"]);
             Assert.Equal(TaskListSortDirections.Descending, loaded.TaskSortDirections["ready"]);
-            Assert.Equal(UnsavedLifecycleActions.Save, loaded.UnsavedLifecycleAction);
+            Assert.Equal(UnsavedChangesActions.Ask, loaded.UnsavedChangesAction);
         }
         finally
         {
@@ -194,7 +194,7 @@ public sealed class AppPreferenceServiceTests
     }
 
     [Fact]
-    public async Task LayoutPreference_PersistsUnsavedLifecycleActionAndValidatesValues()
+    public async Task LayoutPreference_PersistsUnsavedChangesActionAndValidatesValues()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -218,25 +218,25 @@ public sealed class AppPreferenceServiceTests
                 NullLogger<AppPreferenceService>.Instance);
 
             var initial = await service.GetLayoutPreferenceAsync(CancellationToken.None);
-            Assert.Equal(UnsavedLifecycleActions.Save, initial.UnsavedLifecycleAction);
+            Assert.Equal(UnsavedChangesActions.Ask, initial.UnsavedChangesAction);
 
-            var savedAsk = await service.SaveLayoutPreferenceAsync(
+            var savedAuto = await service.SaveLayoutPreferenceAsync(
                 new LayoutPreferenceSaveRequest(
                     null,
                     null,
                     null,
-                    UnsavedLifecycleAction: "ask"),
+                    UnsavedChangesAction: "save"),
                 CancellationToken.None);
-            Assert.Equal(UnsavedLifecycleActions.Ask, savedAsk.UnsavedLifecycleAction);
+            Assert.Equal(UnsavedChangesActions.Save, savedAuto.UnsavedChangesAction);
 
-            // Saving another layout field without specifying UnsavedLifecycleAction preserves ASK.
+            // Saving another layout field without specifying UnsavedChangesAction preserves SAVE.
             var preserved = await service.SaveLayoutPreferenceAsync(
                 new LayoutPreferenceSaveRequest(420, null, null),
                 CancellationToken.None);
-            Assert.Equal(UnsavedLifecycleActions.Ask, preserved.UnsavedLifecycleAction);
+            Assert.Equal(UnsavedChangesActions.Save, preserved.UnsavedChangesAction);
 
             var reloaded = await service.GetLayoutPreferenceAsync(CancellationToken.None);
-            Assert.Equal(UnsavedLifecycleActions.Ask, reloaded.UnsavedLifecycleAction);
+            Assert.Equal(UnsavedChangesActions.Save, reloaded.UnsavedChangesAction);
 
             var exception = await Assert.ThrowsAsync<ValidationException>(() =>
                 service.SaveLayoutPreferenceAsync(
@@ -244,9 +244,9 @@ public sealed class AppPreferenceServiceTests
                         null,
                         null,
                         null,
-                        UnsavedLifecycleAction: "DISCARD"),
+                        UnsavedChangesAction: "DISCARD"),
                     CancellationToken.None));
-            Assert.Equal("unsavedLifecycleAction", exception.Field);
+            Assert.Equal("unsavedChangesAction", exception.Field);
         }
         finally
         {
@@ -400,7 +400,7 @@ public sealed class AppPreferenceServiceTests
                         ShowOwner: true,
                         ColorScheme: ColorSchemes.Dark,
                         FontSize: FontSizeModes.Large,
-                        UnsavedLifecycleAction: UnsavedLifecycleActions.Ask),
+                        UnsavedChangesAction: UnsavedChangesActions.Save),
                     CancellationToken.None))),
                 Task.Run(() => RunWithScopedServiceAsync(service => service.SaveWindowPreferenceAsync(
                     new WindowPreferenceSaveRequest(140, 90, 1440, 900, IsMaximized: false),
@@ -432,7 +432,7 @@ public sealed class AppPreferenceServiceTests
             Assert.Equal(480, editor.EditorHeight);
             Assert.Equal(ColorSchemes.Dark, layout.ColorScheme);
             Assert.Equal(FontSizeModes.Large, layout.FontSize);
-            Assert.Equal(UnsavedLifecycleActions.Ask, layout.UnsavedLifecycleAction);
+            Assert.Equal(UnsavedChangesActions.Save, layout.UnsavedChangesAction);
             Assert.True(layout.ShowSourceFields);
             Assert.True(layout.ShowOwner);
             Assert.Equal(1440, window.Width);

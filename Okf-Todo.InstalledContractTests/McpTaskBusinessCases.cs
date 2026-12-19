@@ -98,6 +98,119 @@ public sealed class McpTaskBusinessCases
             "TASK_UPDATED") >= 1);
     }
 
+    [Fact]
+    public async Task PatchArtifactsLifecycleAndErrors_ThroughInstalledMcp_RoundTripAndKeepSessionAlive()
+    {
+        var product = InstalledProduct.Load();
+        await using var workspace = new TestWorkspace("mcp-artifacts-and-errors");
+        await using var mcp = await McpClientHarness.StartAsync(product, workspace.DatabasePath);
+
+        var lookups = await mcp.CallAsync("task_get_lookups", new Dictionary<string, object?>());
+        Assert.NotEmpty(lookups.GetProperty("taskTypes").EnumerateArray());
+
+        var primary = await mcp.CallAsync("task_create", new Dictionary<string, object?>
+        {
+            ["title"] = "Customer export failure",
+            ["taskTypeCode"] = "ERROR",
+            ["body"] = "<p>Initial note</p>",
+            ["bodyFormatCode"] = "HTML",
+            ["taskPriorityCode"] = "NORMAL"
+        });
+        var primaryId = primary.GetProperty("id").GetInt32();
+
+        var related = await mcp.CallAsync("task_create", new Dictionary<string, object?>
+        {
+            ["title"] = "Increase export streaming buffer",
+            ["taskTypeCode"] = "IMPROVEMENT",
+            ["taskPriorityCode"] = "NORMAL"
+        });
+        var relatedId = related.GetProperty("id").GetInt32();
+
+        var patched = await mcp.CallAsync("task_patch", new Dictionary<string, object?>
+        {
+            ["id"] = primaryId,
+            ["changes"] = new Dictionary<string, object?>
+            {
+                ["taskPriorityCode"] = "URGENT",
+                ["owner"] = "Support"
+            }
+        });
+        Assert.Equal("URGENT", patched.GetProperty("taskPriorityCode").GetString());
+        Assert.Equal("Customer export failure", patched.GetProperty("title").GetString());
+        Assert.Contains("<p>Initial note</p>", patched.GetProperty("body").GetString()!);
+
+        var checklist = await mcp.CallAsync("task_checklist_add", new Dictionary<string, object?>
+        {
+            ["taskId"] = primaryId,
+            ["text"] = "Collect customer correlation ID"
+        });
+        var checklistItemId = checklist.EnumerateArray().Single().GetProperty("id").GetInt32();
+        await mcp.CallAsync("task_checklist_set_completed", new Dictionary<string, object?>
+        {
+            ["taskId"] = primaryId,
+            ["checklistItemId"] = checklistItemId,
+            ["isCompleted"] = true
+        });
+
+        var relationOptions = await mcp.CallAsync("task_relationship_options", new Dictionary<string, object?>
+        {
+            ["taskId"] = primaryId
+        });
+        var relationTypeCode = relationOptions.GetProperty("relationTypes")
+            .EnumerateArray()
+            .First()
+            .GetProperty("code")
+            .GetString()!;
+        await mcp.CallAsync("task_relationship_add", new Dictionary<string, object?>
+        {
+            ["taskId"] = primaryId,
+            ["targetTaskId"] = relatedId,
+            ["relationTypeCode"] = relationTypeCode
+        });
+
+        var attachmentBytes = "Correlation: 9f8e7d"u8.ToArray();
+        var attachments = await mcp.CallAsync("task_attachment_add", new Dictionary<string, object?>
+        {
+            ["taskId"] = primaryId,
+            ["fileName"] = "correlation.txt",
+            ["contentType"] = "text/plain",
+            ["base64Data"] = Convert.ToBase64String(attachmentBytes)
+        });
+        var attachmentId = attachments.EnumerateArray().Single().GetProperty("id").GetInt32();
+        var downloaded = await mcp.CallAsync("task_attachment_get", new Dictionary<string, object?>
+        {
+            ["attachmentId"] = attachmentId
+        });
+        Assert.Equal(attachmentBytes, Convert.FromBase64String(downloaded.GetProperty("base64Data").GetString()!));
+
+        await mcp.CallAsync("task_add_comment", new Dictionary<string, object?>
+        {
+            ["taskId"] = primaryId,
+            ["commentText"] = "Verified through official MCP client"
+        });
+
+        var context = await mcp.CallAsync("task_get_context", new Dictionary<string, object?> { ["id"] = primaryId });
+        Assert.Single(context.GetProperty("checklist").EnumerateArray());
+        Assert.Single(context.GetProperty("relationships").EnumerateArray());
+        Assert.Single(context.GetProperty("attachments").EnumerateArray());
+
+        // Trigger validation/not-found tool errors and verify the official MCP client session survives.
+        var errorText = await mcp.CallExpectingErrorAsync("task_get", new Dictionary<string, object?> { ["id"] = 999_999 });
+        Assert.Contains("not found", errorText, StringComparison.OrdinalIgnoreCase);
+
+        await mcp.CallAsync("task_move_to_trash", new Dictionary<string, object?>
+        {
+            ["taskIds"] = new[] { relatedId }
+        });
+        await mcp.CallAsync("task_restore_from_trash", new Dictionary<string, object?>
+        {
+            ["taskIds"] = new[] { relatedId }
+        });
+
+        var postErrorTask = await mcp.CallAsync("task_get", new Dictionary<string, object?> { ["id"] = primaryId });
+        Assert.Equal("Customer export failure", postErrorTask.GetProperty("title").GetString());
+    }
+
     private static IReadOnlyDictionary<string, object?> BuildReplacementArguments(
         System.Text.Json.JsonElement task,
         string replacementTitle)

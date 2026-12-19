@@ -12,7 +12,7 @@ public sealed class McpClientConfigurationServiceTests : IDisposable
     [Fact]
     public void EnsureConfiguration_CreatesSourceCheckoutCommandForCurrentBuildConfiguration()
     {
-        var applicationDirectory = Path.Combine(_testRoot, "Okf-Todo", "bin", "Release", "net8.0");
+        var applicationDirectory = Path.Combine(_testRoot, "Okf-Todo", "bin", "Release", "net10.0");
         var projectPath = Path.Combine(_testRoot, "Okf-Todo", "Okf-Todo.csproj");
         Directory.CreateDirectory(applicationDirectory);
         Directory.CreateDirectory(Path.Combine(_testRoot, "docs"));

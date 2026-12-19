@@ -15,6 +15,7 @@ public sealed class DesktopStartupSmokeTests
 {
     private const string ApplicationPathVariable = "OKF_TODO_TEST_APPLICATION_PATH";
     private const string SingleInstanceMutexName = "OkfTodoSingleInstance";
+    private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
     private const string UiReadyMessage = "Static UI is ready at";
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan WindowGracePeriod = TimeSpan.FromSeconds(3);
@@ -28,6 +29,12 @@ public sealed class DesktopStartupSmokeTests
             return;
         }
 
+        using var runnerSemaphore = new Semaphore(1, 1, DesktopSmokeRunnerSemaphoreName);
+        Assert.True(
+            runnerSemaphore.WaitOne(TimeSpan.FromSeconds(120)),
+            "Timed out waiting for another DesktopSmoke test to finish.");
+        try
+        {
         // A second desktop instance exits at once without an error when OKF Todo is already open,
         // which would look like a startup crash here.
         if (Mutex.TryOpenExisting(SingleInstanceMutexName, out var existing))
@@ -41,6 +48,7 @@ public sealed class DesktopStartupSmokeTests
         var testDirectory = Path.Combine(Path.GetTempPath(), "Okf-Todo.Tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(testDirectory);
         var databasePath = Path.Combine(testDirectory, "desktop-smoke.db");
+        var preferencesPath = Path.Combine(testDirectory, "desktop-preferences.json");
         var output = new StringBuilder();
         var uiReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Process? process = null;
@@ -57,6 +65,8 @@ public sealed class DesktopStartupSmokeTests
             };
             startInfo.ArgumentList.Add("--database-path");
             startInfo.ArgumentList.Add(databasePath);
+            startInfo.ArgumentList.Add("--preferences-path");
+            startInfo.ArgumentList.Add(preferencesPath);
 
             process = new Process { StartInfo = startInfo };
             DataReceivedEventHandler collect = (_, line) =>
@@ -112,6 +122,11 @@ public sealed class DesktopStartupSmokeTests
             process?.Dispose();
             SqliteConnection.ClearAllPools();
             DeleteTestDirectory(testDirectory);
+        }
+        }
+        finally
+        {
+            runnerSemaphore.Release();
         }
     }
 

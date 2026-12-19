@@ -71,11 +71,13 @@ In an application dialog, Tab and Shift+Tab stay inside the topmost dialog. Esca
 
 Selecting Create task creates the task immediately. The checklist, attachments, comments, relationships, Complete, and Cancel task controls become available as soon as the dialog closes. You do not need to press the main Save button a second time to finish creating the task.
 
-Use the main Save button for changes you make after creation. If you try to leave a task with unsaved changes, OKF Todo asks whether to **Save**, **Discard**, or **Cancel**:
+Use the main Save button for changes you make after creation. By default, if you try to leave a task with unsaved changes, OKF Todo opens a warning dialog asking whether to **Save**, **Discard**, or **Cancel**:
 
 - **Save** keeps the changes and continues.
 - **Discard** abandons the changes and continues.
 - **Cancel** stays on the current task so you can keep editing.
+
+If you prefer OKF Todo to save edits without asking, open **Settings → General** and set **Unsaved changes** to **Save automatically**.
 
 ## Understand the workspace
 
@@ -359,7 +361,7 @@ Treat the Markdown file as a readable snapshot for communication and analysis. I
 
 ### Complete or cancel
 
-Use **Complete** when the intended work is finished. Use **Cancel task** when the task should not be completed. By default, OKF Todo saves unsaved changes on the open task first and stops if a required field is missing. To be asked whether to **Save**, **Discard**, or **Cancel** instead, open **Settings → General** and set **Unsaved changes on Complete or Cancel** to **Ask first**. Leaving a task for another task or view always asks first. **Cancel** in a dialog only dismisses that dialog.
+Use **Complete** when the intended work is finished. Use **Cancel task** when the task should not be completed. If the open task has unsaved changes, OKF Todo uses your **Unsaved changes** preference under **Settings → General**: **Show warning dialog** (the default) asks whether to **Save**, **Discard**, or **Cancel**, while **Save automatically** saves the changes first and stops if a required field is missing. **Cancel** in a dialog only dismisses that dialog.
 
 Completed and cancelled tasks are read only by default. Their details are shown as readable values rather than disabled fields, and their body is shown without editing toolbars. Select **Show full body** when a long body is collapsed. Empty optional fields and unavailable mutation controls stay out of the way, while attachments, relationships, checklist results, and the Timeline remain available for review.
 
@@ -391,7 +393,7 @@ Open **Settings** to adjust and maintain OKF Todo:
 
 | Page | What you can change |
 | --- | --- |
-| **General** | Default HTML or Markdown editor mode; Save automatically or Ask first for unsaved changes on Complete or Cancel. |
+| **General** | Default HTML or Markdown editor mode; Show warning dialog or Save automatically for unsaved changes. |
 | **Appearance** | Light or layered graphite dark color scheme; Smallest, Small, Standard, Large, or Largest interface font size; Auto, Side by side, or Stacked task layout; and Compact or Expanded task filter layout. In dark mode, warm gold-orange identifies primary interaction, while deeper amber is reserved for waiting and warning states. |
 | **Task details** | Visibility of source, owner, responsible, and relationship sections; editability of completed and cancelled tasks. |
 | **Data & values** | Task types, priorities, statuses, and tag administration. |

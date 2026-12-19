@@ -1,13 +1,52 @@
-# Browser UI tests
+# Browser and desktop UI tests
 
-The browser UI tests exercise the real files from `Okf-Todo/wwwroot` in Microsoft Edge through Playwright. The browser bridge is connected to the application's real `BridgeMessageHandler`, services, EF Core model, and a temporary SQLite database.
+The UI tests live under `Okf-Todo.Tests/Ui` (`Category=Ui`) and run automatically as part of `Okf-Todo.Tests`. Headless browser tests exercise the compiled `wwwroot` output from `Okf-Todo/bin/<Configuration>/net10.0/wwwroot` in Microsoft Edge through Playwright, connecting the frontend bridge to the application's real `BridgeMessageHandler`, services, EF Core model, and a temporary SQLite database.
 
-The tests never open the user's OKF Todo database. Each run creates an isolated database under the system temporary directory and deletes it afterwards.
+Two `Category=DesktopSmoke` tests in `Okf-Todo.Tests` start the real compiled desktop executable (`Okf-Todo.exe`) with isolated `--database-path` and `--preferences-path` arguments. `PhotinoDesktopApp_RealWorldEndToEndCoversNativeBridgeCustomSchemeMutexAndLifecycle` also isolates `WEBVIEW2_USER_DATA_FOLDER`, attaches Playwright to the live Photino WebView2 window over the Chrome DevTools Protocol, and verifies the desktop boundaries that headless browser tests cannot reach:
 
-Run the UI tests on Windows with Microsoft Edge installed:
+- Native Photino WebView2 messaging (`window.external.sendMessage` / `window.chrome.webview`), without the HTTP test adapter.
+- Single-instance mutex behavior (a second desktop launch exits immediately while `--okf-command` still runs).
+- Custom `app://image/<id>` rendering through `PhotinoWindow.RegisterCustomSchemeHandler` under the active Content Security Policy.
+- File attachments, real typing inside TinyMCE, the **Unsaved changes** warning dialog, keyboard shortcuts (`F9`, `F1`, `Escape`), live database-path substitution in offline Help, and window-close preference persistence.
 
-```cmd
-dotnet test .\Okf-Todo.UiTests\Okf-Todo.UiTests.csproj -c Release
+The tests never open or modify the user's personal OKF Todo database or preferences file. Each run creates isolated files under the system temporary directory and deletes them afterwards.
+
+Close any open OKF Todo window before running the full built-code test suite (service, MCP, Playwright browser, and Photino desktop GUI tests):
+
+```powershell
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
+```
+
+To run only the UI tests (headless browser + interactive Photino desktop GUI):
+
+```powershell
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release --filter "Category=Ui"
+```
+
+To run only the real Photino desktop smoke tests against the latest compiled build (`Okf-Todo\bin\Release\net10.0\Okf-Todo.exe`, building automatically if needed):
+
+```powershell
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release --filter "Category=DesktopSmoke"
+```
+
+To run the interactive Photino desktop GUI test against a freshly staged or installed build (such as `artifacts\installer\staging\core` after `.\installer\build-installer.ps1`, or `%LOCALAPPDATA%\Programs\Okf-Todo`), set `OKF_TODO_INSTALL_DIR` (or `OKF_TODO_TEST_APPLICATION_PATH`):
+
+```powershell
+$env:OKF_TODO_INSTALL_DIR = "$PWD\artifacts\installer\staging\core"
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release --filter "FullyQualifiedName~PhotinoDesktopApp_"
+Remove-Item Env:OKF_TODO_INSTALL_DIR
+```
+
+To run only the headless browser UI tests (even while OKF Todo is open):
+
+```powershell
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release --filter "Category=Ui&Category!=DesktopSmoke"
+```
+
+To run only the fast service, database, and 40-tool stdio MCP tests (~12 seconds, even while OKF Todo is open):
+
+```powershell
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release --filter "Category!=Ui&Category!=DesktopSmoke"
 ```
 
 ## Waiting for the app

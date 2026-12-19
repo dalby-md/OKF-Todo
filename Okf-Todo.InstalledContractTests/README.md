@@ -4,6 +4,7 @@
 
 These Windows-only black-box tests exercise only an installed OKF Todo product:
 
+- `Okf-Todo.exe` desktop startup, Photino window creation, WebView2 UI load, and single-instance enforcement (`Category=DesktopSmoke`)
 - `Okf-Todo.exe --okf-command`
 - `Okf-Todo.exe --mcp`
 - `okf\todo-database\index.md` and its installed context files
@@ -11,13 +12,16 @@ These Windows-only black-box tests exercise only an installed OKF Todo product:
 
 The project has no references to OKF Todo application projects. It must not use repository documentation, publish output, installer staging, or the user's normal database as product context.
 
-The suite contains three tracks:
+The suite contains four tracks:
 
-1. MCP task insertion and replacement updates through the official .NET MCP client.
-2. Supported OKF command insertion and replacement updates, including adding an attachment.
-3. OKF-guided direct SQLite insertion and updates, including a BLOB attachment. These tests explicitly prove that direct database writes bypass automatic application history.
+1. Installed Photino desktop startup (`Category=DesktopSmoke`), verifying that the installed `Okf-Todo.exe` opens a visible desktop window, loads `index.html` in WebView2, and blocks a second GUI launch while preserving personal preferences.
+2. MCP task insertion and replacement updates through the official .NET MCP client.
+3. Supported OKF command insertion and replacement updates, including adding an attachment.
+4. OKF-guided direct SQLite insertion and updates, including a BLOB attachment. These tests explicitly prove that direct database writes bypass automatic application history.
 
 ## Run against the default installation
+
+Close any open OKF Todo window first so the desktop smoke test can launch the installed window:
 
 ```cmd
 dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release

@@ -152,11 +152,11 @@ You don't need to install any of these. Installing the desktop app is enough.
 Claude Code runs the same commands you do, so a session can only build, test or
 release what the machine supports.
 
-- [ ] **.NET SDK** that builds `net8.0` and `net8.0-windows`: .NET 8 or newer,
-  with the .NET 8 runtime for running the tests. Check: `dotnet --list-sdks`
+- [ ] **.NET SDK** that builds `net10.0` and `net10.0-windows`: .NET 10 or newer,
+  with the .NET 10 runtime for running the tests. Check: `dotnet --list-sdks`
   and `dotnet --list-runtimes` show them, and
   `dotnet build Okf-Todo.slnx -c Release` succeeds.
-- [ ] **Local .NET tools**, including `dotnet-ef` 8.0.10 for migrations.
+- [ ] **Local .NET tools**, including `dotnet-ef` 10.0.16 for migrations.
   Check: `dotnet tool restore` succeeds.
 - [ ] **Microsoft Edge.** The UI tests in `Okf-Todo.UiTests` drive it through
   Playwright's `msedge` channel, so no Playwright browser download is needed.

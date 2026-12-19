@@ -66,4 +66,40 @@ public sealed class ProgramDatabasePathTests
             }
         }
     }
+
+    [Fact]
+    public void ResolvePreferencesPath_AllowsIsolatedPreferencesFileAndDefaultsToNull()
+    {
+        Assert.Null(Program.ResolvePreferencesPath([]));
+
+        var testDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "okf-todo-preferences-path-tests",
+            Guid.NewGuid().ToString("N"));
+        var preferencesPath = Path.Combine(testDirectory, "isolated-preferences.json");
+
+        try
+        {
+            var result = Program.ResolvePreferencesPath(["--preferences-path", preferencesPath]);
+
+            Assert.Equal(Path.GetFullPath(preferencesPath), result);
+            Assert.True(Directory.Exists(testDirectory));
+        }
+        finally
+        {
+            if (Directory.Exists(testDirectory))
+            {
+                Directory.Delete(testDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void ResolvePreferencesPath_RejectsRelativePreferencesPath()
+    {
+        var exception = Assert.Throws<ArgumentException>(() =>
+            Program.ResolvePreferencesPath(["--preferences-path", "relative-preferences.json"]));
+
+        Assert.Contains("absolute file path", exception.Message, StringComparison.Ordinal);
+    }
 }

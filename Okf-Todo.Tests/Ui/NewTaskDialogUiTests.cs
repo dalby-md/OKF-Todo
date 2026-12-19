@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,8 @@ using Photino.Okf_Todo.Services;
 
 namespace Okf_Todo.UiTests;
 
+[Collection(Okf_Todo.Tests.DesktopSingleInstanceCollection.Name)]
+[Trait("Category", "Ui")]
 public sealed partial class NewTaskDialogUiTests
 {
     [Fact]
@@ -2400,16 +2403,20 @@ public sealed partial class NewTaskDialogUiTests
             string testDirectory,
             string databasePath,
             ConcurrentQueue<string> bridgeMessageTypes,
-            string baseUrl)
+            string baseUrl,
+            string wwwrootPath)
         {
             this.application = application;
             this.testDirectory = testDirectory;
             this.databasePath = databasePath;
             this.bridgeMessageTypes = bridgeMessageTypes;
             BaseUrl = baseUrl;
+            WwwrootPath = wwwrootPath;
         }
 
         public string BaseUrl { get; }
+
+        public string WwwrootPath { get; }
 
         public string DatabasePath => databasePath;
 
@@ -2434,9 +2441,19 @@ public sealed partial class NewTaskDialogUiTests
                 responseDocument.RootElement.ToString());
         }
 
-        public static async Task<UiAppFixture> CreateAsync(bool seedSampleTasks = false)
+        public static async Task<UiAppFixture> CreateAsync(
+            bool seedSampleTasks = false,
+            string? customWwwrootPath = null,
+            int port = 0,
+            string? staticCacheControlHeader = null)
         {
             var workspaceRoot = FindWorkspaceRoot();
+            var wwwrootPath = string.IsNullOrWhiteSpace(customWwwrootPath)
+                ? FindBuiltWwwroot(workspaceRoot)
+                : Path.GetFullPath(customWwwrootPath);
+            var appBaseDirectory = string.IsNullOrWhiteSpace(customWwwrootPath)
+                ? Path.GetDirectoryName(wwwrootPath)!
+                : workspaceRoot;
             var testDirectory = Path.Combine(Path.GetTempPath(), "Okf-Todo.UiTests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testDirectory);
             var databasePath = Path.Combine(testDirectory, "okf-todo-ui-test.db");
@@ -2448,13 +2465,13 @@ public sealed partial class NewTaskDialogUiTests
                 EnvironmentName = "Development"
             });
             builder.Logging.ClearProviders();
-            builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
+            builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath, pooling: false)));
             builder.Services.AddSingleton<HtmlSanitizerService>();
             builder.Services.AddSingleton(new McpClientConfigurationService(testDirectory));
             builder.Services.AddSingleton(serviceProvider => new HelpRuntimeContextService(
-                workspaceRoot,
+                appBaseDirectory,
                 databasePath,
                 serviceProvider.GetRequiredService<McpClientConfigurationService>()));
             builder.Services.AddSingleton<IAppPreferencePathProvider>(
@@ -2482,14 +2499,19 @@ public sealed partial class NewTaskDialogUiTests
             builder.Services.AddSingleton<BridgeMessageHandler>();
 
             var application = builder.Build();
+            var contentTypeProvider = new FileExtensionContentTypeProvider();
+            contentTypeProvider.Mappings[".md"] = "text/markdown; charset=utf-8";
             application.UseStaticFiles(new StaticFileOptions
             {
-                FileProvider = new PhysicalFileProvider(Path.Combine(workspaceRoot, "docs", "help")),
-                RequestPath = "/help"
-            });
-            application.UseStaticFiles(new StaticFileOptions
-            {
-                FileProvider = new PhysicalFileProvider(Path.Combine(workspaceRoot, "Okf-Todo", "wwwroot"))
+                FileProvider = new PhysicalFileProvider(wwwrootPath),
+                ContentTypeProvider = contentTypeProvider,
+                OnPrepareResponse = context =>
+                {
+                    if (!string.IsNullOrWhiteSpace(staticCacheControlHeader))
+                    {
+                        context.Context.Response.Headers.CacheControl = staticCacheControlHeader;
+                    }
+                }
             });
             application.MapPost("/__ui-test/bridge", async (
                 HttpRequest request,
@@ -2525,7 +2547,35 @@ public sealed partial class NewTaskDialogUiTests
                 ?? throw new InvalidOperationException("The UI test server did not expose an address.");
             var baseUrl = addresses.Single(address => address.StartsWith("http://127.0.0.1", StringComparison.Ordinal));
 
-            return new UiAppFixture(application, testDirectory, databasePath, bridgeMessageTypes, baseUrl);
+            return new UiAppFixture(application, testDirectory, databasePath, bridgeMessageTypes, baseUrl, wwwrootPath);
+        }
+
+        internal static string FindBuiltWwwroot(string? workspaceRoot = null)
+        {
+            var root = workspaceRoot ?? FindWorkspaceRoot();
+            var tfmDirectory = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar));
+            var configuration = tfmDirectory.Parent?.Name ??
+#if DEBUG
+                "Debug";
+#else
+                "Release";
+#endif
+            var builtWwwroot = Path.Combine(
+                root,
+                "Okf-Todo",
+                "bin",
+                configuration,
+                tfmDirectory.Name,
+                "wwwroot");
+            if (!Directory.Exists(builtWwwroot))
+            {
+                throw new DirectoryNotFoundException(
+                    $"Built Okf-Todo wwwroot output was not found at {builtWwwroot}. Build Okf-Todo before running UI tests.");
+            }
+
+            return builtWwwroot;
         }
 
         public async Task<TaskEvidence> ReadTaskEvidenceAsync(string title)

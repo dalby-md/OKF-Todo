@@ -36,7 +36,7 @@ public sealed class HelpRuntimeContextServiceTests : IDisposable
     [Fact]
     public void ResolveOkfEntryPath_FindsSourceCheckoutFromBuildOutput()
     {
-        var applicationDirectory = Path.Combine(_testRoot, "Okf-Todo", "bin", "Debug", "net8.0");
+        var applicationDirectory = Path.Combine(_testRoot, "Okf-Todo", "bin", "Debug", "net10.0");
         var okfEntryPath = Path.Combine(_testRoot, "docs", "okf", "todo-database", "index.md");
         Directory.CreateDirectory(applicationDirectory);
         Directory.CreateDirectory(Path.GetDirectoryName(okfEntryPath)!);

@@ -61,9 +61,13 @@
 
   const allowedUriPattern = /^(?:(?:https?|mailto|app|blob):|data:image\/(?:png|jpe?g|gif|webp);base64,|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i
 
+  const tinyMceAssetVersion = '6.8.6'
+  const toastUiAssetVersion = '20261219-2'
+  const domPurifyAssetVersion = '3.5.1'
+
   async function ensureDomPurifyLoaded() {
     if (!window.DOMPurify) {
-      await loadScript('/js/purify.min.js')
+      await loadScript(`/js/purify.min.js?v=${domPurifyAssetVersion}`)
     }
   }
 
@@ -97,25 +101,25 @@
 
   async function ensureToastUiLoaded() {
     await ensureDomPurifyLoaded()
-    ensureStyle('/codemirror/codemirror.css')
-    ensureStyle('/toastui/toastui-editor.css')
+    ensureStyle(`/codemirror/codemirror.css?v=${toastUiAssetVersion}`)
+    ensureStyle(`/toastui/toastui-editor.css?v=${toastUiAssetVersion}`)
 
     if (!window.CodeMirror) {
-      await loadScript('/codemirror/codemirror.js')
+      await loadScript(`/codemirror/codemirror.js?v=${toastUiAssetVersion}`)
     }
 
-    await loadScript('/codemirror/xml.js')
-    await loadScript('/codemirror/markdown.js')
-    await loadScript('/codemirror/gfm.js')
+    await loadScript(`/codemirror/xml.js?v=${toastUiAssetVersion}`)
+    await loadScript(`/codemirror/markdown.js?v=${toastUiAssetVersion}`)
+    await loadScript(`/codemirror/gfm.js?v=${toastUiAssetVersion}`)
 
     if (!window.toastui || !window.toastui.Editor) {
-      await loadScript('/toastui/toastui-editor.js')
+      await loadScript(`/toastui/toastui-editor.js?v=${toastUiAssetVersion}`)
     }
   }
 
   async function ensureTinyMceLoaded() {
     if (!window.tinymce) {
-      await loadScript('/tinymce/tinymce.min.js')
+      await loadScript(`/tinymce/tinymce.min.js?v=${tinyMceAssetVersion}`)
     }
   }
 
@@ -402,6 +406,7 @@
           target: textarea,
           base_url: options.baseUrl || '/tinymce',
           suffix: '.min',
+          cache_suffix: `?v=${tinyMceAssetVersion}`,
           menubar: false,
           branding: false,
           promotion: false,
@@ -429,7 +434,7 @@
               applyBaseFontSize(baseFontSize)
               applyReadOnlyState()
             })
-            tinyEditor.on('change keyup undo redo setcontent', notifyChanged)
+            tinyEditor.on('input change keyup paste cut undo redo setcontent', notifyChanged)
             tinyEditor.on('keydown', notifyShortcut)
           }
         })
@@ -571,7 +576,7 @@
       : 'markdown'
 
     function suppressModeSwitchChanges() {
-      suppressChangeUntil = Date.now() + 2500
+      suppressChangeUntil = Date.now() + 150
       if (typeof options.onMarkdownEditTypeChanging === 'function') {
         options.onMarkdownEditTypeChanging()
       }
@@ -943,6 +948,7 @@
       destroy: function () {
         clearHostEditorHeight(host)
         host.classList.remove('is-read-only')
+        suppressChangeUntil = 0
 
         if (editor) {
           host.removeEventListener('pointerdown', handleModeSwitchIntent, true)

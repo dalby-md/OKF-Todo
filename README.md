@@ -128,13 +128,11 @@ Installing, updating, or removing OKF Todo never overwrites or removes the datab
  
 ## Requirements
 
-Packaged installation is available for Windows. Source builds require:
+Packaged installation is available for Windows and includes its own runtime. Source builds require:
 
 - Windows 10 or later, macOS 10.15 or later, or a current Linux desktop distribution.
-- A [.NET SDK](https://dotnet.microsoft.com/download) that supports `.slnx` solutions (9.0.200 or later), plus the [.NET 8 runtime](https://dotnet.microsoft.com/download/dotnet/8.0) for running this `net8.0` application from source.
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (or a newer SDK with the .NET 10 runtime).
 - The platform webview used by Photino: WebView2 on Windows, the system WebKit view on macOS, or GTK/WebKit on Linux.
-
-The application targets .NET 8; the solution format requires the newer SDK. See [Microsoft’s SLNX tooling requirements](https://devblogs.microsoft.com/dotnet/introducing-slnx-support-dotnet-cli/). Packaged Windows installations include their runtime.
 
 ## Run the application
 
@@ -202,25 +200,14 @@ OKF Todo is a single-user, local-first application. It has no authentication, cl
 
 ## Development
 
-Build the solution:
+Build and run all automated tests of the built code (services, SQLite database, all MCP tools, headless Microsoft Edge Playwright UI, and real Photino desktop GUI):
 
 ```powershell
 dotnet build -c Release
-```
-
-Run the service and MCP tests:
-
-```powershell
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 ```
 
-Close OKF Todo first. On Windows, one test starts the desktop app with a
-temporary database and checks that it opens its window, and a second copy of
-OKF Todo exits at once while another is open. The app's window shows for a few
-seconds during that test.
-
-For browser coverage, follow the [UI test guide](docs/testing/ui-tests.md).
-Installed-product tests have [separate prerequisites](Okf-Todo.InstalledContractTests/README.md).
+Close any open OKF Todo window first, or add `--filter "Category!=DesktopSmoke"` to run headlessly while OKF Todo is open. Faster selective filters are listed in the [UI test guide](docs/testing/ui-tests.md).
 
 Restore the repository-local EF Core tool and add a migration after changing the physical model:
 
@@ -238,12 +225,27 @@ Product and architecture documentation is listed in the [documentation index](do
 See [Windows installer: build, sign, and publish](docs/installer-build-and-signing.md)
 for Inno Setup builds, signing, GitHub releases, and Microsoft Store/MSIX packaging.
 
+## Pre-Release Rules
+
+Automated tests are split into two suites: `Okf-Todo.Tests` tests the built source code, and [Okf-Todo.InstalledContractTests](Okf-Todo.InstalledContractTests/README.md) tests an installed Windows copy (`%LOCALAPPDATA%\Programs\Okf-Todo` or `OKF_TODO_INSTALL_DIR`). Before releasing a new version, install the candidate Windows build, close OKF Todo, and run both suites:
+
+```powershell
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
+dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release
+```
+
+To also run the interactive Photino GUI workflow directly against the installed executable (or `$PWD\artifacts\installer\staging\core` before installing):
+
+```powershell
+$env:OKF_TODO_INSTALL_DIR = "$env:LOCALAPPDATA\Programs\Okf-Todo"
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release --filter "FullyQualifiedName~PhotinoDesktopApp_"
+Remove-Item Env:OKF_TODO_INSTALL_DIR
+```
+
+Use the [interactive check plan](docs/testing/interactive-repository-check.md) for manual native file-dialog checks.
+
 ## AI harness
 OKF Todo is built with Codex and Claude Code and is not tied to either. It uses AGENTS.md, skills, and other cross-platform designs.
-
-## Testing the installed Windows application
-
-See [Installed contract tests](Okf-Todo.InstalledContractTests/README.md) for the command and requirements for testing the installed MCP server, command adapter, OKF bundle, and isolated SQLite databases. Use the [interactive check plan](docs/testing/interactive-repository-check.md) for native desktop behavior.
 
 ## License
 

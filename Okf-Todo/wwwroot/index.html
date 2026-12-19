@@ -40,9 +40,9 @@
     </div>
     <script defer src="/js/jquery.min.js?v=20260707-editor-2"></script>
     <script defer src="/js/select2.min.js?v=4.0.13"></script>
-    <script defer src="/js/purify.min.js?v=3.5.1"></script>
-    <script defer src="/js/editor.js?v=20260717-help-markdown-1"></script>
     <script>
+      document.write(`<script defer src="/js/purify.min.js?v=${encodeURIComponent(startupVersion)}"><\/script>`)
+      document.write(`<script defer src="/js/editor.js?v=${encodeURIComponent(startupVersion)}"><\/script>`)
       document.write(`<script defer src="/js/app.js?v=${encodeURIComponent(startupVersion)}"><\/script>`)
     </script>
   </body>

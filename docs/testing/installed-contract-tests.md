@@ -15,8 +15,7 @@ dotnet test .\Okf-Todo.slnx
 The disabled solution contains:
 
 - `Okf-Todo`
-- `Okf-Todo.Tests`
-- `Okf-Todo.UiTests`
+- `Okf-Todo.Tests` (service, database, MCP, Playwright browser UI, and Photino desktop GUI tests of the built code)
 
 ## Run once without enabling it
 

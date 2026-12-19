@@ -304,18 +304,13 @@ public static class TaskTools
                     sourceUrl = ReadNullableString(property);
                     break;
                 case "deadline":
-                    deadline = property.Value.ValueKind == JsonValueKind.Null
-                        ? null
-                        : property.Value.Deserialize<DateTime>(JsonOptions);
+                    deadline = ReadNullableDateTime(property);
                     break;
                 case "activewaitingforlabel":
                     activeWaitingForLabel = ReadNullableString(property);
                     break;
                 case "tags":
-                    tags = property.Value.ValueKind == JsonValueKind.Null
-                        ? []
-                        : property.Value.Deserialize<IReadOnlyCollection<string>>(JsonOptions)
-                            ?? throw new McpException("Patch field 'tags' must be an array of strings or null.");
+                    tags = ReadTags(property);
                     break;
                 case "owner":
                     owner = ReadNullableString(property);
@@ -325,7 +320,8 @@ public static class TaskTools
                     break;
                 case "tasklistid":
                     taskListId = property.Value.ValueKind == JsonValueKind.Number
-                        ? property.Value.GetInt32()
+                        && property.Value.TryGetInt32(out var parsedTaskListId)
+                        ? parsedTaskListId
                         : throw new McpException("Patch field 'taskListId' must be a numeric list ID.");
                     break;
                 default:
@@ -370,6 +366,56 @@ public static class TaskTools
             JsonValueKind.String => property.Value.GetString(),
             _ => throw new McpException($"Patch field '{property.Name}' must be a string or null.")
         };
+    }
+
+    private static DateTime? ReadNullableDateTime(JsonProperty property)
+    {
+        if (property.Value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (property.Value.ValueKind == JsonValueKind.String)
+        {
+            try
+            {
+                return property.Value.Deserialize<DateTime>(JsonOptions);
+            }
+            catch (JsonException exception)
+            {
+                throw new McpException(
+                    $"Patch field '{property.Name}' must be an ISO 8601 date string or null.",
+                    exception);
+            }
+        }
+
+        throw new McpException($"Patch field '{property.Name}' must be an ISO 8601 date string or null.");
+    }
+
+    private static IReadOnlyCollection<string> ReadTags(JsonProperty property)
+    {
+        if (property.Value.ValueKind == JsonValueKind.Null)
+        {
+            return [];
+        }
+
+        if (property.Value.ValueKind != JsonValueKind.Array)
+        {
+            throw new McpException("Patch field 'tags' must be an array of strings or null.");
+        }
+
+        var tags = new List<string>();
+        foreach (var item in property.Value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                throw new McpException("Patch field 'tags' must be an array of strings or null.");
+            }
+
+            tags.Add(item.GetString()!);
+        }
+
+        return tags;
     }
 }
 

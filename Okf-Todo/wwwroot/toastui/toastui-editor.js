@@ -28034,6 +28034,10 @@ function getTopInfo(cm, startLine, mdNode, node, previewEl) {
 }
 
 function syncPreviewScrollTopToMarkdown(editor, preview, scrollEvent) {
+  if (!editor || !editor.cm || !preview || !preview.el) {
+    return;
+  }
+
   var root = preview._previewContent,
       previewEl = preview.el;
   var cm = editor.cm,

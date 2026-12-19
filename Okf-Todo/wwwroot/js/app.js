@@ -131,9 +131,9 @@
     compact: 'COMPACT',
     expanded: 'EXPANDED'
   }
-  const unsavedLifecycleActionCodes = {
-    save: 'SAVE',
-    ask: 'ASK'
+  const unsavedChangesActionCodes = {
+    ask: 'ASK',
+    save: 'SAVE'
   }
   const colorSchemeCodes = {
     light: 'LIGHT',
@@ -176,6 +176,7 @@
   let taskSortDirections = createDefaultTaskSortDirections()
   let isEditorReady = false
   let isDirty = false
+  let cleanFieldSnapshot = null
   let cleanTaskSnapshot = null
   let preferredBodyFormatCode = 'HTML'
   let preferredMarkdownEditType = 'MARKDOWN'
@@ -191,7 +192,7 @@
     taskListHeight: null,
     layoutMode: layoutModeCodes.auto,
     taskFilterLayout: taskFilterLayoutCodes.compact,
-    unsavedLifecycleAction: unsavedLifecycleActionCodes.save,
+    unsavedChangesAction: unsavedChangesActionCodes.ask,
     showSourceFields: false,
     showOwner: false,
     showResponsible: false,
@@ -229,7 +230,7 @@
   let appActivitiesInProgress = 0
   let appIdleTimer = null
   let activeHelpTopic = 'using-okf-todo'
-  let activePreferenceSection = 'appearance'
+  let activePreferenceSection = 'general'
   let databaseStatus = {
     totalTaskCount: 0,
     sampleTaskCount: 0,
@@ -838,28 +839,58 @@
       .sort(function (left, right) { return left.localeCompare(right, undefined, { sensitivity: 'base' }) })
   }
 
+  function createCurrentFieldSnapshot() {
+    if (!currentTask) {
+      return null
+    }
+
+    return {
+      title: normalizeSnapshotValue($('#task-title').val().toString().trim()),
+      taskListId: normalizeSnapshotValue(Number($('#task-list-owner').val()) || null),
+      taskTypeCode: normalizeSnapshotValue($('#task-type').val().toString()),
+      taskPriorityCode: normalizeSnapshotValue($('#task-priority').val().toString() || null),
+      taskSourceCode: normalizeSnapshotValue($('#task-source').val().toString() || null),
+      sourceReference: normalizeSnapshotValue($('#task-source-reference').val().toString().trim() || null),
+      sourceUrl: normalizeSnapshotValue($('#task-source-url').val().toString().trim() || null),
+      owner: normalizeSnapshotValue($('#task-owner').val().toString().trim() || null),
+      responsible: normalizeSnapshotValue($('#task-responsible').val().toString().trim() || null),
+      deadline: normalizeSnapshotValue($('#task-deadline').val().toString() || null),
+      activeWaitingForLabel: normalizeSnapshotValue($('#waiting-text').val().toString().trim() || null),
+      tags: normalizeSnapshotTags($('#task-tags').val() || [])
+    }
+  }
+
+  function buildTaskSnapshot(fields, body, bodyFormatCode) {
+    return {
+      title: fields.title,
+      taskListId: fields.taskListId,
+      taskTypeCode: fields.taskTypeCode,
+      body: normalizeSnapshotValue(body),
+      bodyFormatCode: normalizeSnapshotValue(bodyFormatCode),
+      taskPriorityCode: fields.taskPriorityCode,
+      taskSourceCode: fields.taskSourceCode,
+      sourceReference: fields.sourceReference,
+      sourceUrl: fields.sourceUrl,
+      owner: fields.owner,
+      responsible: fields.responsible,
+      deadline: fields.deadline,
+      activeWaitingForLabel: fields.activeWaitingForLabel,
+      tags: fields.tags
+    }
+  }
+
   function createCurrentTaskSnapshot() {
     if (!currentTask || !isEditorReady) {
       return null
     }
 
-    const payload = getTaskPayload()
-    return {
-      title: normalizeSnapshotValue(payload.title),
-      taskListId: normalizeSnapshotValue(payload.taskListId),
-      taskTypeCode: normalizeSnapshotValue(payload.taskTypeCode),
-      body: normalizeSnapshotValue(payload.body),
-      bodyFormatCode: normalizeSnapshotValue(payload.bodyFormatCode),
-      taskPriorityCode: normalizeSnapshotValue(payload.taskPriorityCode),
-      taskSourceCode: normalizeSnapshotValue(payload.taskSourceCode),
-      sourceReference: normalizeSnapshotValue(payload.sourceReference),
-      sourceUrl: normalizeSnapshotValue(payload.sourceUrl),
-      owner: normalizeSnapshotValue(payload.owner),
-      responsible: normalizeSnapshotValue(payload.responsible),
-      deadline: normalizeSnapshotValue(payload.deadline),
-      activeWaitingForLabel: normalizeSnapshotValue(payload.activeWaitingForLabel),
-      tags: normalizeSnapshotTags(payload.tags)
+    const fields = createCurrentFieldSnapshot()
+    if (!fields) {
+      return null
     }
+
+    const payload = getTaskPayload()
+    return buildTaskSnapshot(fields, payload.body, payload.bodyFormatCode)
   }
 
   function snapshotsMatch(left, right) {
@@ -867,13 +898,28 @@
   }
 
   function setCleanTaskSnapshot() {
+    cleanFieldSnapshot = createCurrentFieldSnapshot()
     cleanTaskSnapshot = createCurrentTaskSnapshot()
   }
 
   function markDirty() {
-    if (!isEditorReady
+    if (!currentTask
       || !isTaskEditable(currentTask)
       || dirtyTrackingSuppressions > 0) {
+      return
+    }
+
+    if (!isEditorReady) {
+      const currentFields = createCurrentFieldSnapshot()
+      if (cleanFieldSnapshot && currentFields && snapshotsMatch(cleanFieldSnapshot, currentFields)) {
+        isDirty = false
+        setStatus(currentTask.id ? 'Loaded' : 'Draft', 'ready')
+        return
+      }
+
+      clearValidationState()
+      isDirty = true
+      setStatus('Unsaved changes', 'dirty')
       return
     }
 
@@ -890,8 +936,23 @@
   }
 
   function hasUnsavedChanges() {
-    if (!currentTask || !isEditorReady || !isTaskEditable(currentTask)) {
+    if (!currentTask || !isTaskEditable(currentTask)) {
       return false
+    }
+
+    if (!isEditorReady) {
+      const currentFields = createCurrentFieldSnapshot()
+      if (!cleanFieldSnapshot || !currentFields) {
+        return isDirty
+      }
+
+      isDirty = !snapshotsMatch(cleanFieldSnapshot, currentFields)
+      if (isDirty) {
+        clearValidationState()
+        setStatus('Unsaved changes', 'dirty')
+      }
+
+      return isDirty
     }
 
     const currentSnapshot = createCurrentTaskSnapshot()
@@ -943,6 +1004,15 @@
   async function allowContextSwitch() {
     if (!hasUnsavedChanges()) {
       return true
+    }
+
+    if (layoutPreference.unsavedChangesAction === unsavedChangesActionCodes.save) {
+      try {
+        return Boolean(await saveTask())
+      } catch (error) {
+        setStatus(getErrorMessage(error, 'Could not save task'), 'error')
+        return false
+      }
     }
 
     const choice = await showUnsavedChangesDialog()
@@ -1612,8 +1682,8 @@
 
             <div class="preferences-layout">
               <nav class="preferences-nav" aria-label="Preference sections">
-                <button class="preferences-nav-button" type="button" data-preference-section="general">General</button>
-                <button class="preferences-nav-button is-active" type="button" data-preference-section="appearance" aria-current="page">Appearance</button>
+                <button class="preferences-nav-button is-active" type="button" data-preference-section="general" aria-current="page">General</button>
+                <button class="preferences-nav-button" type="button" data-preference-section="appearance">Appearance</button>
                 <button class="preferences-nav-button" type="button" data-preference-section="task-details">Task details</button>
                 <button class="preferences-nav-button" type="button" data-preference-section="data-values">Data &amp; values</button>
                 <button class="preferences-nav-button" type="button" data-preference-section="database">Data &amp; maintenance</button>
@@ -1621,10 +1691,10 @@
 
               <div class="preferences-content" tabindex="0">
                 <header class="preferences-content-header">
-                  <h3 id="preferences-panel-title">Appearance</h3>
+                  <h3 id="preferences-panel-title">General</h3>
                 </header>
 
-                <section class="preferences-page" data-preference-panel="general" aria-labelledby="preferences-editor-title" hidden>
+                <section class="preferences-page" data-preference-panel="general" aria-labelledby="preferences-editor-title">
                   <h4 id="preferences-editor-title">Editor</h4>
                   <div class="preference-row">
                     <div class="preference-row-copy">
@@ -1643,26 +1713,26 @@
 
                   <div class="preferences-subsection-heading">
                     <h4>Saving</h4>
-                    <p>Leaving an edited task for another task or view always asks first.</p>
+                    <p>Control how OKF Todo handles unsaved edits when switching tasks or finishing work.</p>
                   </div>
 
                   <div class="preference-row">
                     <div class="preference-row-copy">
-                      <strong>Unsaved changes on Complete or Cancel</strong>
-                      <span>Choose whether OKF Todo saves unsaved edits automatically or asks first before completing or cancelling a task.</span>
+                      <strong>Unsaved changes</strong>
+                      <span>Choose whether OKF Todo shows a warning dialog or saves automatically before switching tasks, switching views, completing, or cancelling.</span>
                     </div>
-                    <div class="preferences-segmented-control" data-preference-select="unsaved-lifecycle-action" role="group" aria-label="Unsaved changes on Complete or Cancel">
+                    <div class="preferences-segmented-control" data-preference-select="unsaved-changes-action" role="group" aria-label="Unsaved changes">
+                      <button class="preference-choice" type="button" data-value="ASK" aria-pressed="false">Show warning dialog</button>
                       <button class="preference-choice" type="button" data-value="SAVE" aria-pressed="false">Save automatically</button>
-                      <button class="preference-choice" type="button" data-value="ASK" aria-pressed="false">Ask first</button>
                     </div>
-                    <select id="unsaved-lifecycle-action" class="sr-only preference-native-control" aria-hidden="true" tabindex="-1">
+                    <select id="unsaved-changes-action" class="sr-only preference-native-control" aria-hidden="true" tabindex="-1">
+                      <option value="ASK">Show warning dialog</option>
                       <option value="SAVE">Save automatically</option>
-                      <option value="ASK">Ask first</option>
                     </select>
                   </div>
                 </section>
 
-                <section class="preferences-page" data-preference-panel="appearance" aria-labelledby="preferences-display-title">
+                <section class="preferences-page" data-preference-panel="appearance" aria-labelledby="preferences-display-title" hidden>
                   <h4 id="preferences-display-title">Display</h4>
                   <div class="preference-row">
                     <div class="preference-row-copy">
@@ -2662,7 +2732,7 @@
     $('#task-list-delete-confirm').text(taskList.taskCount ? 'Move tasks and delete list' : 'Delete list')
     $('#task-list-delete-error').prop('hidden', true)
     $('#task-list-delete-overlay').prop('hidden', false)
-    window.setTimeout(function () { $('#task-list-delete-cancel').trigger('focus') }, 0)
+    $('#task-list-delete-cancel').trigger('focus')
   }
 
   function closeTaskListDeleteDialog() {
@@ -2752,7 +2822,7 @@
         : `Move ${requestedTaskIds.length} selected tasks`)
     $('#task-list-move-confirm').text(requestedTaskIds.length === 1 ? 'Move task' : 'Move tasks')
     $('#task-list-move-overlay').prop('hidden', false)
-    window.setTimeout(function () { $('#task-list-move-destination').trigger('focus') }, 0)
+    $('#task-list-move-destination').trigger('focus')
   }
 
   function closeTaskListMoveDialog() {
@@ -3324,7 +3394,7 @@
     $('#confirmation-message').text(message)
     $('#confirmation-confirm-button').text(confirmText || 'Delete')
     $('#confirmation-overlay').prop('hidden', false)
-    window.setTimeout(function () { $('#confirmation-cancel-button').trigger('focus') }, 0)
+    $('#confirmation-cancel-button').trigger('focus')
     return new Promise(function (resolve) {
       confirmationDialogResolve = resolve
     })
@@ -3953,12 +4023,9 @@
     $('#tag-edit-save-button, #tag-edit-cancel-button').prop('disabled', false)
     $('#tag-edit-error').text('').prop('hidden', true)
     $('#tag-edit-overlay').prop('hidden', false)
-
-    window.setTimeout(function () {
-      const input = $('#tag-edit-value')[0]
-      input.focus()
-      input.select()
-    }, 0)
+    const input = $('#tag-edit-value')[0]
+    input.focus()
+    input.select()
   }
 
   function closeTagEdit() {
@@ -4000,6 +4067,9 @@
     if (currentTask) {
       currentTask.tags = nextSelectedTags
       setTaskTags(nextSelectedTags)
+      if (cleanFieldSnapshot) {
+        cleanFieldSnapshot.tags = replaceTagValue(cleanFieldSnapshot.tags, oldValue, newValue)
+      }
       if (cleanTaskSnapshot) {
         cleanTaskSnapshot.tags = replaceTagValue(cleanTaskSnapshot.tags, oldValue, newValue)
       }
@@ -4331,11 +4401,9 @@
     updateLookupEditPreview()
 
     $('#lookup-edit-overlay').prop('hidden', false)
-    window.setTimeout(function () {
-      const field = editingLookupCode ? $('#lookup-edit-name')[0] : $('#lookup-edit-code')[0]
-      field.focus()
-      field.select()
-    }, 0)
+    const field = editingLookupCode ? $('#lookup-edit-name')[0] : $('#lookup-edit-code')[0]
+    field.focus()
+    field.select()
   }
 
   function closeLookupEdit() {
@@ -4599,6 +4667,7 @@
     isDirty = false
     isEditorReady = false
     setEditorHeightControlEnabled(false)
+    cleanFieldSnapshot = null
     cleanTaskSnapshot = null
     clearValidationState()
 
@@ -4700,10 +4769,10 @@
       : taskFilterLayoutCodes.compact
   }
 
-  function normalizeUnsavedLifecycleAction(unsavedLifecycleAction) {
-    return String(unsavedLifecycleAction || '').trim().toUpperCase() === unsavedLifecycleActionCodes.ask
-      ? unsavedLifecycleActionCodes.ask
-      : unsavedLifecycleActionCodes.save
+  function normalizeUnsavedChangesAction(unsavedChangesAction) {
+    return String(unsavedChangesAction || '').trim().toUpperCase() === unsavedChangesActionCodes.save
+      ? unsavedChangesActionCodes.save
+      : unsavedChangesActionCodes.ask
   }
 
   function applyColorScheme(colorScheme) {
@@ -4744,7 +4813,7 @@
       taskListHeight: layoutPreference.taskListHeight,
       layoutMode: layoutPreference.layoutMode,
       taskFilterLayout: layoutPreference.taskFilterLayout,
-      unsavedLifecycleAction: layoutPreference.unsavedLifecycleAction,
+      unsavedChangesAction: layoutPreference.unsavedChangesAction,
       showSourceFields: layoutPreference.showSourceFields,
       showOwner: layoutPreference.showOwner,
       showResponsible: layoutPreference.showResponsible,
@@ -4794,7 +4863,7 @@
     layoutPreference.taskSortDirections = taskSortDirections
     applyFontSize(preference.fontSize)
     applyColorScheme(preference.colorScheme)
-    applyUnsavedLifecycleAction(preference.unsavedLifecycleAction)
+    applyUnsavedChangesAction(preference.unsavedChangesAction)
     applyTaskFilterLayout()
     applyStoredLayoutSplit(false)
     syncTaskSortControl()
@@ -4998,15 +5067,15 @@
     })
   }
 
-  function applyUnsavedLifecycleAction(unsavedLifecycleAction) {
-    const normalizedAction = normalizeUnsavedLifecycleAction(unsavedLifecycleAction)
-    layoutPreference.unsavedLifecycleAction = normalizedAction
-    $('#unsaved-lifecycle-action').val(normalizedAction)
+  function applyUnsavedChangesAction(unsavedChangesAction) {
+    const normalizedAction = normalizeUnsavedChangesAction(unsavedChangesAction)
+    layoutPreference.unsavedChangesAction = normalizedAction
+    $('#unsaved-changes-action').val(normalizedAction)
     syncPreferenceControls()
   }
 
-  function switchUnsavedLifecycleAction() {
-    applyUnsavedLifecycleAction($('#unsaved-lifecycle-action').val())
+  function switchUnsavedChangesAction() {
+    applyUnsavedChangesAction($('#unsaved-changes-action').val())
     saveLayoutPreference().then(function (wasSaved) {
       if (wasSaved) {
         setStatus('Unsaved changes preference saved', 'saved')
@@ -6961,6 +7030,8 @@
       $('#task-empty-details').prop('hidden', true)
       isEditorReady = false
       isDirty = false
+      cleanFieldSnapshot = null
+      cleanTaskSnapshot = null
       clearValidationState()
 
       $('#task-title').val(task.title || '')
@@ -6976,6 +7047,7 @@
       setTaskTags(task.tags || [])
       $('#editor-mode').val(getSupportedBodyFormatCode(preferredBodyFormatCode))
       renderWaitingPanel(task)
+      cleanFieldSnapshot = createCurrentFieldSnapshot()
 
       $('#task-form input, #task-form select').prop('disabled', false)
       $('#editor-mode').prop('disabled', false)
@@ -6985,9 +7057,12 @@
       // one; the editor then reports that it did not become the active editor.
       const isEditorCurrent = await initializeEditorForTask(task)
       if (isOutdated() || !isEditorCurrent) return
-      isDirty = false
-      setCleanTaskSnapshot()
+      const baselineFields = cleanFieldSnapshot || createCurrentFieldSnapshot()
+      cleanTaskSnapshot = baselineFields
+        ? buildTaskSnapshot(baselineFields, getEditorBody(), $('#editor-mode').val().toString())
+        : createCurrentTaskSnapshot()
       window.Editor.markClean()
+      hasUnsavedChanges()
       await loadRelationships(task.id)
       if (isOutdated()) return
       await loadChecklist(task.id)
@@ -7024,8 +7099,10 @@
       title: $('#task-title').val().toString().trim(),
       taskListId: Number($('#task-list-owner').val()) || null,
       taskTypeCode: $('#task-type').val().toString(),
-      body: getEditorBody(),
-      bodyFormatCode: $('#editor-mode').val().toString(),
+      body: isEditorReady ? getEditorBody() : (currentTask ? (currentTask.body || '') : ''),
+      bodyFormatCode: isEditorReady
+        ? $('#editor-mode').val().toString()
+        : (currentTask && currentTask.bodyFormatCode ? currentTask.bodyFormatCode : getSupportedBodyFormatCode(preferredBodyFormatCode)),
       taskPriorityCode: $('#task-priority').val().toString() || null,
       taskSourceCode: $('#task-source').val().toString() || null,
       sourceReference: $('#task-source-reference').val().toString().trim() || null,
@@ -7314,7 +7391,7 @@
     }
 
     const shouldAutoSave = (type === 'task.complete' || type === 'task.cancel' || type === 'task.reopen')
-      && layoutPreference.unsavedLifecycleAction !== unsavedLifecycleActionCodes.ask
+      && layoutPreference.unsavedChangesAction === unsavedChangesActionCodes.save
       && isTaskEditable(currentTask)
       && (options && typeof options.hadUnsavedChanges === 'boolean'
         ? options.hadUnsavedChanges && hasUnsavedChanges()
@@ -7401,7 +7478,7 @@
   async function resolveUnsavedChangesForLifecycleAction(type) {
     if (!currentTask
         || !currentTask.id
-        || layoutPreference.unsavedLifecycleAction !== unsavedLifecycleActionCodes.ask
+        || layoutPreference.unsavedChangesAction !== unsavedChangesActionCodes.ask
         || !isTaskEditable(currentTask)
         || !hasUnsavedChanges()) {
       return true
@@ -7632,7 +7709,7 @@
 
   function syncPreferenceControls() {
     syncPreferenceChoiceGroup('editor-mode')
-    syncPreferenceChoiceGroup('unsaved-lifecycle-action')
+    syncPreferenceChoiceGroup('unsaved-changes-action')
     syncPreferenceChoiceGroup('color-scheme')
     syncPreferenceChoiceGroup('font-size')
     syncPreferenceChoiceGroup('layout-mode')
@@ -7707,11 +7784,9 @@
     $('#new-task-error').prop('hidden', true)
     $('#new-task-save-button, #new-task-cancel-button').prop('disabled', false)
     $('#new-task-overlay').prop('hidden', false)
-    window.setTimeout(function () {
-      const input = $('#new-task-title-input')[0]
-      input.focus()
-      input.select()
-    }, 0)
+    const input = $('#new-task-title-input')[0]
+    input.focus()
+    input.select()
   }
 
   function closeNewTaskDialog(restoreFirstRunModal = true) {
@@ -7894,9 +7969,7 @@
     $overlay.prop('hidden', !isOpen)
 
     if (isOpen && wasHidden) {
-      window.setTimeout(function () {
-        $('#first-run-new-task-button').trigger('focus')
-      }, 0)
+      $('#first-run-new-task-button').trigger('focus')
     }
   }
 
@@ -8038,9 +8111,7 @@
         isTaskListManagerCreating = false
         renderTaskListManager()
         $('#task-lists-overlay').prop('hidden', false)
-        window.setTimeout(function () {
-          $(`.task-list-manager-row[data-task-list-id="${selectedTaskListManagerId}"] .task-list-manager-select`).trigger('focus')
-        }, 0)
+        $(`.task-list-manager-row[data-task-list-id="${selectedTaskListManagerId}"] .task-list-manager-select`).trigger('focus')
       }).catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not open task lists'), 'error')
       })
@@ -8859,7 +8930,7 @@
     $('#editor-height-resizer').on('keydown', resizeEditorFromKeyboard)
     $('#layout-mode').on('change', switchLayoutMode)
     $('#task-filter-layout').on('change', switchTaskFilterLayout)
-    $('#unsaved-lifecycle-action').on('change', switchUnsavedLifecycleAction)
+    $('#unsaved-changes-action').on('change', switchUnsavedChangesAction)
     $('#color-scheme').on('change', switchColorScheme)
     $('#font-size').on('change', switchFontSize)
     $('#show-source-fields, #show-owner, #show-responsible, #show-relationships, #allow-editing-completed-tasks, #allow-editing-cancelled-tasks')

@@ -10,8 +10,9 @@ public sealed partial class NewTaskDialogUiTests
     /// Each test gets its own browser: a long-running shared Edge process made keyboard focus
     /// checks unreliable after many tests.
     /// <paramref name="prepare"/> runs against the app before the page opens, for state the
-    /// test needs but does not exercise. With <paramref name="failOnConsoleErrors"/>, any
-    /// console error logged by the page fails the test.
+    /// test needs but does not exercise. With <paramref name="failOnConsoleErrors"/> (enabled by
+    /// default), any console error, uncaught page exception, or HTTP 4xx/5xx response from the
+    /// local app server fails the test.
     /// </summary>
     private static async Task RunWorkspaceTestAsync(
         string pageVersion,
@@ -20,7 +21,7 @@ public sealed partial class NewTaskDialogUiTests
         int width = 1487,
         int height = 1058,
         Func<UiAppFixture, Task>? prepare = null,
-        bool failOnConsoleErrors = false)
+        bool failOnConsoleErrors = true)
     {
         await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks);
         if (prepare is not null)
@@ -41,14 +42,32 @@ public sealed partial class NewTaskDialogUiTests
         await context.AddInitScriptAsync(BridgeAdapterScript);
 
         var page = await context.NewPageAsync();
-        var consoleErrors = new List<string>();
+        var browserErrors = new List<string>();
         page.Console += (_, message) =>
         {
             if (message.Type == "error")
             {
-                lock (consoleErrors)
+                lock (browserErrors)
                 {
-                    consoleErrors.Add(message.Text);
+                    browserErrors.Add($"console.error: {message.Text}");
+                }
+            }
+        };
+        page.PageError += (_, error) =>
+        {
+            lock (browserErrors)
+            {
+                browserErrors.Add($"pageerror: {error}");
+            }
+        };
+        page.Response += (_, response) =>
+        {
+            if (response.Status >= 400
+                && response.Url.StartsWith(fixture.BaseUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                lock (browserErrors)
+                {
+                    browserErrors.Add($"HTTP {response.Status}: {response.Url}");
                 }
             }
         };
@@ -60,9 +79,11 @@ public sealed partial class NewTaskDialogUiTests
 
         if (failOnConsoleErrors)
         {
-            lock (consoleErrors)
+            lock (browserErrors)
             {
-                Assert.Empty(consoleErrors);
+                Assert.True(
+                    browserErrors.Count == 0,
+                    string.Join(Environment.NewLine, browserErrors));
             }
         }
     }

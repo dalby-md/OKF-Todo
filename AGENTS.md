@@ -128,6 +128,22 @@ Treat MCP as a broad secondary or primary way to use OKF Todo. Every new or chan
 - When a change adds, changes, or removes a public listing, or changes the pitch, features, platforms, or install links that listings describe, update `docs/listings.md` in the same change.
 - On each release, follow its "On each release" checklist, and report any listing that still needs a manual update.
 
+## Pre-Release Testing — Hard Rule
+
+Automated testing is split into two suites:
+
+1. `Okf-Todo.Tests`: all tests of the built source code (service, database, all 40 stdio MCP tools, 59 headless Playwright browser UI tests under `Category=Ui`, and the real Photino desktop GUI tests under `Category=DesktopSmoke`).
+2. `Okf-Todo.InstalledContractTests`: black-box tests against an installed Windows copy (`%LOCALAPPDATA%\Programs\Okf-Todo` or `OKF_TODO_INSTALL_DIR`).
+
+Before releasing a new version, install the candidate Windows build, ensure no personal OKF Todo window is open, and run both suites in `Release` mode (without excluding `Category=DesktopSmoke`):
+
+```powershell
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
+dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release
+```
+
+Both suites, including all `Category=DesktopSmoke` Photino desktop tests, must pass before publishing a release.
+
 ## No Visitor Profiles
 
 - Never add anything to OKF Todo or its promotion that asks users or visitors to create a profile, sign up, or have their information stored: no email sign-ups, newsletters, analytics, cookies, or UTM and other tracking parameters. OKF Todo's message is local-first with no accounts.
