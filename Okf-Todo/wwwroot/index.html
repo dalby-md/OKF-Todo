@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' about: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
     <link rel="icon" href="/favicon.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OKF Todo</title>
@@ -39,6 +40,7 @@
     </div>
     <script defer src="/js/jquery.min.js?v=20260707-editor-2"></script>
     <script defer src="/js/select2.min.js?v=4.0.13"></script>
+    <script defer src="/js/purify.min.js?v=3.5.1"></script>
     <script defer src="/js/editor.js?v=20260717-help-markdown-1"></script>
     <script>
       document.write(`<script defer src="/js/app.js?v=${encodeURIComponent(startupVersion)}"><\/script>`)

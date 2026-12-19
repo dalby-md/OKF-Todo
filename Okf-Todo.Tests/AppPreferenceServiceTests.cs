@@ -182,6 +182,71 @@ public sealed class AppPreferenceServiceTests
             var loaded = await service.GetLayoutPreferenceAsync(CancellationToken.None);
             Assert.Equal(TaskListSortModes.DueDate, loaded.TaskSortModes["ready"]);
             Assert.Equal(TaskListSortDirections.Descending, loaded.TaskSortDirections["ready"]);
+            Assert.Equal(UnsavedLifecycleActions.Save, loaded.UnsavedLifecycleAction);
+        }
+        finally
+        {
+            if (Directory.Exists(preferencesDirectory))
+            {
+                Directory.Delete(preferencesDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LayoutPreference_PersistsUnsavedLifecycleActionAndValidatesValues()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var preferencesDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "Okf-Todo.Tests",
+            Guid.NewGuid().ToString("N"));
+        var preferencesPath = Path.Combine(preferencesDirectory, "app-preferences.json");
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connection)
+                .Options;
+
+            await using var dbContext = new AppDbContext(options);
+            var service = new AppPreferenceService(
+                dbContext,
+                new TestAppPreferencePathProvider(preferencesPath),
+                NullLogger<AppPreferenceService>.Instance);
+
+            var initial = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(UnsavedLifecycleActions.Save, initial.UnsavedLifecycleAction);
+
+            var savedAsk = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(
+                    null,
+                    null,
+                    null,
+                    UnsavedLifecycleAction: "ask"),
+                CancellationToken.None);
+            Assert.Equal(UnsavedLifecycleActions.Ask, savedAsk.UnsavedLifecycleAction);
+
+            // Saving another layout field without specifying UnsavedLifecycleAction preserves ASK.
+            var preserved = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(420, null, null),
+                CancellationToken.None);
+            Assert.Equal(UnsavedLifecycleActions.Ask, preserved.UnsavedLifecycleAction);
+
+            var reloaded = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(UnsavedLifecycleActions.Ask, reloaded.UnsavedLifecycleAction);
+
+            var exception = await Assert.ThrowsAsync<ValidationException>(() =>
+                service.SaveLayoutPreferenceAsync(
+                    new LayoutPreferenceSaveRequest(
+                        null,
+                        null,
+                        null,
+                        UnsavedLifecycleAction: "DISCARD"),
+                    CancellationToken.None));
+            Assert.Equal("unsavedLifecycleAction", exception.Field);
         }
         finally
         {
@@ -252,6 +317,127 @@ public sealed class AppPreferenceServiceTests
                     new TaskExportColumnPreferenceSaveRequest([]),
                     CancellationToken.None));
             Assert.Equal("columns", exception.Field);
+        }
+        finally
+        {
+            if (Directory.Exists(preferencesDirectory))
+            {
+                Directory.Delete(preferencesDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentPreferenceSaves_PreserveAllIndependentSettingsWithoutCorruptingFile()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var preferencesDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "Okf-Todo.Tests",
+            Guid.NewGuid().ToString("N"));
+        var preferencesPath = Path.Combine(preferencesDirectory, "app-preferences.json");
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connection)
+                .Options;
+
+            await using (var setupContext = new AppDbContext(options))
+            {
+                await setupContext.Database.EnsureCreatedAsync();
+                var now = DateTime.UtcNow;
+                setupContext.BodyFormats.AddRange(
+                    new BodyFormat
+                    {
+                        Code = "HTML",
+                        Name = "HTML",
+                        SortOrder = 10,
+                        IsActive = true,
+                        IsSystem = true,
+                        IsSelected = true,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    },
+                    new BodyFormat
+                    {
+                        Code = "MARKDOWN",
+                        Name = "Markdown",
+                        SortOrder = 20,
+                        IsActive = true,
+                        IsSystem = true,
+                        IsSelected = false,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    });
+                await setupContext.SaveChangesAsync();
+            }
+
+            var pathProvider = new TestAppPreferencePathProvider(preferencesPath);
+
+            async Task RunWithScopedServiceAsync(Func<AppPreferenceService, Task> action)
+            {
+                await using var scopedContext = new AppDbContext(options);
+                var scopedService = new AppPreferenceService(
+                    scopedContext,
+                    pathProvider,
+                    NullLogger<AppPreferenceService>.Instance);
+                await action(scopedService);
+            }
+
+            await Task.WhenAll(
+                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveEditorPreferenceAsync(
+                    new EditorPreferenceSaveRequest("MARKDOWN", MarkdownEditTypes.Wysiwyg, 480),
+                    CancellationToken.None))),
+                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveLayoutPreferenceAsync(
+                    new LayoutPreferenceSaveRequest(
+                        420,
+                        300,
+                        LayoutPreferenceModes.SideBySide,
+                        ShowSourceFields: true,
+                        ShowOwner: true,
+                        ColorScheme: ColorSchemes.Dark,
+                        FontSize: FontSizeModes.Large,
+                        UnsavedLifecycleAction: UnsavedLifecycleActions.Ask),
+                    CancellationToken.None))),
+                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveWindowPreferenceAsync(
+                    new WindowPreferenceSaveRequest(140, 90, 1440, 900, IsMaximized: false),
+                    CancellationToken.None))),
+                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveTaskExportColumnPreferenceAsync(
+                    new TaskExportColumnPreferenceSaveRequest(["ID", "TITLE", "STATUS"]),
+                    CancellationToken.None))),
+                Task.Run(() => RunWithScopedServiceAsync(async service =>
+                {
+                    for (var i = 0; i < 5; i++)
+                    {
+                        _ = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+                        _ = await service.GetEditorPreferenceAsync(CancellationToken.None);
+                    }
+                })));
+
+            await using var verifyContext = new AppDbContext(options);
+            var verifyService = new AppPreferenceService(
+                verifyContext,
+                pathProvider,
+                NullLogger<AppPreferenceService>.Instance);
+
+            var editor = await verifyService.GetEditorPreferenceAsync(CancellationToken.None);
+            var layout = await verifyService.GetLayoutPreferenceAsync(CancellationToken.None);
+            var window = await verifyService.GetWindowPreferenceAsync(CancellationToken.None);
+            var export = await verifyService.GetTaskExportColumnPreferenceAsync(CancellationToken.None);
+
+            Assert.Equal("MARKDOWN", editor.BodyFormatCode);
+            Assert.Equal(480, editor.EditorHeight);
+            Assert.Equal(ColorSchemes.Dark, layout.ColorScheme);
+            Assert.Equal(FontSizeModes.Large, layout.FontSize);
+            Assert.Equal(UnsavedLifecycleActions.Ask, layout.UnsavedLifecycleAction);
+            Assert.True(layout.ShowSourceFields);
+            Assert.True(layout.ShowOwner);
+            Assert.Equal(1440, window.Width);
+            Assert.Equal(900, window.Height);
+            Assert.Equal(["ID", "TITLE", "STATUS"], export.Columns);
         }
         finally
         {

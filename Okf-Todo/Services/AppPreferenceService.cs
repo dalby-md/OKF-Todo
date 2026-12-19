@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ public sealed class AppPreferenceService(
     private const string DefaultMarkdownEditType = MarkdownEditTypes.Markdown;
     private const string DefaultLayoutMode = LayoutPreferenceModes.Auto;
     private const string DefaultTaskFilterLayout = TaskFilterLayoutModes.Compact;
+    private const string DefaultUnsavedLifecycleAction = UnsavedLifecycleActions.Save;
     private const string DefaultColorScheme = ColorSchemes.Light;
     private const string DefaultFontSize = FontSizeModes.Standard;
     private const bool DefaultShowSourceFields = false;
@@ -42,6 +44,14 @@ public sealed class AppPreferenceService(
     {
         WriteIndented = true
     };
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileLocks = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
+    private SemaphoreSlim GetFileLock()
+    {
+        var fullPath = Path.GetFullPath(pathProvider.GetPreferencesPath());
+        return FileLocks.GetOrAdd(fullPath, static _ => new SemaphoreSlim(1, 1));
+    }
 
     public async Task<EditorPreferenceDto> GetEditorPreferenceAsync(CancellationToken cancellationToken)
     {
@@ -59,32 +69,41 @@ public sealed class AppPreferenceService(
         EditorPreferenceSaveRequest request,
         CancellationToken cancellationToken)
     {
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        var code = request.BodyFormatCode is null
-            ? await NormalizeOrDefaultBodyFormatCodeAsync(preferences.EditorBodyFormatCode, cancellationToken)
-            : await NormalizeBodyFormatCodeAsync(request.BodyFormatCode, cancellationToken);
-        var markdownEditType = request.MarkdownEditType is null
-            ? NormalizeOrDefaultMarkdownEditType(preferences.MarkdownEditType)
-            : NormalizeMarkdownEditType(request.MarkdownEditType);
-        var editorHeight = request.EditorHeight is null
-            ? NormalizeOrDefaultEditorHeight(preferences.EditorHeight)
-            : NormalizeEditorHeight(request.EditorHeight, "editorHeight");
-
-        preferences = preferences with
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
         {
-            EditorBodyFormatCode = code,
-            MarkdownEditType = markdownEditType,
-            EditorHeight = editorHeight
-        };
-        await WritePreferencesAsync(preferences, cancellationToken);
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            var code = request.BodyFormatCode is null
+                ? await NormalizeOrDefaultBodyFormatCodeAsync(preferences.EditorBodyFormatCode, cancellationToken)
+                : await NormalizeBodyFormatCodeAsync(request.BodyFormatCode, cancellationToken);
+            var markdownEditType = request.MarkdownEditType is null
+                ? NormalizeOrDefaultMarkdownEditType(preferences.MarkdownEditType)
+                : NormalizeMarkdownEditType(request.MarkdownEditType);
+            var editorHeight = request.EditorHeight is null
+                ? NormalizeOrDefaultEditorHeight(preferences.EditorHeight)
+                : NormalizeEditorHeight(request.EditorHeight, "editorHeight");
 
-        logger.LogInformation(
-            "Saved editor preference with body format {BodyFormatCode}, markdown edit type {MarkdownEditType}, and editor height {EditorHeight}.",
-            code,
-            markdownEditType,
-            editorHeight);
+            preferences = preferences with
+            {
+                EditorBodyFormatCode = code,
+                MarkdownEditType = markdownEditType,
+                EditorHeight = editorHeight
+            };
+            await WritePreferencesCoreAsync(preferences, cancellationToken);
 
-        return new EditorPreferenceDto(code, markdownEditType, editorHeight);
+            logger.LogInformation(
+                "Saved editor preference with body format {BodyFormatCode}, markdown edit type {MarkdownEditType}, and editor height {EditorHeight}.",
+                code,
+                markdownEditType,
+                editorHeight);
+
+            return new EditorPreferenceDto(code, markdownEditType, editorHeight);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
     }
 
     public async Task<LayoutPreferenceDto> GetLayoutPreferenceAsync(CancellationToken cancellationToken)
@@ -112,128 +131,144 @@ public sealed class AppPreferenceService(
             taskSortDirections,
             NormalizeTaskListScope(preferences.TaskListScope),
             NormalizeOrDefaultTaskFilterLayout(preferences.TaskFilterLayout),
-            fontSize);
+            fontSize,
+            NormalizeOrDefaultUnsavedLifecycleAction(preferences.UnsavedLifecycleAction));
     }
 
     public async Task<LayoutPreferenceDto> SaveLayoutPreferenceAsync(
         LayoutPreferenceSaveRequest request,
         CancellationToken cancellationToken)
     {
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        var taskListWidth = request.TaskListWidth is null
-            ? preferences.TaskListWidth
-            : NormalizeLayoutValue(
-                request.TaskListWidth,
-                MinimumTaskListWidth,
-                MaximumTaskListWidth,
-                "taskListWidth");
-        var taskListHeight = request.TaskListHeight is null
-            ? preferences.TaskListHeight
-            : NormalizeLayoutValue(
-                request.TaskListHeight,
-                MinimumTaskListHeight,
-                MaximumTaskListHeight,
-                "taskListHeight");
-        var layoutMode = request.LayoutMode is null
-            ? NormalizeOrDefaultLayoutMode(preferences.LayoutMode)
-            : NormalizeLayoutMode(request.LayoutMode);
-        var showSourceFields = request.ShowSourceFields
-            ?? preferences.ShowSourceFields
-            ?? DefaultShowSourceFields;
-        var showOwner = request.ShowOwner
-            ?? preferences.ShowOwner
-            ?? DefaultShowOwner;
-        var showResponsible = request.ShowResponsible
-            ?? preferences.ShowResponsible
-            ?? DefaultShowResponsible;
-        var showRelationships = request.ShowRelationships
-            ?? preferences.ShowRelationships
-            ?? DefaultShowRelationships;
-        var allowEditingCompletedTasks = request.AllowEditingCompletedTasks
-            ?? preferences.AllowEditingCompletedTasks
-            ?? DefaultAllowEditingCompletedTasks;
-        var allowEditingCancelledTasks = request.AllowEditingCancelledTasks
-            ?? preferences.AllowEditingCancelledTasks
-            ?? DefaultAllowEditingCancelledTasks;
-        var taskSelectionCoachmarkSeen = request.TaskSelectionCoachmarkSeen
-            ?? preferences.TaskSelectionCoachmarkSeen
-            ?? DefaultTaskSelectionCoachmarkSeen;
-        var colorScheme = request.ColorScheme is null
-            ? NormalizeOrDefaultColorScheme(preferences.ColorScheme)
-            : NormalizeColorScheme(request.ColorScheme);
-        var fontSize = request.FontSize is null
-            ? NormalizeOrDefaultFontSize(preferences.FontSize)
-            : NormalizeFontSize(request.FontSize);
-        var taskSortModes = MergeTaskSortModes(
-            NormalizeStoredTaskSortModes(preferences.TaskSortModes),
-            request.TaskSortModes);
-        var taskSortDirections = MergeTaskSortDirections(
-            NormalizeStoredTaskSortDirections(preferences.TaskSortDirections, taskSortModes),
-            request.TaskSortDirections);
-        var taskListScope = request.TaskListScope is null
-            ? NormalizeTaskListScope(preferences.TaskListScope)
-            : NormalizeTaskListScope(request.TaskListScope);
-        var taskFilterLayout = request.TaskFilterLayout is null
-            ? NormalizeOrDefaultTaskFilterLayout(preferences.TaskFilterLayout)
-            : NormalizeTaskFilterLayout(request.TaskFilterLayout);
-
-        preferences = preferences with
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
         {
-            TaskListWidth = taskListWidth,
-            TaskListHeight = taskListHeight,
-            LayoutMode = layoutMode,
-            ShowSourceFields = showSourceFields,
-            ShowOwner = showOwner,
-            ShowResponsible = showResponsible,
-            ShowRelationships = showRelationships,
-            AllowEditingCompletedTasks = allowEditingCompletedTasks,
-            AllowEditingCancelledTasks = allowEditingCancelledTasks,
-            TaskSelectionCoachmarkSeen = taskSelectionCoachmarkSeen,
-            ColorScheme = colorScheme,
-            TaskSortModes = taskSortModes,
-            TaskSortDirections = taskSortDirections,
-            TaskListScope = taskListScope,
-            TaskFilterLayout = taskFilterLayout,
-            FontSize = fontSize
-        };
-        await WritePreferencesAsync(preferences, cancellationToken);
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            var taskListWidth = request.TaskListWidth is null
+                ? preferences.TaskListWidth
+                : NormalizeLayoutValue(
+                    request.TaskListWidth,
+                    MinimumTaskListWidth,
+                    MaximumTaskListWidth,
+                    "taskListWidth");
+            var taskListHeight = request.TaskListHeight is null
+                ? preferences.TaskListHeight
+                : NormalizeLayoutValue(
+                    request.TaskListHeight,
+                    MinimumTaskListHeight,
+                    MaximumTaskListHeight,
+                    "taskListHeight");
+            var layoutMode = request.LayoutMode is null
+                ? NormalizeOrDefaultLayoutMode(preferences.LayoutMode)
+                : NormalizeLayoutMode(request.LayoutMode);
+            var showSourceFields = request.ShowSourceFields
+                ?? preferences.ShowSourceFields
+                ?? DefaultShowSourceFields;
+            var showOwner = request.ShowOwner
+                ?? preferences.ShowOwner
+                ?? DefaultShowOwner;
+            var showResponsible = request.ShowResponsible
+                ?? preferences.ShowResponsible
+                ?? DefaultShowResponsible;
+            var showRelationships = request.ShowRelationships
+                ?? preferences.ShowRelationships
+                ?? DefaultShowRelationships;
+            var allowEditingCompletedTasks = request.AllowEditingCompletedTasks
+                ?? preferences.AllowEditingCompletedTasks
+                ?? DefaultAllowEditingCompletedTasks;
+            var allowEditingCancelledTasks = request.AllowEditingCancelledTasks
+                ?? preferences.AllowEditingCancelledTasks
+                ?? DefaultAllowEditingCancelledTasks;
+            var taskSelectionCoachmarkSeen = request.TaskSelectionCoachmarkSeen
+                ?? preferences.TaskSelectionCoachmarkSeen
+                ?? DefaultTaskSelectionCoachmarkSeen;
+            var colorScheme = request.ColorScheme is null
+                ? NormalizeOrDefaultColorScheme(preferences.ColorScheme)
+                : NormalizeColorScheme(request.ColorScheme);
+            var fontSize = request.FontSize is null
+                ? NormalizeOrDefaultFontSize(preferences.FontSize)
+                : NormalizeFontSize(request.FontSize);
+            var taskSortModes = MergeTaskSortModes(
+                NormalizeStoredTaskSortModes(preferences.TaskSortModes),
+                request.TaskSortModes);
+            var taskSortDirections = MergeTaskSortDirections(
+                NormalizeStoredTaskSortDirections(preferences.TaskSortDirections, taskSortModes),
+                request.TaskSortDirections);
+            var taskListScope = request.TaskListScope is null
+                ? NormalizeTaskListScope(preferences.TaskListScope)
+                : NormalizeTaskListScope(request.TaskListScope);
+            var taskFilterLayout = request.TaskFilterLayout is null
+                ? NormalizeOrDefaultTaskFilterLayout(preferences.TaskFilterLayout)
+                : NormalizeTaskFilterLayout(request.TaskFilterLayout);
+            var unsavedLifecycleAction = request.UnsavedLifecycleAction is null
+                ? NormalizeOrDefaultUnsavedLifecycleAction(preferences.UnsavedLifecycleAction)
+                : NormalizeUnsavedLifecycleAction(request.UnsavedLifecycleAction);
 
-        logger.LogInformation(
-            "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
-            taskListWidth,
-            taskListHeight,
-            layoutMode,
-            taskFilterLayout,
-            fontSize,
-            showSourceFields,
-            showOwner,
-            showResponsible,
-            showRelationships,
-            allowEditingCompletedTasks,
-            allowEditingCancelledTasks,
-            taskSelectionCoachmarkSeen,
-            colorScheme,
-            taskSortModes,
-            taskSortDirections,
-            taskListScope);
+            preferences = preferences with
+            {
+                TaskListWidth = taskListWidth,
+                TaskListHeight = taskListHeight,
+                LayoutMode = layoutMode,
+                ShowSourceFields = showSourceFields,
+                ShowOwner = showOwner,
+                ShowResponsible = showResponsible,
+                ShowRelationships = showRelationships,
+                AllowEditingCompletedTasks = allowEditingCompletedTasks,
+                AllowEditingCancelledTasks = allowEditingCancelledTasks,
+                TaskSelectionCoachmarkSeen = taskSelectionCoachmarkSeen,
+                ColorScheme = colorScheme,
+                TaskSortModes = taskSortModes,
+                TaskSortDirections = taskSortDirections,
+                TaskListScope = taskListScope,
+                TaskFilterLayout = taskFilterLayout,
+                FontSize = fontSize,
+                UnsavedLifecycleAction = unsavedLifecycleAction
+            };
+            await WritePreferencesCoreAsync(preferences, cancellationToken);
 
-        return new LayoutPreferenceDto(
-            taskListWidth,
-            taskListHeight,
-            layoutMode,
-            showSourceFields,
-            showOwner,
-            showResponsible,
-            showRelationships,
-            allowEditingCompletedTasks,
-            allowEditingCancelledTasks,
-            taskSelectionCoachmarkSeen,
-            colorScheme,
-            taskSortModes,
-            taskSortDirections,
-            taskListScope,
-            taskFilterLayout,
-            fontSize);
+            logger.LogInformation(
+                "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, unsaved lifecycle action {UnsavedLifecycleAction}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
+                taskListWidth,
+                taskListHeight,
+                layoutMode,
+                taskFilterLayout,
+                unsavedLifecycleAction,
+                fontSize,
+                showSourceFields,
+                showOwner,
+                showResponsible,
+                showRelationships,
+                allowEditingCompletedTasks,
+                allowEditingCancelledTasks,
+                taskSelectionCoachmarkSeen,
+                colorScheme,
+                taskSortModes,
+                taskSortDirections,
+                taskListScope);
+
+            return new LayoutPreferenceDto(
+                taskListWidth,
+                taskListHeight,
+                layoutMode,
+                showSourceFields,
+                showOwner,
+                showResponsible,
+                showRelationships,
+                allowEditingCompletedTasks,
+                allowEditingCancelledTasks,
+                taskSelectionCoachmarkSeen,
+                colorScheme,
+                taskSortModes,
+                taskSortDirections,
+                taskListScope,
+                taskFilterLayout,
+                fontSize,
+                unsavedLifecycleAction);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
     }
 
     public async Task<WindowPreferenceDto> GetWindowPreferenceAsync(CancellationToken cancellationToken)
@@ -246,53 +281,62 @@ public sealed class AppPreferenceService(
         WindowPreferenceSaveRequest request,
         CancellationToken cancellationToken)
     {
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        var isMaximized = request.IsMaximized;
-        var left = request.Left is null
-            ? preferences.WindowLeft
-            : NormalizeWindowCoordinate(request.Left, "left");
-        var top = request.Top is null
-            ? preferences.WindowTop
-            : NormalizeWindowCoordinate(request.Top, "top");
-        var width = request.Width is null
-            ? preferences.WindowWidth
-            : NormalizeWindowSize(
-                request.Width,
-                MinimumWindowWidth,
-                MaximumWindowWidth,
-                "width");
-        var height = request.Height is null
-            ? preferences.WindowHeight
-            : NormalizeWindowSize(
-                request.Height,
-                MinimumWindowHeight,
-                MaximumWindowHeight,
-                "height");
-
-        if (!isMaximized && (left is null || top is null || width is null || height is null))
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
         {
-            throw new ValidationException("Window preference is incomplete.", "window");
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            var isMaximized = request.IsMaximized;
+            var left = request.Left is null
+                ? preferences.WindowLeft
+                : NormalizeWindowCoordinate(request.Left, "left");
+            var top = request.Top is null
+                ? preferences.WindowTop
+                : NormalizeWindowCoordinate(request.Top, "top");
+            var width = request.Width is null
+                ? preferences.WindowWidth
+                : NormalizeWindowSize(
+                    request.Width,
+                    MinimumWindowWidth,
+                    MaximumWindowWidth,
+                    "width");
+            var height = request.Height is null
+                ? preferences.WindowHeight
+                : NormalizeWindowSize(
+                    request.Height,
+                    MinimumWindowHeight,
+                    MaximumWindowHeight,
+                    "height");
+
+            if (!isMaximized && (left is null || top is null || width is null || height is null))
+            {
+                throw new ValidationException("Window preference is incomplete.", "window");
+            }
+
+            preferences = preferences with
+            {
+                WindowLeft = left,
+                WindowTop = top,
+                WindowWidth = width,
+                WindowHeight = height,
+                WindowIsMaximized = isMaximized
+            };
+            await WritePreferencesCoreAsync(preferences, cancellationToken);
+
+            logger.LogInformation(
+                "Saved window preference with left {WindowLeft}, top {WindowTop}, width {WindowWidth}, height {WindowHeight}, maximized {WindowIsMaximized}.",
+                left,
+                top,
+                width,
+                height,
+                isMaximized);
+
+            return new WindowPreferenceDto(left, top, width, height, isMaximized);
         }
-
-        preferences = preferences with
+        finally
         {
-            WindowLeft = left,
-            WindowTop = top,
-            WindowWidth = width,
-            WindowHeight = height,
-            WindowIsMaximized = isMaximized
-        };
-        await WritePreferencesAsync(preferences, cancellationToken);
-
-        logger.LogInformation(
-            "Saved window preference with left {WindowLeft}, top {WindowTop}, width {WindowWidth}, height {WindowHeight}, maximized {WindowIsMaximized}.",
-            left,
-            top,
-            width,
-            height,
-            isMaximized);
-
-        return new WindowPreferenceDto(left, top, width, height, isMaximized);
+            fileLock.Release();
+        }
     }
 
     public async Task<string?> GetBackupDirectoryAsync(CancellationToken cancellationToken)
@@ -314,10 +358,19 @@ public sealed class AppPreferenceService(
         }
 
         var normalizedDirectory = Path.GetFullPath(backupDirectory);
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        await WritePreferencesAsync(
-            preferences with { BackupDirectory = normalizedDirectory },
-            cancellationToken);
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            await WritePreferencesCoreAsync(
+                preferences with { BackupDirectory = normalizedDirectory },
+                cancellationToken);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
 
         logger.LogInformation("Saved backup directory preference {BackupDirectory}.", normalizedDirectory);
     }
@@ -341,10 +394,19 @@ public sealed class AppPreferenceService(
         }
 
         var normalizedDirectory = Path.GetFullPath(taskExportDirectory);
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        await WritePreferencesAsync(
-            preferences with { TaskExportDirectory = normalizedDirectory },
-            cancellationToken);
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            await WritePreferencesCoreAsync(
+                preferences with { TaskExportDirectory = normalizedDirectory },
+                cancellationToken);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
 
         logger.LogInformation("Saved task export directory preference {TaskExportDirectory}.", normalizedDirectory);
     }
@@ -366,15 +428,24 @@ public sealed class AppPreferenceService(
         var columns = TaskMarkdownExportColumns.Normalize(request.Columns);
         var sortMode = TaskMarkdownExportSortModes.Normalize(request.SortMode);
         var sortDirections = TaskMarkdownExportSortDirections.Normalize(request.SortDirections);
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        await WritePreferencesAsync(
-            preferences with
-            {
-                TaskExportColumns = columns,
-                TaskExportSortMode = sortMode,
-                TaskExportSortDirections = sortDirections
-            },
-            cancellationToken);
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            await WritePreferencesCoreAsync(
+                preferences with
+                {
+                    TaskExportColumns = columns,
+                    TaskExportSortMode = sortMode,
+                    TaskExportSortDirections = sortDirections
+                },
+                cancellationToken);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
 
         logger.LogInformation(
             "Saved task export recipe {TaskExportColumns} with row order {TaskExportSortMode}.",
@@ -386,33 +457,74 @@ public sealed class AppPreferenceService(
 
     private async Task<StoredPreferences> ReadPreferencesAsync(CancellationToken cancellationToken)
     {
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            return await ReadPreferencesCoreAsync(throwOnIoError: false, cancellationToken);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
+    }
+
+    private static readonly int[] FileRetryDelaysMilliseconds = [10, 25, 50, 100, 200];
+
+    private async Task<StoredPreferences> ReadPreferencesCoreAsync(
+        bool throwOnIoError,
+        CancellationToken cancellationToken)
+    {
         var preferencesPath = pathProvider.GetPreferencesPath();
         if (!File.Exists(preferencesPath))
         {
             return CreateDefaultPreferences();
         }
 
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            await using var stream = File.OpenRead(preferencesPath);
-            return await JsonSerializer.DeserializeAsync<StoredPreferences>(
-                stream,
-                JsonOptions,
-                cancellationToken) ?? CreateDefaultPreferences();
-        }
-        catch (JsonException exception)
-        {
-            logger.LogWarning(exception, "Could not read app preferences from {PreferencesPath}.", preferencesPath);
-            return CreateDefaultPreferences();
-        }
-        catch (IOException exception)
-        {
-            logger.LogWarning(exception, "Could not read app preferences from {PreferencesPath}.", preferencesPath);
-            return CreateDefaultPreferences();
+            try
+            {
+                await using var stream = new FileStream(
+                    preferencesPath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+                return await JsonSerializer.DeserializeAsync<StoredPreferences>(
+                    stream,
+                    JsonOptions,
+                    cancellationToken) ?? CreateDefaultPreferences();
+            }
+            catch (JsonException exception)
+            {
+                logger.LogWarning(exception, "Could not read app preferences from {PreferencesPath}.", preferencesPath);
+                return CreateDefaultPreferences();
+            }
+            catch (FileNotFoundException)
+            {
+                return CreateDefaultPreferences();
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return CreateDefaultPreferences();
+            }
+            catch (Exception exception) when (
+                (exception is IOException or UnauthorizedAccessException)
+                && attempt < FileRetryDelaysMilliseconds.Length)
+            {
+                await Task.Delay(FileRetryDelaysMilliseconds[attempt], cancellationToken);
+            }
+            catch (Exception exception) when (
+                (exception is IOException or UnauthorizedAccessException)
+                && !throwOnIoError)
+            {
+                logger.LogWarning(exception, "Could not read app preferences from {PreferencesPath}.", preferencesPath);
+                return CreateDefaultPreferences();
+            }
         }
     }
 
-    private async Task WritePreferencesAsync(StoredPreferences preferences, CancellationToken cancellationToken)
+    private async Task WritePreferencesCoreAsync(StoredPreferences preferences, CancellationToken cancellationToken)
     {
         var preferencesPath = pathProvider.GetPreferencesPath();
         var preferencesDirectory = Path.GetDirectoryName(preferencesPath);
@@ -422,10 +534,53 @@ public sealed class AppPreferenceService(
             Directory.CreateDirectory(preferencesDirectory);
         }
 
-        await File.WriteAllTextAsync(
-            preferencesPath,
-            JsonSerializer.Serialize(preferences, JsonOptions),
-            cancellationToken);
+        var temporaryPath = $"{preferencesPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllTextAsync(
+                temporaryPath,
+                JsonSerializer.Serialize(preferences, JsonOptions),
+                cancellationToken);
+            await MoveFileWithRetryAsync(temporaryPath, preferencesPath, cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch (Exception cleanupException) when (cleanupException is IOException or UnauthorizedAccessException)
+            {
+                // Keep the original write exception intact.
+            }
+
+            throw;
+        }
+    }
+
+    private static async Task MoveFileWithRetryAsync(
+        string sourcePath,
+        string destinationPath,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(sourcePath, destinationPath, overwrite: true);
+                return;
+            }
+            catch (Exception exception) when (
+                (exception is IOException or UnauthorizedAccessException)
+                && attempt < FileRetryDelaysMilliseconds.Length
+                && File.Exists(sourcePath))
+            {
+                await Task.Delay(FileRetryDelaysMilliseconds[attempt], cancellationToken);
+            }
+        }
     }
 
     private async Task<string> NormalizeOrDefaultBodyFormatCodeAsync(
@@ -497,7 +652,8 @@ public sealed class AppPreferenceService(
             DefaultWindowIsMaximized,
             DefaultColorScheme,
             TaskFilterLayout: DefaultTaskFilterLayout,
-            FontSize: DefaultFontSize);
+            FontSize: DefaultFontSize,
+            UnsavedLifecycleAction: DefaultUnsavedLifecycleAction);
     }
 
     private static string? NormalizeTaskListScope(string? value)
@@ -539,6 +695,18 @@ public sealed class AppPreferenceService(
         catch (ValidationException)
         {
             return DefaultTaskFilterLayout;
+        }
+    }
+
+    private static string NormalizeOrDefaultUnsavedLifecycleAction(string? unsavedLifecycleAction)
+    {
+        try
+        {
+            return NormalizeUnsavedLifecycleAction(unsavedLifecycleAction);
+        }
+        catch (ValidationException)
+        {
+            return DefaultUnsavedLifecycleAction;
         }
     }
 
@@ -643,6 +811,20 @@ public sealed class AppPreferenceService(
         }
 
         throw new ValidationException("Task filter layout is invalid.", "taskFilterLayout");
+    }
+
+    private static string NormalizeUnsavedLifecycleAction(string? unsavedLifecycleAction)
+    {
+        var normalized = string.IsNullOrWhiteSpace(unsavedLifecycleAction)
+            ? DefaultUnsavedLifecycleAction
+            : unsavedLifecycleAction.Trim().ToUpperInvariant();
+
+        if (normalized is UnsavedLifecycleActions.Save or UnsavedLifecycleActions.Ask)
+        {
+            return normalized;
+        }
+
+        throw new ValidationException("Unsaved lifecycle action preference is invalid.", "unsavedLifecycleAction");
     }
 
     private IReadOnlyList<string> NormalizeOrDefaultTaskExportColumns(
@@ -940,6 +1122,12 @@ public static class TaskFilterLayoutModes
     public const string Expanded = "EXPANDED";
 }
 
+public static class UnsavedLifecycleActions
+{
+    public const string Save = "SAVE";
+    public const string Ask = "ASK";
+}
+
 public static class ColorSchemes
 {
     public const string Light = "LIGHT";
@@ -1011,7 +1199,8 @@ public sealed record LayoutPreferenceDto(
     IReadOnlyDictionary<string, string> TaskSortDirections,
     string? TaskListScope,
     string TaskFilterLayout,
-    string FontSize);
+    string FontSize,
+    string UnsavedLifecycleAction = UnsavedLifecycleActions.Save);
 
 public sealed record LayoutPreferenceSaveRequest(
     double? TaskListWidth,
@@ -1029,7 +1218,8 @@ public sealed record LayoutPreferenceSaveRequest(
     IReadOnlyDictionary<string, string>? TaskSortDirections = null,
     string? TaskListScope = null,
     string? TaskFilterLayout = null,
-    string? FontSize = null);
+    string? FontSize = null,
+    string? UnsavedLifecycleAction = null);
 
 public sealed record WindowPreferenceDto(int? Left, int? Top, int? Width, int? Height, bool IsMaximized);
 
@@ -1074,4 +1264,5 @@ internal sealed record StoredPreferences(
     string? TaskFilterLayout = null,
     string? FontSize = null,
     string? TaskExportSortMode = null,
-    IReadOnlyDictionary<string, string>? TaskExportSortDirections = null);
+    IReadOnlyDictionary<string, string>? TaskExportSortDirections = null,
+    string? UnsavedLifecycleAction = null);

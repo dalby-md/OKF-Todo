@@ -34,6 +34,7 @@ internal static class McpServerRunner
 
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath)));
+        builder.Services.AddSingleton<HtmlSanitizerService>();
         builder.Services.AddScoped<LookupSeedService>();
         builder.Services.AddScoped<TaskLifecycleService>();
         builder.Services.AddScoped<TaskListService>();

@@ -131,6 +131,10 @@
     compact: 'COMPACT',
     expanded: 'EXPANDED'
   }
+  const unsavedLifecycleActionCodes = {
+    save: 'SAVE',
+    ask: 'ASK'
+  }
   const colorSchemeCodes = {
     light: 'LIGHT',
     dark: 'DARK'
@@ -187,6 +191,7 @@
     taskListHeight: null,
     layoutMode: layoutModeCodes.auto,
     taskFilterLayout: taskFilterLayoutCodes.compact,
+    unsavedLifecycleAction: unsavedLifecycleActionCodes.save,
     showSourceFields: false,
     showOwner: false,
     showResponsible: false,
@@ -925,9 +930,10 @@
     $('#unsaved-changes-overlay').prop('hidden', true)
   }
 
-  function showUnsavedChangesDialog() {
+  function showUnsavedChangesDialog(message) {
     return new Promise(function (resolve) {
       unsavedChangesDialogResolve = resolve
+      $('#unsaved-changes-message').text(message || 'Save your changes before switching context?')
       setUnsavedChangesDialogBusy(false)
       $('#unsaved-changes-overlay').prop('hidden', false)
       $('#unsaved-save-button').trigger('focus')
@@ -1634,6 +1640,26 @@
                       <option value="MARKDOWN">Markdown</option>
                     </select>
                   </div>
+
+                  <div class="preferences-subsection-heading">
+                    <h4>Saving</h4>
+                    <p>Leaving an edited task for another task or view always asks first.</p>
+                  </div>
+
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>Unsaved changes on Complete or Cancel</strong>
+                      <span>Choose whether OKF Todo saves unsaved edits automatically or asks first before completing or cancelling a task.</span>
+                    </div>
+                    <div class="preferences-segmented-control" data-preference-select="unsaved-lifecycle-action" role="group" aria-label="Unsaved changes on Complete or Cancel">
+                      <button class="preference-choice" type="button" data-value="SAVE" aria-pressed="false">Save automatically</button>
+                      <button class="preference-choice" type="button" data-value="ASK" aria-pressed="false">Ask first</button>
+                    </div>
+                    <select id="unsaved-lifecycle-action" class="sr-only preference-native-control" aria-hidden="true" tabindex="-1">
+                      <option value="SAVE">Save automatically</option>
+                      <option value="ASK">Ask first</option>
+                    </select>
+                  </div>
                 </section>
 
                 <section class="preferences-page" data-preference-panel="appearance" aria-labelledby="preferences-display-title">
@@ -1834,7 +1860,7 @@
                   <div class="database-danger-zone">
                     <div class="preferences-subsection-heading database-subsection-heading">
                       <h4>Danger zone</h4>
-                      <p>Resetting permanently replaces the entire database. Every task, attachment, comment, list, preference, and history entry is removed.</p>
+                      <p>Resetting permanently replaces the entire database. Every task, attachment, comment, list, lookup customization, and history entry is removed. Window, layout, and appearance preferences stay unchanged.</p>
                     </div>
                     <div class="database-danger-actions">
                       <button id="reset-empty-database-button" class="secondary-button danger-button" type="button">Reset to empty</button>
@@ -2238,7 +2264,7 @@
               <h2 id="unsaved-changes-title">Unsaved changes</h2>
             </header>
 
-            <p class="settings-help">Save your changes before switching context?</p>
+            <p id="unsaved-changes-message" class="settings-help">Save your changes before switching context?</p>
 
             <div class="modal-actions">
               <button id="unsaved-cancel-button" class="secondary-button" type="button">Cancel</button>
@@ -4674,6 +4700,12 @@
       : taskFilterLayoutCodes.compact
   }
 
+  function normalizeUnsavedLifecycleAction(unsavedLifecycleAction) {
+    return String(unsavedLifecycleAction || '').trim().toUpperCase() === unsavedLifecycleActionCodes.ask
+      ? unsavedLifecycleActionCodes.ask
+      : unsavedLifecycleActionCodes.save
+  }
+
   function applyColorScheme(colorScheme) {
     const normalizedColorScheme = normalizeColorScheme(colorScheme)
     const isDark = normalizedColorScheme === colorSchemeCodes.dark
@@ -4712,6 +4744,7 @@
       taskListHeight: layoutPreference.taskListHeight,
       layoutMode: layoutPreference.layoutMode,
       taskFilterLayout: layoutPreference.taskFilterLayout,
+      unsavedLifecycleAction: layoutPreference.unsavedLifecycleAction,
       showSourceFields: layoutPreference.showSourceFields,
       showOwner: layoutPreference.showOwner,
       showResponsible: layoutPreference.showResponsible,
@@ -4761,6 +4794,7 @@
     layoutPreference.taskSortDirections = taskSortDirections
     applyFontSize(preference.fontSize)
     applyColorScheme(preference.colorScheme)
+    applyUnsavedLifecycleAction(preference.unsavedLifecycleAction)
     applyTaskFilterLayout()
     applyStoredLayoutSplit(false)
     syncTaskSortControl()
@@ -4960,6 +4994,22 @@
     saveLayoutPreference().then(function (wasSaved) {
       if (wasSaved) {
         setStatus('Task filter layout saved', 'saved')
+      }
+    })
+  }
+
+  function applyUnsavedLifecycleAction(unsavedLifecycleAction) {
+    const normalizedAction = normalizeUnsavedLifecycleAction(unsavedLifecycleAction)
+    layoutPreference.unsavedLifecycleAction = normalizedAction
+    $('#unsaved-lifecycle-action').val(normalizedAction)
+    syncPreferenceControls()
+  }
+
+  function switchUnsavedLifecycleAction() {
+    applyUnsavedLifecycleAction($('#unsaved-lifecycle-action').val())
+    saveLayoutPreference().then(function (wasSaved) {
+      if (wasSaved) {
+        setStatus('Unsaved changes preference saved', 'saved')
       }
     })
   }
@@ -6717,7 +6767,10 @@
       return
     }
 
-    const html = window.Editor.getHtml()
+    const rawHtml = window.Editor.getHtml()
+    const html = typeof window.Editor.sanitizeHtml === 'function'
+      ? window.Editor.sanitizeHtml(rawHtml)
+      : rawHtml
     $content.html(html || '<p class="task-read-only-empty-value">No body content.</p>')
     window.requestAnimationFrame(syncReadOnlyBodyOverflow)
   }
@@ -7249,15 +7302,28 @@
     }
   }
 
-  function runLifecycleAction(type) {
+  function runLifecycleAction(type, options) {
     return trackAppActivity(function () {
-      return runLifecycleActionNow(type)
+      return runLifecycleActionNow(type, options)
     })
   }
 
-  async function runLifecycleActionNow(type) {
+  async function runLifecycleActionNow(type, options) {
     if (!currentTask || !currentTask.id) {
       return
+    }
+
+    const shouldAutoSave = (type === 'task.complete' || type === 'task.cancel' || type === 'task.reopen')
+      && layoutPreference.unsavedLifecycleAction !== unsavedLifecycleActionCodes.ask
+      && isTaskEditable(currentTask)
+      && (options && typeof options.hadUnsavedChanges === 'boolean'
+        ? options.hadUnsavedChanges && hasUnsavedChanges()
+        : hasUnsavedChanges())
+    if (shouldAutoSave) {
+      const saved = await saveTaskNow()
+      if (!saved) {
+        return
+      }
     }
 
     const task = await sendBridgeMessage(type, {
@@ -7295,6 +7361,76 @@
     return false
   }
 
+  function getUnsavedLifecyclePromptMessage(type) {
+    if (type === 'task.cancel') {
+      return 'Save your changes before cancelling this task?'
+    }
+
+    if (type === 'task.reopen') {
+      return 'Save your changes before reopening this task?'
+    }
+
+    return 'Save your changes before completing this task?'
+  }
+
+  async function discardCurrentTaskChanges() {
+    if (!currentTask) {
+      isDirty = false
+      return
+    }
+
+    await trackAppActivity(async function () {
+      const releaseDirtyTracking = suppressDirtyTracking()
+      try {
+        clearValidationState()
+        renderWaitingPanel(currentTask)
+        refreshCurrentTaskWithoutEditor(currentTask, { skipTaskListRender: true })
+        await initializeEditorForTask(currentTask)
+        isDirty = false
+        setCleanTaskSnapshot()
+        if (window.Editor && typeof window.Editor.markClean === 'function') {
+          window.Editor.markClean()
+        }
+        setStatus('Changes discarded', 'ready')
+      } finally {
+        releaseDirtyTracking()
+      }
+    })
+  }
+
+  async function resolveUnsavedChangesForLifecycleAction(type) {
+    if (!currentTask
+        || !currentTask.id
+        || layoutPreference.unsavedLifecycleAction !== unsavedLifecycleActionCodes.ask
+        || !isTaskEditable(currentTask)
+        || !hasUnsavedChanges()) {
+      return true
+    }
+
+    const choice = await showUnsavedChangesDialog(getUnsavedLifecyclePromptMessage(type))
+    if (choice === 'cancel') {
+      closeUnsavedChangesDialog()
+      return false
+    }
+
+    if (choice === 'discard') {
+      closeUnsavedChangesDialog()
+      await discardCurrentTaskChanges()
+      return true
+    }
+
+    try {
+      setUnsavedChangesDialogBusy(true)
+      const saved = await saveTask()
+      closeUnsavedChangesDialog()
+      return Boolean(saved)
+    } catch (error) {
+      closeUnsavedChangesDialog()
+      setStatus(getErrorMessage(error, 'Could not save task'), 'error')
+      return false
+    }
+  }
+
   async function runCompleteButtonAction() {
     if (currentTask && currentTask.deletedAt) {
       await restoreTasks([currentTask.id], { openRestoredTask: true })
@@ -7305,11 +7441,26 @@
       ? 'task.reopen'
       : 'task.complete'
 
+    if (!await resolveUnsavedChangesForLifecycleAction(type)) {
+      return
+    }
+
+    const hadUnsavedChanges = hasUnsavedChanges()
+
     if (type === 'task.complete' && !await confirmCompleteWaitClear()) {
       return
     }
 
-    await runLifecycleAction(type)
+    await runLifecycleAction(type, { hadUnsavedChanges })
+  }
+
+  async function runCancelButtonAction() {
+    if (!await resolveUnsavedChangesForLifecycleAction('task.cancel')) {
+      return
+    }
+
+    const hadUnsavedChanges = hasUnsavedChanges()
+    await runLifecycleAction('task.cancel', { hadUnsavedChanges })
   }
 
   function renderHelpDocument(topic, html) {
@@ -7481,6 +7632,7 @@
 
   function syncPreferenceControls() {
     syncPreferenceChoiceGroup('editor-mode')
+    syncPreferenceChoiceGroup('unsaved-lifecycle-action')
     syncPreferenceChoiceGroup('color-scheme')
     syncPreferenceChoiceGroup('font-size')
     syncPreferenceChoiceGroup('layout-mode')
@@ -8707,6 +8859,7 @@
     $('#editor-height-resizer').on('keydown', resizeEditorFromKeyboard)
     $('#layout-mode').on('change', switchLayoutMode)
     $('#task-filter-layout').on('change', switchTaskFilterLayout)
+    $('#unsaved-lifecycle-action').on('change', switchUnsavedLifecycleAction)
     $('#color-scheme').on('change', switchColorScheme)
     $('#font-size').on('change', switchFontSize)
     $('#show-source-fields, #show-owner, #show-responsible, #show-relationships, #allow-editing-completed-tasks, #allow-editing-cancelled-tasks')
@@ -8784,7 +8937,7 @@
       })
     })
     $('#cancel-button').on('click', function () {
-      runLifecycleAction('task.cancel').catch(function (error) {
+      runCancelButtonAction().catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not cancel task'), 'error')
       })
     })

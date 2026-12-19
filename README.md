@@ -247,4 +247,4 @@ See [Installed contract tests](Okf-Todo.InstalledContractTests/README.md) for th
 
 ## License
 
-OKF Todo is licensed under the [MIT License](LICENSE). Bundled third-party components retain their own licenses; see the notices included with those components.
+OKF Todo is licensed under the [MIT License](LICENSE). Bundled third-party components retain their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

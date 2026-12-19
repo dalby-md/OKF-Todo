@@ -140,8 +140,7 @@ Treat MCP as a broad secondary or primary way to use OKF Todo. Every new or chan
 
 ## Git Ownership
 
-Only the user may commit or push changes. Agents must leave changes
-uncommitted for the user to review.
+Agents must leave changes uncommitted for review by default, and may commit or push only when the user explicitly commands it.
 
 ## Agent skills
 

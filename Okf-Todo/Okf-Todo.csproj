@@ -39,7 +39,7 @@
 		     throws "Invalid path: 'Resources/wwwroot'" at startup when it is missing from the
 		     manifest. Keep Resources\wwwroot\.gitkeep: it is the file that puts the folder there.
 		     The UI itself is served from the physical wwwroot folder. -->
-		<EmbeddedResource Include="Resources\**" />
+		<EmbeddedResource Include="Resources\wwwroot\.gitkeep" />
 		<EmbeddedResource Include="lookup-seed.json" LogicalName="LookupColorDefaults.json" />
 	</ItemGroup>
 
@@ -48,6 +48,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <None Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md">
+	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+	  </None>
 	  <None Include="..\docs\help\using-okf-todo.md" Link="wwwroot\help\using-okf-todo.md">
 	    <CopyToOutputDirectory>Always</CopyToOutputDirectory>
 	    <CopyToPublishDirectory>Always</CopyToPublishDirectory>

@@ -59,7 +59,44 @@
     return promise
   }
 
+  const allowedUriPattern = /^(?:(?:https?|mailto|app|blob):|data:image\/(?:png|jpe?g|gif|webp);base64,|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i
+
+  async function ensureDomPurifyLoaded() {
+    if (!window.DOMPurify) {
+      await loadScript('/js/purify.min.js')
+    }
+  }
+
+  function sanitizeHtml(dirtyHtml) {
+    const input = String(dirtyHtml || '')
+    if (!input) {
+      return ''
+    }
+
+    const purified = window.DOMPurify && typeof window.DOMPurify.sanitize === 'function'
+      ? window.DOMPurify.sanitize(input, {
+          ALLOWED_URI_REGEXP: allowedUriPattern,
+          ADD_ATTR: ['target', 'data-app-src']
+        })
+      : input
+
+    const template = document.createElement('template')
+    template.innerHTML = purified
+    template.content.querySelectorAll('img').forEach(function (image) {
+      const src = (image.getAttribute('src') || '').trim()
+      if (!/^(?:app:\/\/image\/\d+|blob:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
+        image.removeAttribute('src')
+      }
+    })
+    template.content.querySelectorAll('a[target]').forEach(function (anchor) {
+      anchor.setAttribute('rel', 'noopener noreferrer')
+    })
+
+    return template.innerHTML
+  }
+
   async function ensureToastUiLoaded() {
+    await ensureDomPurifyLoaded()
     ensureStyle('/codemirror/codemirror.css')
     ensureStyle('/toastui/toastui-editor.css')
 
@@ -114,9 +151,10 @@
       el: host,
       viewer: true,
       initialValue: String(markdown || ''),
+      customHTMLSanitizer: sanitizeHtml,
       usageStatistics: false
     })
-    const html = host.innerHTML
+    const html = sanitizeHtml(host.innerHTML)
 
     if (viewer && typeof viewer.destroy === 'function') {
       viewer.destroy()
@@ -364,7 +402,6 @@
           target: textarea,
           base_url: options.baseUrl || '/tinymce',
           suffix: '.min',
-          license_key: 'gpl',
           menubar: false,
           branding: false,
           promotion: false,
@@ -746,6 +783,7 @@
           initialEditType: initialMarkdownEditType,
           previewStyle: 'vertical',
           initialValue: options.initialContent || '',
+          customHTMLSanitizer: sanitizeHtml,
           hideModeSwitch: false,
           usageStatistics: false,
           toolbarItems: [],
@@ -1043,6 +1081,8 @@
     },
 
     renderMarkdown: renderMarkdown,
+
+    sanitizeHtml: sanitizeHtml,
 
     onChanged: function (callback) {
       changedCallbacks.push(callback)

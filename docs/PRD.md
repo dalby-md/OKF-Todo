@@ -146,7 +146,7 @@ The task body is free text.
 
 The user should not be forced to choose Markdown or HTML directly. The editor decides the format and the app stores the selected format with the content.
 
-When navigation would replace an editable task that has unsaved field or body changes, the app must offer **Save**, **Discard**, and **Cancel**. Save persists the changes before navigation continues, Discard is the only choice that drops them, and Cancel keeps the current task and editor contents. This behavior applies equally to the Markdown and HTML editors.
+When navigation would replace an editable task that has unsaved field or body changes, the app must offer **Save**, **Discard**, and **Cancel**. Save persists the changes before navigation continues, Discard is the only choice that drops them, and Cancel keeps the current task and editor contents. This behavior applies equally to the Markdown and HTML editors. For **Complete** (including **F9**), **Cancel task**, and editable **Reopen**, a persisted preference (**Unsaved changes on Complete or Cancel** under **Settings → General**) defaults to **Save automatically**, which saves unsaved changes first and aborts the lifecycle change if validation fails; switching it to **Ask first** presents the same **Save**, **Discard**, and **Cancel** prompt before changing lifecycle state.
 
 The editor provides a shared horizontal resize bar directly below the editing surface in both Markdown and HTML modes. Dragging the bar vertically previews height changes immediately, with a minimum height of 200 pixels, and the selected height persists as a user preference across application restarts. Editor height is controlled only through this resize bar; the preferences dialog does not expose a numeric height field.
 
@@ -475,13 +475,13 @@ Restore uses the native open-file dialog. A selected SQLite database may have an
 
 The Data & maintenance danger zone can replace the complete database with either a fresh empty database or a fresh database containing sample data. It must:
 
-- state that every task, list, attachment, comment, checklist, relationship, preference, and history entry will be removed;
+- state that every task, list, attachment, comment, checklist, relationship, lookup customization, and history entry will be removed while window, layout, and appearance preferences stay unchanged;
 - explain that **Remove sample data** is the safe action when the user only wants to remove samples;
 - require the typed confirmation `RESET DATABASE`, matched case-insensitively after trimming;
 - create a dated safety backup before replacement; and
 - finish through the same restart boundary as restore.
 
-The backup contains the complete SQLite database, including tasks, body images, attachments, lookups, tags, relationships, comments, checklists, history, and database-backed preferences.
+The backup contains the complete SQLite database, including tasks, body images, attachments, lookups and badge colors, tags, relationships, comments, checklists, and history. Window, layout, and appearance preferences remain in the local application preferences file.
 
 ## First-run and sample data
 
@@ -602,7 +602,7 @@ Add a settings/admin area for editable lookup values:
 - Statuses
 - Priorities
 
-The **Settings** button opens a Preferences dialog with isolated pages for General, Appearance, Task details, Data & values, and Data & maintenance. Selecting a navigation item shows only that page's settings. Preference changes apply immediately. Appearance contains the color scheme, interface font size, task layout, and task filter layout controls. Font size offers Smallest at 12px, Small at 14px, Standard at 16px, Large at 18px, and Largest at 20px; Standard is the default, and the selection persists in the application preferences file. The selected size also controls the inherited base text size in both HTML and Markdown body editors without replacing explicit font sizes stored in rich content. The task filter layout defaults to Compact and can switch between the anchored Filters panel and an Expanded presentation that keeps tags, type, status, and priority visible inline. Task details contains visibility controls for optional task-detail fields and sections plus independent editability switches for completed and cancelled tasks. Data & values contains lookup and tag management; backup, restore, sample data, and reset are available only on Data & maintenance.
+The **Settings** button opens a Preferences dialog with isolated pages for General, Appearance, Task details, Data & values, and Data & maintenance. Selecting a navigation item shows only that page's settings. Preference changes apply immediately. General contains the default editor mode and the Unsaved changes on Complete or Cancel preference (Save automatically by default, or Ask first). Appearance contains the color scheme, interface font size, task layout, and task filter layout controls. Font size offers Smallest at 12px, Small at 14px, Standard at 16px, Large at 18px, and Largest at 20px; Standard is the default, and the selection persists in the application preferences file. The selected size also controls the inherited base text size in both HTML and Markdown body editors without replacing explicit font sizes stored in rich content. The task filter layout defaults to Compact and can switch between the anchored Filters panel and an Expanded presentation that keeps tags, type, status, and priority visible inline. Task details contains visibility controls for optional task-detail fields and sections plus independent editability switches for completed and cancelled tasks. Data & values contains lookup and tag management; backup, restore, sample data, and reset are available only on Data & maintenance.
 
 Task sources, relationship types, body formats, and log types are system-managed in the first version and are not editable in the preferences UI.
 

@@ -236,6 +236,155 @@ public sealed partial class NewTaskDialogUiTests
         });
     }
 
+    [Fact]
+    public async Task Audit_CompleteAndCancelAutoSaveUnsavedEditsAndSanitizeReadOnlyBody()
+    {
+        await RunWorkspaceTestAsync(
+            "complete-cancel-autosave-and-sanitize",
+            async (page, fixture) =>
+            {
+                await page.Locator("#first-run-skip-button").ClickAsync();
+                await CreateTaskThroughDialogAsync(page, "Initial complete draft");
+                await page.Locator(".tox-tinymce").WaitForAsync();
+
+                // Clearing required title aborts Complete without losing active editing state.
+                await page.Locator("#task-title").FillAsync("");
+                await page.Locator("#complete-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+                Assert.Equal("Title is required", await page.Locator("#save-status").TextContentAsync());
+                Assert.Equal("Complete", await page.Locator("#complete-button").TextContentAsync());
+
+                // Editing title and HTML body without clicking Save saves them when pressing F9 (Complete).
+                const string completedTitle = "Completed with unsaved resolution note";
+                await page.Locator("#task-title").FillAsync(completedTitle);
+                await page.EvaluateAsync("() => window.Editor.load('<p>Final fix verified in staging.</p>')");
+                await page.Keyboard.PressAsync("F9");
+                await WaitForAppIdleAsync(page);
+
+                Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
+                Assert.Contains("Final fix verified in staging.", await fixture.ReadTaskBodyAsync(completedTitle));
+
+                // Editing title and Markdown body without clicking Save saves them on Cancel task and sanitizes read-only DOM.
+                await fixture.SendBridgeAsync(
+                    "editor.preference.save",
+                    new { bodyFormatCode = "MARKDOWN", markdownEditType = "MARKDOWN", editorHeight = 360 });
+                await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+                await WaitForAppStartedAsync(page);
+
+                await CreateTaskThroughDialogAsync(page, "Initial cancel draft");
+                const string cancelledTitle = "Cancelled with unsaved Markdown note";
+                await page.Locator("#task-title").FillAsync(cancelledTitle);
+                await page.EvaluateAsync(
+                    """
+                    () => {
+                      window.__xssExecuted = false
+                      window.Editor.load('Duplicate ticket.\n\n<img src="x" onerror="window.__xssExecuted = true">\n\n![tracking](https://attacker.example/pixel.png)')
+                    }
+                    """);
+                await page.Locator("#cancel-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+
+                Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
+                Assert.Contains("Duplicate ticket.", await fixture.ReadTaskBodyAsync(cancelledTitle));
+                Assert.False(await page.EvaluateAsync<bool>("() => Boolean(window.__xssExecuted)"));
+                Assert.Equal(
+                    0,
+                    await page.Locator("#task-read-only-body-content img[src]").CountAsync());
+
+                // Even with Save automatically selected, clicking away to another task still asks first.
+                await fixture.SendBridgeAsync(
+                    "editor.preference.save",
+                    new { bodyFormatCode = "HTML", markdownEditType = "MARKDOWN", editorHeight = 360 });
+                await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+                await WaitForAppStartedAsync(page);
+
+                await CreateTaskThroughDialogAsync(page, "First active task");
+                await page.Locator(".tox-tinymce").WaitForAsync();
+                await page.EvaluateAsync("() => window.Editor.load('<p>Saved body before Ask first test.</p>')");
+                await page.Locator("#save-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+
+                await CreateTaskThroughDialogAsync(page, "Second active task");
+                await page.Locator(".tox-tinymce").WaitForAsync();
+                await page.Locator("#task-title").FillAsync("Second active task with unsaved edit");
+                await page.Locator("#task-list .task-row").Filter(new() { HasText = "First active task" }).ClickAsync();
+                await page.Locator("#unsaved-changes-overlay").WaitForAsync();
+                Assert.Equal(
+                    "Save your changes before switching context?",
+                    await page.Locator("#unsaved-changes-message").TextContentAsync());
+                await page.Locator("#unsaved-discard-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+                Assert.Equal("First active task", await page.Locator("#task-title").InputValueAsync());
+
+                // Switch Settings -> General -> Unsaved changes on Complete or Cancel to Ask first.
+                await page.Locator("#settings-button").ClickAsync();
+                await page.Locator("[data-preference-section='general']").ClickAsync();
+                var askChoice = page.Locator("[data-preference-select='unsaved-lifecycle-action'] [data-value='ASK']");
+                await askChoice.ClickAsync();
+                await WaitForAppIdleAsync(page);
+                Assert.Equal("true", await askChoice.GetAttributeAsync("aria-pressed"));
+                await page.Locator("#settings-close-button").ClickAsync();
+
+                // Reload to verify the Ask first preference persists across sessions.
+                await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+                await WaitForAppStartedAsync(page);
+                await page.Locator("#task-list .task-row").Filter(new() { HasText = "First active task" }).ClickAsync();
+                await WaitForAppIdleAsync(page);
+                await page.Locator(".tox-tinymce").WaitForAsync();
+
+                await page.Locator("#task-title").FillAsync("Discarded title before complete");
+                await page.EvaluateAsync("() => window.Editor.load('<p>Discarded body before complete.</p>')");
+                await page.Locator("#complete-button").ClickAsync();
+                await page.Locator("#unsaved-changes-overlay").WaitForAsync();
+                Assert.Equal(
+                    "Save your changes before completing this task?",
+                    await page.Locator("#unsaved-changes-message").TextContentAsync());
+
+                // Cancel keeps the task active and dirty.
+                await page.Locator("#unsaved-cancel-button").ClickAsync();
+                Assert.True(await page.Locator("#unsaved-changes-overlay").IsHiddenAsync());
+                Assert.Equal("Complete", await page.Locator("#complete-button").TextContentAsync());
+                Assert.Equal("Discarded title before complete", await page.Locator("#task-title").InputValueAsync());
+
+                // Discard reverts both title and editor body, then completes the saved task.
+                await page.Locator("#complete-button").ClickAsync();
+                await page.Locator("#unsaved-changes-overlay").WaitForAsync();
+                await page.Locator("#unsaved-discard-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+
+                Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
+                Assert.Contains("Saved body before Ask first test.", await fixture.ReadTaskBodyAsync("First active task"));
+                Assert.Contains(
+                    "Saved body before Ask first test.",
+                    await page.Locator("#task-read-only-body-content").TextContentAsync());
+                Assert.DoesNotContain(
+                    "Discarded body before complete.",
+                    await page.Locator("#task-read-only-body-content").TextContentAsync());
+
+                // Save in Ask first mode persists edits and completes/cancels the lifecycle transition.
+                await page.Locator("[data-task-view='active']").ClickAsync();
+                await WaitForAppIdleAsync(page);
+                await page.Locator("#task-list .task-row").Filter(new() { HasText = "Second active task" }).ClickAsync();
+                await WaitForAppIdleAsync(page);
+                await page.Locator(".tox-tinymce").WaitForAsync();
+
+                const string askSavedCancelledTitle = "Second task saved from Ask first prompt";
+                await page.Locator("#task-title").FillAsync(askSavedCancelledTitle);
+                await page.EvaluateAsync("() => window.Editor.load('<p>Saved via Ask first Cancel prompt.</p>')");
+                await page.Locator("#cancel-button").ClickAsync();
+                await page.Locator("#unsaved-changes-overlay").WaitForAsync();
+                Assert.Equal(
+                    "Save your changes before cancelling this task?",
+                    await page.Locator("#unsaved-changes-message").TextContentAsync());
+                await page.Locator("#unsaved-save-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+
+                Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
+                Assert.Contains("Saved via Ask first Cancel prompt.", await fixture.ReadTaskBodyAsync(askSavedCancelledTitle));
+            },
+            failOnConsoleErrors: true);
+    }
+
     private static async Task RunAuditCheckAsync(Func<IPage, UiAppFixture, Task> check)
     {
         await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks: true);

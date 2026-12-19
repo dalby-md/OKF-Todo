@@ -7,8 +7,10 @@ namespace Photino.Okf_Todo.Services;
 public sealed class TaskService(
     AppDbContext dbContext,
     TaskLifecycleService lifecycleService,
-    TaskListService taskListService)
+    TaskListService taskListService,
+    HtmlSanitizerService? htmlSanitizer = null)
 {
+    private readonly HtmlSanitizerService _htmlSanitizer = htmlSanitizer ?? new HtmlSanitizerService();
     public async Task<TaskLookupsDto> GetLookupsAsync(CancellationToken cancellationToken)
     {
         return new TaskLookupsDto(
@@ -671,14 +673,16 @@ public sealed class TaskService(
                 cancellationToken);
         }
 
-        if (!string.Equals(task.Body, request.Body, StringComparison.Ordinal)
+        var sanitizedBody = _htmlSanitizer.SanitizeTaskBody(request.Body, bodyFormat?.Code);
+
+        if (!string.Equals(task.Body, sanitizedBody, StringComparison.Ordinal)
             || task.BodyFormatId != bodyFormat?.Id)
         {
             AddUpdateLog(task, updateLogType, "Editor changed", now);
         }
 
         task.Title = newTitle;
-        task.Body = request.Body;
+        task.Body = sanitizedBody;
         task.BodyFormatId = bodyFormat?.Id;
         task.TaskSourceId = source?.Id;
         task.SourceReference = newSourceReference;

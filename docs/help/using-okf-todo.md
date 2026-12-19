@@ -359,7 +359,7 @@ Treat the Markdown file as a readable snapshot for communication and analysis. I
 
 ### Complete or cancel
 
-Use **Complete** when the intended work is finished. Use **Cancel task** when the task should not be completed. **Cancel** in a dialog only dismisses that dialog.
+Use **Complete** when the intended work is finished. Use **Cancel task** when the task should not be completed. By default, OKF Todo saves unsaved changes on the open task first and stops if a required field is missing. To be asked whether to **Save**, **Discard**, or **Cancel** instead, open **Settings → General** and set **Unsaved changes on Complete or Cancel** to **Ask first**. Leaving a task for another task or view always asks first. **Cancel** in a dialog only dismisses that dialog.
 
 Completed and cancelled tasks are read only by default. Their details are shown as readable values rather than disabled fields, and their body is shown without editing toolbars. Select **Show full body** when a long body is collapsed. Empty optional fields and unavailable mutation controls stay out of the way, while attachments, relationships, checklist results, and the Timeline remain available for review.
 
@@ -391,7 +391,7 @@ Open **Settings** to adjust and maintain OKF Todo:
 
 | Page | What you can change |
 | --- | --- |
-| **General** | Default HTML or Markdown editor mode. |
+| **General** | Default HTML or Markdown editor mode; Save automatically or Ask first for unsaved changes on Complete or Cancel. |
 | **Appearance** | Light or layered graphite dark color scheme; Smallest, Small, Standard, Large, or Largest interface font size; Auto, Side by side, or Stacked task layout; and Compact or Expanded task filter layout. In dark mode, warm gold-orange identifies primary interaction, while deeper amber is reserved for waiting and warning states. |
 | **Task details** | Visibility of source, owner, responsible, and relationship sections; editability of completed and cancelled tasks. |
 | **Data & values** | Task types, priorities, statuses, and tag administration. |
@@ -429,7 +429,7 @@ Existing background or text colors outside the palette appear as **Current color
 
 Open **Settings → Data & maintenance** to protect or replace the local database and to manage sample data.
 
-Installing, upgrading, repairing, or uninstalling OKF Todo never replaces or removes your database. Database replacement happens only when you explicitly use **Restore from a file** or **Reset all data** and complete the corresponding validation and confirmation workflow.
+Installing, upgrading, repairing, or uninstalling OKF Todo never replaces or removes your database. Database replacement happens only when you explicitly use **Restore from a file**, **Reset to empty**, or **Reset with sample data** and complete the corresponding validation and confirmation workflow.
 
 ### Back up your work
 
@@ -446,7 +446,7 @@ The backup contains the complete SQLite database, including:
 - comments; and
 - automatic history.
 
-The application validates the backup before replacing the selected destination. It remembers the directory from the last successful backup. Database-backed preferences are included.
+The application validates the backup before replacing the selected destination and remembers the directory from the last successful backup. Custom lookup values and badge colors live in the database and are included in the backup; window, layout, and appearance preferences stay with your local application settings.
 
 Create a backup before large reorganizations, bulk automation, or direct database work.
 
@@ -483,7 +483,7 @@ Sample data can be added only when the database has no tasks. If you want exampl
 
 The **Danger zone** contains **Reset to empty** and **Reset with sample data**.
 
-> **Warning:** Reset replaces the complete database. Every task, list, attachment, embedded image, comment, checklist item, relationship, tag, lookup value, Timeline entry, Trash item, and database-backed preference is removed. This is not the normal way to remove sample tasks.
+> **Warning:** Reset replaces the complete database. Every task, list, attachment, embedded image, comment, checklist item, relationship, tag, lookup value, badge color, Timeline entry, and Trash item is removed. Window, layout, and appearance preferences stay unchanged. This is not the normal way to remove sample tasks.
 
 Use **Remove sample data** when you only want to remove the examples and preserve your own work.
 

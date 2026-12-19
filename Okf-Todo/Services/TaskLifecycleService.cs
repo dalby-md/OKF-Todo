@@ -6,8 +6,10 @@ namespace Photino.Okf_Todo.Services;
 
 public sealed class TaskLifecycleService(
     AppDbContext dbContext,
-    ILogger<TaskLifecycleService> logger)
+    ILogger<TaskLifecycleService> logger,
+    HtmlSanitizerService? htmlSanitizer = null)
 {
+    private readonly HtmlSanitizerService _htmlSanitizer = htmlSanitizer ?? new HtmlSanitizerService();
     public async Task<TaskItem> CreateTaskAsync(TaskCreateRequest request, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -33,11 +35,13 @@ public sealed class TaskLifecycleService(
             ? null
             : await GetLookupByCodeAsync(dbContext.BodyFormats, request.BodyFormatCode, cancellationToken);
 
+        var sanitizedBody = _htmlSanitizer.SanitizeTaskBody(request.Body, bodyFormat?.Code);
+
         var task = new TaskItem
         {
             TaskListId = request.TaskListId,
             Title = request.Title.Trim(),
-            Body = request.Body,
+            Body = sanitizedBody,
             BodyFormatId = bodyFormat?.Id,
             TaskTypeId = taskType.Id,
             TaskStatusId = status.Id,
