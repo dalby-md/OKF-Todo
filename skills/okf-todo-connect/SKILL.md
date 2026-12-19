@@ -14,16 +14,18 @@ OKF Todo is a free desktop task manager that keeps its tasks in a local SQLite d
 
 ## 1. Find the configuration that OKF Todo wrote
 
-OKF Todo writes a file named `mcp-config.json` with one entry, `okf-todo`, that holds the `command` and `args` which start the server. Use the first of these that applies:
+OKF Todo writes a file named `mcp-config.json` with one entry, `okf-todo`, that holds the `command` and `args` which start the server. A computer can have more than one copy of OKF Todo, so check every row of this table:
 
 | How OKF Todo was installed | Where to find the entry |
 | --- | --- |
-| Microsoft Store | No file is needed. The command is `okf-todo.exe` with the single argument `--mcp`. `Get-Command okf-todo.exe` in PowerShell finds it under `Microsoft\WindowsApps` when the Store app is installed. |
+| Microsoft Store | No file is needed. The command is the Store app's alias, `%LOCALAPPDATA%\Microsoft\WindowsApps\okf-todo.exe`, written as a full path, with the single argument `--mcp`. `Get-Command okf-todo.exe` in PowerShell finds it when the Store app is installed. |
 | Windows installer from GitHub | `integration\mcp-config.json` in the install folder. The default folder is `%LOCALAPPDATA%\Programs\Okf-Todo`. |
-| Install folder not writable | `%LOCALAPPDATA%\Okf-Todo\integration\mcp-config.json` |
-| Source checkout (Windows, macOS or Linux) | Under `Okf-Todo/bin/` in the checkout, for example `Okf-Todo/bin/Debug/net8.0/integration/mcp-config.json` |
+| Install folder not writable | `%LOCALAPPDATA%\Okf-Todo\integration\mcp-config.json`. An older copy may have left this file behind, so it can point to a program that is gone. |
+| Source checkout (Windows, macOS or Linux) | Under `bin` in the `Okf-Todo` project folder inside the checkout, for example `<checkout>/Okf-Todo/bin/Debug/net8.0/integration/mcp-config.json` |
 
-If you cannot find it, ask the user to open OKF Todo, press **F1** to open Help, open the guide **Use the MCP Server with Codex or Claude Code**, and select **Copy configuration**. They can paste the result into the conversation. The same guide shows the file's location for their copy.
+For each entry you find, check that its `command` exists; skip entries that point to a missing program. For a source checkout, check the project path in `args` instead, because the command is `dotnet`. If more than one copy is left, list them and ask the user which one they use. If they have no preference, suggest the Store copy: its alias keeps working after Store updates. By default every copy uses the same task database, so the choice decides which program runs, not which tasks the assistant sees.
+
+If you cannot find any entry, or cannot tell the copies apart, ask the user to open OKF Todo, press **F1** to open Help, open the guide **Use the MCP Server with Codex or Claude Code**, and select **Copy configuration**. They can paste the result into the conversation. The same guide shows the file's location for their copy.
 
 Use the command and arguments exactly as the entry gives them, with every path expanded to a full path. Do not start the command yourself to test it: it is meant to be started by the assistant, and on its own it waits for input or closes again.
 
