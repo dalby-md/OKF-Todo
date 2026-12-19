@@ -170,6 +170,12 @@ Start OKF Todo, open **Help → MCP server**, and select **Copy configuration**.
 The running application supplies the configuration for your installation or
 source checkout. Follow the [MCP setup and usage guide](docs/help/mcp-server.md#connect-it-once).
 
+To have Claude Code, Codex, or Cursor make the connection for you, give the
+assistant the free [okf-todo-connect skill](skills/okf-todo-connect/SKILL.md);
+the [skills folder](skills/README.md) explains how to add it. The assistant finds
+the configuration, asks before it changes its own settings, and checks the
+connection with a read-only request.
+
 MCP supports task discovery, partial edits, lifecycle actions, comments,
 checklists, relationships, attachments, reversible Trash, and task-list management.
 See the [complete tool reference](docs/help/mcp-server.md#complete-tool-reference)

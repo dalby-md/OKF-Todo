@@ -41,6 +41,8 @@ The generated file matches the current launch mode:
 
 MCP clients use different configuration locations and may wrap the server entry differently, so follow the client documentation for where to insert it. If the generated file is missing, restart the desktop application to recreate it.
 
+Your harness can also make the connection for you. Give Claude Code, Codex, or Cursor the free `okf-todo-connect` skill from the [`skills` folder](../../skills/okf-todo-connect/SKILL.md) of the OKF Todo repository on GitHub. The skill tells the harness to find this configuration, show you the exact change and wait for your approval before it edits its own settings, and then run the read-only check above.
+
 ## Recommended workflow: draft, review, save, verify
 
 Use two separate approval stages when working from customer or operational material.
