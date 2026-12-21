@@ -2667,7 +2667,7 @@ body.is-resizing-editor * {
   font-size: 0.78rem;
 }
 
-.preferences-database-page .preference-action-row[hidden] {
+.preferences-page .preference-action-row[hidden] {
   display: none;
 }
 

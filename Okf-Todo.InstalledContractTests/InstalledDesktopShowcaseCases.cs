@@ -212,7 +212,6 @@ public sealed class InstalledDesktopShowcaseCases
                 await pacer.ClickAsync(
                     page.Locator("[data-preference-section='database']"),
                     "Opening Data & maintenance");
-                await page.Locator("#remove-sample-data-button:not([hidden])").WaitForAsync();
                 if (await page.Locator("#auto-backup-directory").CountAsync() > 0)
                 {
                     await page.WaitForFunctionAsync(
@@ -234,6 +233,14 @@ public sealed class InstalledDesktopShowcaseCases
                     page.Locator("#database-reset-cancel-button"),
                     "Cancelling full reset safely",
                     waitForIdle: false);
+
+                if (await page.Locator("[data-preference-section='sample-data']").CountAsync() > 0)
+                {
+                    await pacer.ClickAsync(
+                        page.Locator("[data-preference-section='sample-data']"),
+                        "Opening Sample data");
+                }
+                await page.Locator("#remove-sample-data-button:not([hidden])").WaitForAsync();
 
                 await pacer.ClickAsync(
                     page.Locator("#remove-sample-data-button"),

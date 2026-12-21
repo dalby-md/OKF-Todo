@@ -111,7 +111,8 @@
     appearance: 'Appearance',
     'task-details': 'Task details',
     'data-values': 'Data & values',
-    database: 'Data & maintenance'
+    database: 'Data & maintenance',
+    'sample-data': 'Sample data'
   }
   const supportedEditorImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
   const maxEditorImageBytes = 5 * 1024 * 1024
@@ -1622,7 +1623,7 @@
                 <span class="first-run-choice-copy">
                   <strong class="sample-data-action-label">Explore with sample data</strong>
                   <span>Load 50 sample tasks to explore OKF Todo features.</span>
-                  <span id="first-run-removal-note" class="first-run-removal-note">Sample data is easy to remove anytime from Settings → Data &amp; maintenance.<br>Tasks you create yourself are left alone.</span>
+                  <span id="first-run-removal-note" class="first-run-removal-note">Sample data is easy to remove anytime from Settings → Sample data.<br>Tasks you create yourself are left alone.</span>
                 </span>
                 <span class="first-run-choice-status" aria-hidden="true">
                   <span class="button-spinner" hidden></span>
@@ -1687,6 +1688,7 @@
                 <button class="preferences-nav-button" type="button" data-preference-section="task-details">Task details</button>
                 <button class="preferences-nav-button" type="button" data-preference-section="data-values">Data &amp; values</button>
                 <button class="preferences-nav-button" type="button" data-preference-section="database">Data &amp; maintenance</button>
+                <button class="preferences-nav-button" type="button" data-preference-section="sample-data">Sample data</button>
               </nav>
 
               <div class="preferences-content" tabindex="0">
@@ -1881,25 +1883,25 @@
 
                 <section class="preferences-page preferences-database-page" data-preference-panel="database" aria-labelledby="preferences-database-title" hidden>
                   <h4 id="preferences-database-title">Protect and manage your data</h4>
-                  <p class="preferences-page-intro">Back up, restore, or manage sample data stored in OKF Todo.</p>
+                  <p class="preferences-page-intro">Configure automatic backups, save or restore a database file, or replace the entire database.</p>
 
                   <div class="preferences-subsection-heading database-subsection-heading">
                     <h4>Automatic backups</h4>
-                    <p>OKF Todo saves one dated snapshot on each active day and updates a rolling latest snapshot when you close the app after changes. Local folders, OneDrive, and network folders are safe backup destinations.</p>
+                    <p>OKF Todo saves one dated backup on each active day and updates a latest backup (okf-todo-latest.db) when you close the app after changes. Local folders, OneDrive, and network folders are safe backup destinations.</p>
                   </div>
                   <label class="preference-row preference-toggle-row" for="auto-backup-enabled">
                     <span class="preference-row-copy">
                       <strong>Automatic backups</strong>
-                      <span>Keep daily snapshots and update okf-todo-latest.db on close when tasks change.</span>
+                      <span>Save one dated backup per active day and update okf-todo-latest.db on close when tasks change.</span>
                     </span>
                     <input id="auto-backup-enabled" type="checkbox" role="switch" checked>
                   </label>
                   <div class="preference-row">
                     <div class="preference-row-copy">
-                      <strong>Daily snapshots to keep</strong>
-                      <span>Older daily snapshots are removed automatically. Manual backups and okf-todo-latest.db stay untouched.</span>
+                      <strong>Daily backups to keep</strong>
+                      <span>Older daily backups are removed automatically. Manual backups and okf-todo-latest.db stay untouched.</span>
                     </div>
-                    <div class="preferences-segmented-control preferences-retention-control" data-preference-select="auto-backup-retention" role="group" aria-label="Daily snapshots to keep">
+                    <div class="preferences-segmented-control preferences-retention-control" data-preference-select="auto-backup-retention" role="group" aria-label="Daily backups to keep">
                       <button class="preference-choice" type="button" data-value="7" aria-pressed="false">7</button>
                       <button class="preference-choice is-selected" type="button" data-value="14" aria-pressed="true">14</button>
                       <button class="preference-choice" type="button" data-value="30" aria-pressed="false">30</button>
@@ -1942,10 +1944,22 @@
                   </button>
                   <p id="backup-database-status" class="settings-help preference-status" role="status" aria-live="polite"></p>
 
-                  <div class="preferences-subsection-heading database-subsection-heading">
-                    <h4>Sample data</h4>
-                    <p>Sample tasks are marked inside the database, so OKF Todo can remove only those tasks later.</p>
+                  <div class="database-danger-zone">
+                    <div class="preferences-subsection-heading database-subsection-heading">
+                      <h4>Danger zone</h4>
+                      <p>Resetting permanently replaces the entire database. Every task, attachment, comment, list, lookup customization, and history entry is removed. Window, layout, and appearance preferences stay unchanged.</p>
+                    </div>
+                    <div class="database-danger-actions">
+                      <button id="reset-empty-database-button" class="secondary-button danger-button" type="button">Reset to empty</button>
+                      <button id="reset-sample-database-button" class="secondary-button danger-button" type="button">Reset with sample data</button>
+                    </div>
+                    <p class="database-danger-note">This is not the way to remove sample tasks. Open <strong>Sample data</strong> in Settings and use <strong>Remove sample data</strong> to preserve your own work.</p>
                   </div>
+                </section>
+
+                <section class="preferences-page preferences-sample-data-page" data-preference-panel="sample-data" aria-labelledby="preferences-sample-data-title" hidden>
+                  <h4 id="preferences-sample-data-title">Explore with sample tasks</h4>
+                  <p class="preferences-page-intro">Sample tasks are marked inside the database, so OKF Todo can remove only those tasks later while leaving your own work untouched.</p>
                   <div id="database-sample-summary" class="database-summary" aria-live="polite"></div>
                   <button id="add-sample-data-button" class="preference-action-row" type="button">
                     <span class="preference-row-copy">
@@ -1965,18 +1979,6 @@
                     <span class="preference-row-action">Remove samples</span>
                   </button>
                   <p id="sample-data-status" class="settings-help preference-status" role="status" aria-live="polite"></p>
-
-                  <div class="database-danger-zone">
-                    <div class="preferences-subsection-heading database-subsection-heading">
-                      <h4>Danger zone</h4>
-                      <p>Resetting permanently replaces the entire database. Every task, attachment, comment, list, lookup customization, and history entry is removed. Window, layout, and appearance preferences stay unchanged.</p>
-                    </div>
-                    <div class="database-danger-actions">
-                      <button id="reset-empty-database-button" class="secondary-button danger-button" type="button">Reset to empty</button>
-                      <button id="reset-sample-database-button" class="secondary-button danger-button" type="button">Reset with sample data</button>
-                    </div>
-                    <p class="database-danger-note">This is not the way to remove sample tasks. Use <strong>Remove sample data</strong> above to preserve your own work.</p>
-                  </div>
                 </section>
               </div>
             </div>
@@ -3809,7 +3811,7 @@
       ? `${formatDatabaseCount(sampleTaskCount, 'sample task')} and ${formatDatabaseCount(personalTaskCount, 'personal task')}.`
       : totalTaskCount === 0
         ? 'Your database has no tasks. You can start clean or add sample data to explore.'
-        : `${formatDatabaseCount(totalTaskCount, 'task')}. No sample data is installed.`
+        : `${formatDatabaseCount(totalTaskCount, 'task')}. No sample data is installed. Sample data can be added only when the database has no tasks.`
 
     $('#database-sample-summary').text(summary)
     $('#add-sample-data-button').prop('hidden', totalTaskCount !== 0)
@@ -3861,7 +3863,7 @@
       return
     }
 
-    $statusLine.text('Automatic backups are active. Daily snapshots are saved once your database contains tasks.')
+    $statusLine.text('Automatic backups are active. Daily backups are saved once your database contains tasks.')
   }
 
   async function loadAutomaticBackupStatus() {
@@ -3951,7 +3953,7 @@
       lookups = await sendBridgeMessage('task.lookups.get', {})
       renderLookups()
       await loadTasks({ selectFirst: true })
-      $('#sample-data-status').text('Sample data added. Remove it anytime from Settings → Data & maintenance; your own tasks will be left alone.')
+      $('#sample-data-status').text('Sample data added. Remove it anytime from Settings → Sample data; your own tasks will be left alone.')
       setStatus('Sample data added', 'saved')
     } finally {
       setSampleDataCreationBusy(false)
@@ -7946,6 +7948,9 @@
       setStatus(getErrorMessage(error, 'Could not load tags'), 'error')
       $('#tag-settings-count').text('!')
     })
+    loadDatabaseStatus().catch(function (error) {
+      $('#sample-data-status').text(getErrorMessage(error, 'Could not load sample data status'))
+    })
     loadAutomaticBackupStatus().catch(function (error) {
       $('#auto-backup-status').addClass('is-warning').text(getErrorMessage(error, 'Could not load automatic backup status'))
     })
@@ -8568,6 +8573,10 @@
       if (section === 'database') {
         loadAutomaticBackupStatus().catch(function (error) {
           $('#auto-backup-status').addClass('is-warning').text(getErrorMessage(error, 'Could not load automatic backup status'))
+        })
+      } else if (section === 'sample-data') {
+        loadDatabaseStatus().catch(function (error) {
+          $('#sample-data-status').text(getErrorMessage(error, 'Could not load sample data status'))
         })
       }
     })

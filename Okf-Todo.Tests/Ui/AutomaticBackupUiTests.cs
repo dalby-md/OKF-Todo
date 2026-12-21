@@ -20,8 +20,11 @@ public sealed partial class NewTaskDialogUiTests
                 await page.Locator("[data-preference-section='database']").ClickAsync();
                 await WaitForAppIdleAsync(page);
 
-                // 1. Default state: enabled, 14 daily snapshots, sibling Backups folder, reset button hidden.
+                // 1. Default state: enabled, 14 daily backups, sibling Backups folder, reset button hidden.
                 Assert.True(await page.Locator("#auto-backup-enabled").IsCheckedAsync());
+                var databasePanelText = await page.Locator("[data-preference-panel='database']").TextContentAsync() ?? string.Empty;
+                Assert.Contains("Daily backups to keep", databasePanelText);
+                Assert.DoesNotContain("snapshot", databasePanelText, StringComparison.OrdinalIgnoreCase);
                 Assert.Equal(
                     "true",
                     await page.Locator("[data-preference-select='auto-backup-retention'] .preference-choice[data-value='14']")
@@ -32,7 +35,7 @@ public sealed partial class NewTaskDialogUiTests
                     "Automatic backups are active",
                     await page.Locator("#auto-backup-status").TextContentAsync());
 
-                // 2. Choose custom folder -> immediately writes daily snapshot and reveals "Use default folder".
+                // 2. Choose custom folder -> immediately writes daily backup and reveals "Use default folder".
                 fixture.SetNextPickedAutoBackupDirectory(customBackupDir);
                 await page.Locator("#auto-backup-choose-folder-button").ClickAsync();
                 await WaitForAppIdleAsync(page);
@@ -70,7 +73,7 @@ public sealed partial class NewTaskDialogUiTests
                     await page.Locator("[data-preference-select='auto-backup-retention'] .preference-choice[data-value='30']")
                         .GetAttributeAsync("aria-pressed"));
 
-                // 5. Reset back to default folder -> creates daily snapshot in default folder and hides reset button.
+                // 5. Reset back to default folder -> creates daily backup in default folder and hides reset button.
                 await page.Locator("#auto-backup-reset-folder-button").ClickAsync();
                 await WaitForAppIdleAsync(page);
                 Assert.Equal(defaultBackupDir, await page.Locator("#auto-backup-directory").TextContentAsync());
@@ -108,7 +111,10 @@ public sealed partial class NewTaskDialogUiTests
                 await page.Locator("#help-overlay:not([hidden])").WaitForAsync();
                 await page.WaitForFunctionAsync(
                     "() => document.querySelector('#help-content')?.textContent?.includes('okf-todo-daily-') === true");
-                Assert.Contains("okf-todo-latest.db", await page.Locator("#help-content").TextContentAsync());
+                var helpText = await page.Locator("#help-content").TextContentAsync() ?? string.Empty;
+                Assert.Contains("okf-todo-latest.db", helpText);
+                Assert.Contains("Daily backups to keep", helpText);
+                Assert.DoesNotContain("snapshot", helpText, StringComparison.OrdinalIgnoreCase);
             },
             seedSampleTasks: true);
     }

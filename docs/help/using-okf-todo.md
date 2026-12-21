@@ -17,7 +17,7 @@ You only need these steps to begin using OKF Todo:
 5. Select **Complete** when the work is finished. The task remains available in the **Completed** view.
 6. Check or change your backup folder under **Settings → Data & maintenance**. Automatic backups are on by default, and **Create backup** lets you save an extra copy anywhere at any time.
 
-If you prefer to learn with examples, choose **Explore with sample data** in the first-run dialog. You can later remove only the sample tasks from **Settings → Data & maintenance** without removing tasks you created yourself.
+If you prefer to learn with examples, choose **Explore with sample data** in the first-run dialog. You can later remove only the sample tasks from **Settings → Sample data** without removing tasks you created yourself.
 
 That is enough to start using OKF Todo. The rest of this page is the complete guide to shortcuts, lists, views, task details, attachments, relationships, Trash, preferences, and database maintenance.
 
@@ -370,7 +370,8 @@ Open **Settings** to adjust and maintain OKF Todo:
 | **Appearance** | Light or layered graphite dark color scheme; Smallest, Small, Standard, Large, or Largest interface font size; Auto, Side by side, or Stacked task layout; and Compact or Expanded task filter layout. In dark mode, warm gold-orange identifies primary interaction, while deeper amber is reserved for waiting and warning states. |
 | **Task details** | Visibility of source, owner, responsible, and relationship sections; editability of completed and cancelled tasks. |
 | **Data & values** | Task types, priorities, statuses, and tag administration. |
-| **Data & maintenance** | Back up or restore the database, add or remove sample data, or deliberately reset all data. |
+| **Data & maintenance** | Configure automatic backups, back up or restore the database, or deliberately reset all data. |
+| **Sample data** | Check installed sample tasks, add sample data to an empty database, or remove only the marked sample tasks. |
 
 Preference changes apply immediately and persist between application restarts.
 
@@ -397,18 +398,18 @@ To restore shipped defaults:
 
 ## Protect and maintain your data
 
-Open **Settings → Data & maintenance** to protect or replace the local database and to manage sample data.
+Open **Settings → Data & maintenance** to protect or replace the local database, or open **Settings → Sample data** to add or remove the example tasks.
 
 Installing, upgrading, repairing, or uninstalling OKF Todo never replaces or removes your database. Database replacement happens only when you explicitly use **Restore from a file**, **Reset to empty**, or **Reset with sample data** and complete the corresponding validation and confirmation workflow.
 
 ### Back up your work
 
-**Automatic backups** are turned on by default under **Settings → Data & maintenance**. Once your database contains tasks, OKF Todo keeps two kinds of validated snapshots in the backup folder:
+**Automatic backups** are turned on by default under **Settings → Data & maintenance**. Once your database contains tasks, OKF Todo keeps two kinds of validated backups in the backup folder:
 
-- **Daily snapshots** (`okf-todo-daily-YYYY-MM-DD.db`): saved in the background on the first active run of each day (and across midnight while the window stays open). OKF Todo keeps today's file unchanged for the rest of the day so you have a clean rollback point from before later edits.
-- **Latest close snapshot** (`okf-todo-latest.db`): updated when you close OKF Todo after data has changed since the last automatic backup.
+- **Daily backups** (`okf-todo-daily-YYYY-MM-DD.db`): saved in the background on the first active run of each day (and across midnight while the window stays open). OKF Todo keeps today's file unchanged for the rest of the day so you have a clean rollback point from before later edits.
+- **Latest close backup** (`okf-todo-latest.db`): updated when you close OKF Todo after data has changed since the last automatic backup.
 
-Choose **7**, **14** (the default), or **30** under **Daily snapshots to keep** to control how many daily files OKF Todo retains before deleting older `okf-todo-daily-*.db` files. Retention cleanup leaves `okf-todo-latest.db` and manual backups alone.
+Choose **7**, **14** (the default), or **30** under **Daily backups to keep** to control how many daily files OKF Todo retains before deleting older `okf-todo-daily-*.db` files. Retention cleanup leaves `okf-todo-latest.db` and manual backups alone.
 
 By default, automatic backups are stored in a `Backups` folder beside your local database (`%LOCALAPPDATA%\Okf-Todo\Backups` on a standard Windows installation). Select **Change folder** to store automatic backups in another local folder, a cloud-synced folder such as OneDrive, or a network folder. Each backup is written as a closed, standalone file, so cloud sync and network folders are safe destinations for backups even though the live `okf-todo.db` stays on your local disk. Select **Use default folder** to return to the standard location, or switch **Automatic backups** off if you manage backups yourself. If a network or external drive is temporarily unavailable, OKF Todo records the warning on **Data & maintenance** and continues normally without blocking startup or window close.
 
@@ -450,21 +451,21 @@ While the sample tasks are being created, the selected action is disabled and sh
 
 Sample data is easy to remove:
 
-1. Open **Settings → Data & maintenance**.
+1. Open **Settings → Sample data**.
 2. Select **Remove sample data**.
 3. Review the confirmation and select **Remove sample data** again.
 
 OKF Todo removes only tasks that it marked internally as sample data, together with their related attachments, comments, checklists, relationships, and Timeline entries. Tasks you create yourself are preserved, even if you manually give one the `sample-data` tag. Changes made directly to a sample task are removed with that task.
 
-Sample data can be added only when the database has no tasks (either from the first-run dialog or by selecting **Add sample data** under **Settings → Data & maintenance** after choosing **Skip**). If you want examples alongside an existing personal database, back up first or launch OKF Todo against a separate demonstration database rather than resetting your work.
+Sample data can be added only when the database has no tasks (either from the first-run dialog or by selecting **Add sample data** under **Settings → Sample data** after choosing **Skip**). If you want examples alongside an existing personal database, back up first or launch OKF Todo against a separate demonstration database rather than resetting your work.
 
 ### Reset the entire database
 
-The **Danger zone** contains **Reset to empty** and **Reset with sample data**.
+The **Danger zone** under **Settings → Data & maintenance** contains **Reset to empty** and **Reset with sample data**.
 
 > **Warning:** Reset replaces the complete database. Every task, list, attachment, embedded image, comment, checklist item, relationship, tag, lookup value, badge color, Timeline entry, and Trash item is removed. Window, layout, and appearance preferences stay unchanged. This is not the normal way to remove sample tasks.
 
-Use **Remove sample data** when you only want to remove the examples and preserve your own work.
+Use **Remove sample data** under **Settings → Sample data** when you only want to remove the examples and preserve your own work.
 
 A full reset displays the current data counts, requires you to type `RESET DATABASE` (uppercase or lowercase is accepted), and creates a dated safety backup before it prepares the replacement database. You must close and start OKF Todo again to finish. Do not continue unless you intend to replace all current data.
 

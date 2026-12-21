@@ -182,7 +182,7 @@ public sealed partial class NewTaskDialogUiTests
         Assert.True(await firstRunDialog.Locator(".first-run-choice-sample").IsVisibleAsync());
         Assert.True(await firstRunDialog.Locator(".first-run-footer").IsVisibleAsync());
         await page.GetByText(
-            "Sample data is easy to remove anytime from Settings → Data & maintenance.",
+            "Sample data is easy to remove anytime from Settings → Sample data.",
             new PageGetByTextOptions { Exact = false }).WaitForAsync();
         await page.GetByText(
             "Help contains detailed guides for the OKF data layer and MCP server with Codex or Claude Code.",
@@ -244,15 +244,24 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal(
             "Data & maintenance",
             await page.Locator("[data-preference-section='database']").TextContentAsync());
+        Assert.Equal(
+            "Sample data",
+            await page.Locator("[data-preference-section='sample-data']").TextContentAsync());
         await page.Locator("[data-preference-section='database']").ClickAsync();
         Assert.Equal("Data & maintenance", await page.Locator("#preferences-panel-title").TextContentAsync());
-        Assert.True(await page.Locator("#remove-sample-data-button").IsVisibleAsync());
+        Assert.False(await page.Locator("#remove-sample-data-button").IsVisibleAsync());
         Assert.False(await page.Locator("#add-sample-data-button").IsVisibleAsync());
 
         await page.Locator("#reset-empty-database-button").ClickAsync();
         await page.Locator("#database-reset-confirmation").FillAsync("reset database");
         Assert.False(await page.Locator("#database-reset-confirm-button").IsDisabledAsync());
         await page.Locator("#database-reset-cancel-button").ClickAsync();
+
+        await page.Locator("[data-preference-section='sample-data']").ClickAsync();
+        Assert.Equal("Sample data", await page.Locator("#preferences-panel-title").TextContentAsync());
+        Assert.False(await page.Locator("#reset-empty-database-button").IsVisibleAsync());
+        Assert.True(await page.Locator("#remove-sample-data-button").IsVisibleAsync());
+        Assert.False(await page.Locator("#add-sample-data-button").IsVisibleAsync());
 
         await page.Locator("#remove-sample-data-button").ClickAsync();
         await page.GetByText(
