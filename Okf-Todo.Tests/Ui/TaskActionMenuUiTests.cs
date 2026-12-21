@@ -191,23 +191,40 @@ public sealed partial class NewTaskDialogUiTests
                 await WaitForAppIdleAsync(page);
                 Assert.Equal(1, await TaskRowShell(page, secondaryTitle).Locator(".task-badge-waiting").CountAsync());
 
-                // Dirty primaryTitle again to test both dialogs in sequence!
-                const string savedPrimaryTitle = "Primary editor task (saved before switch)";
+                // Dirty primaryTitle again: completing unselected secondaryTitle in default Stay-in-view mode
+                // leaves primaryTitle untouched with its unsaved edits and shows the Clear waiting? dialog for secondaryTitle.
+                const string savedPrimaryTitle = "Primary editor task (unsaved while completing other)";
                 await page.Locator("#task-title").FillAsync(savedPrimaryTitle);
                 await TaskRowShell(page, secondaryTitle).Locator(".task-row-more").ClickAsync();
                 await page.Locator("#task-action-menu [data-task-action='complete']").ClickAsync();
-
-                await page.Locator("#unsaved-changes-overlay:not([hidden])").WaitForAsync();
-                await page.Locator("#unsaved-save-button").ClickAsync();
 
                 await page.Locator("#complete-wait-overlay:not([hidden])").WaitForAsync();
                 Assert.Equal("CAB approval", await page.Locator("#complete-wait-target").TextContentAsync());
                 await page.Locator("#complete-wait-clear-button").ClickAsync();
                 await WaitForAppIdleAsync(page);
 
-                Assert.Equal("Completed", await page.Locator("#task-list-title").TextContentAsync());
-                Assert.Equal(secondaryTitle, await page.Locator("#task-title").InputValueAsync());
-                Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
+                Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+                Assert.Equal(savedPrimaryTitle, await page.Locator("#task-title").InputValueAsync());
+                Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
+                Assert.Equal(0, await TaskRowShell(page, secondaryTitle).CountAsync());
+                await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+                Assert.Equal("Task completed", await page.Locator("#task-undo-message").TextContentAsync());
+
+                // Save primaryTitle, then Undo secondaryTitle completion from toast (also restores waiting target!).
+                await page.Locator("#save-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+                await page.Locator("#task-undo-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+                Assert.Equal(1, await TaskRowShell(page, secondaryTitle).CountAsync());
+                Assert.Equal(1, await TaskRowShell(page, secondaryTitle).Locator(".task-badge-waiting").CountAsync());
+
+                // Complete secondaryTitle again so we can exercise Reopen from the row menu in All view.
+                await TaskRowShell(page, secondaryTitle).Locator(".task-row-more").ClickAsync();
+                await page.Locator("#task-action-menu [data-task-action='complete']").ClickAsync();
+                await page.Locator("#complete-wait-overlay:not([hidden])").WaitForAsync();
+                await page.Locator("#complete-wait-clear-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+                Assert.Equal(0, await TaskRowShell(page, secondaryTitle).CountAsync());
 
                 // 3. Reopen secondaryTitle from All view while savedPrimaryTitle is selected.
                 await OpenTaskViewAsync(page, "all", "All");
@@ -220,22 +237,23 @@ public sealed partial class NewTaskDialogUiTests
                 Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
                 Assert.Equal(secondaryTitle, await page.Locator("#task-title").InputValueAsync());
 
-                // 4. Cancel secondaryTitle from row menu while savedPrimaryTitle is selected.
+                // 4. Cancel secondaryTitle from row menu while savedPrimaryTitle is selected (stays in Active with Undo toast).
                 await TaskRowShell(page, savedPrimaryTitle).Locator(".task-row").ClickAsync();
                 await WaitForAppIdleAsync(page);
                 await TaskRowShell(page, secondaryTitle).Locator(".task-row-more").ClickAsync();
                 await page.Locator("#task-action-menu [data-task-action='cancel']").ClickAsync();
                 await WaitForAppIdleAsync(page);
-                Assert.Equal("All", await page.Locator("#task-list-title").TextContentAsync());
-                Assert.Equal(secondaryTitle, await page.Locator("#task-title").InputValueAsync());
-                Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
+                Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+                Assert.Equal(savedPrimaryTitle, await page.Locator("#task-title").InputValueAsync());
+                Assert.Equal(0, await TaskRowShell(page, secondaryTitle).CountAsync());
+                await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+                Assert.Equal("Task cancelled", await page.Locator("#task-undo-message").TextContentAsync());
 
                 // 5. Select task from row menu enters selection mode with that task pre-selected.
                 await TaskRowShell(page, savedPrimaryTitle).Locator(".task-row-more").ClickAsync();
                 await page.Locator("#task-action-menu [data-task-action='select']").ClickAsync();
                 Assert.Equal("1 selected", await page.Locator("#task-list-header-count").TextContentAsync());
                 Assert.True(await TaskRowShell(page, savedPrimaryTitle).Locator(".task-row-select").IsCheckedAsync());
-                Assert.False(await TaskRowShell(page, secondaryTitle).Locator(".task-row-select").IsCheckedAsync());
             });
     }
 
@@ -364,13 +382,21 @@ public sealed partial class NewTaskDialogUiTests
                 await page.Keyboard.PressAsync("F6");
                 Assert.True(await page.Locator("#task-selection-bar").IsHiddenAsync());
 
-                // Pressing F9 while secondTitle's menu is open completes secondTitle (not firstTitle).
+                // Pressing F9 while secondTitle's menu is open completes secondTitle (not firstTitle),
+                // stays in Active with firstTitle selected, and shows the Undo toast.
                 await secondMoreButton.ClickAsync();
                 await page.Keyboard.PressAsync("F9");
                 await WaitForAppIdleAsync(page);
 
-                Assert.Equal("Completed", await page.Locator("#task-list-title").TextContentAsync());
-                Assert.Equal(secondTitle, await page.Locator("#task-title").InputValueAsync());
+                Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+                Assert.Equal(firstTitle, await page.Locator("#task-title").InputValueAsync());
+                await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+                Assert.Equal("Task completed", await page.Locator("#task-undo-message").TextContentAsync());
+                Assert.Equal(1, await TaskRowShell(page, firstTitle).CountAsync());
+                Assert.Equal(0, await TaskRowShell(page, secondTitle).CountAsync());
+
+                await OpenTaskViewAsync(page, "completed", "Completed");
+                Assert.Equal(1, await TaskRowShell(page, secondTitle).CountAsync());
 
                 await OpenTaskViewAsync(page, "active", "Active");
                 Assert.Equal(1, await TaskRowShell(page, firstTitle).CountAsync());

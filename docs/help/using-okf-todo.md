@@ -165,7 +165,7 @@ Both views group tasks as **Urgent and overdue**, **Overdue**, then **Urgent**. 
 
 When you add a waiting target while working in **Ready**, saving moves the task to **Waiting** and keeps it selected. Clearing the waiting target from **Waiting** moves it back to **Ready** in the same way.
 
-When completing, cancelling, reopening, or restoring a task changes the view in which it belongs, OKF Todo switches to that view and keeps the affected task selected. Only the task queue scrolls to reveal it; the surrounding workspace stays in place.
+When completing or cancelling a task, OKF Todo stays in the current view by default and shows a temporary **Undo** popup (like Trash). If the finished task leaves the current view, the next available task is selected. Click **Undo** to reopen the task (and restore any waiting target that was cleared). To switch automatically to **Completed** or **All** and keep the finished task selected instead, open **Settings → General → Finishing tasks** (**After completing or cancelling**) and choose **Switch to view**. Reopening or restoring a task still opens the view where it belongs, and only the task queue scrolls to reveal it; the surrounding workspace stays in place.
 
 ## Find and order tasks
 

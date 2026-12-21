@@ -221,6 +221,15 @@ Cancel task          => Cancelled
 
 Automatic log entries must be created for lifecycle changes.
 
+Post-completion and post-cancellation navigation is controlled by **Settings → General → Finishing tasks** (**After completing or cancelling**):
+
+- **Stay in view (Undo)** (`STAY_WITH_UNDO`, default): keeps the current view open, selects the next available task if the finished task leaves the current view (or updates it in place in mixed views such as **All**), and shows the shared `#task-undo-toast` popup with **Undo** for 15 seconds. Clicking **Undo** reopens the task and restores any active waiting target that was cleared. Completing or cancelling an unselected row from its `...` menu leaves the currently open task untouched.
+- **Switch to view** (`SWITCH_TO_VIEW`): switches immediately to **Completed** or **All**, keeps the finished task selected and revealed in the queue, and retains the transition highlight.
+
+Reopening a task always returns it to `ACTIVE`, switches to **Active** when needed, and restores editing.
+
+*(MCP applicability: the headless MCP `task_complete`, `task_cancel`, and `task_reopen` tools have no UI view switching; Undo maps directly to `task_reopen`.)*
+
 Completed and cancelled task editing is controlled by two independent user preferences:
 
 - **Allow editing completed tasks**

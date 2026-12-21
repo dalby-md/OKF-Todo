@@ -175,6 +175,13 @@ public sealed partial class NewTaskDialogUiTests
             Assert.Contains("COMMENT_ADDED", await response.TextAsync());
             await page.Locator("#cancel-button").ClickAsync();
             await WaitForAppIdleAsync(page);
+            await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+            Assert.Equal("Task cancelled", await page.Locator("#task-undo-message").TextContentAsync());
+            await page.Locator(".task-view-rail-button[data-task-view='all']").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            await page.Locator("#task-search").FillAsync("Follow up on ServiceDesk incident");
+            await page.Locator("#task-list .task-row").First.ClickAsync();
+            await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync("() => document.querySelector('#task-form').classList.contains('is-task-read-only')");
             Assert.False(await page.Locator("#timeline-filter").IsDisabledAsync());
             await page.Locator("#timeline-filter").SelectOptionAsync("comments");
@@ -252,6 +259,15 @@ public sealed partial class NewTaskDialogUiTests
                 var saveChoice = page.Locator("[data-preference-select='unsaved-changes-action'] [data-value='SAVE']");
                 Assert.True(await askChoice.IsVisibleAsync());
                 Assert.Equal("true", await askChoice.GetAttributeAsync("aria-pressed"));
+                var stayChoice = page.Locator("[data-preference-select='finished-task-navigation'] [data-value='STAY_WITH_UNDO']");
+                var switchChoice = page.Locator("[data-preference-select='finished-task-navigation'] [data-value='SWITCH_TO_VIEW']");
+                Assert.True(await stayChoice.IsVisibleAsync());
+                Assert.Equal("true", await stayChoice.GetAttributeAsync("aria-pressed"));
+                await switchChoice.ClickAsync();
+                await page.WaitForFunctionAsync(
+                    "() => document.querySelector('#save-status')?.textContent === 'Finishing preference saved'");
+                await WaitForAppIdleAsync(page);
+                Assert.Equal("true", await switchChoice.GetAttributeAsync("aria-pressed"));
                 await page.Locator("#settings-close-button").ClickAsync();
 
                 // Default Show warning dialog: typing directly into TinyMCE 6.8.6 and switching tasks opens the warning dialog.

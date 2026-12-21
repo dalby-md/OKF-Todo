@@ -184,6 +184,7 @@ public sealed class AppPreferenceServiceTests
             Assert.Equal(TaskListSortDirections.Descending, loaded.TaskSortDirections["ready"]);
             Assert.Equal(UnsavedChangesActions.Ask, loaded.UnsavedChangesAction);
             Assert.Equal(14, loaded.UpcomingDeadlineDays);
+            Assert.Equal(FinishedTaskNavigationModes.StayWithUndo, loaded.FinishedTaskNavigation);
         }
         finally
         {
@@ -248,6 +249,86 @@ public sealed class AppPreferenceServiceTests
                         UnsavedChangesAction: "DISCARD"),
                     CancellationToken.None));
             Assert.Equal("unsavedChangesAction", exception.Field);
+        }
+        finally
+        {
+            if (Directory.Exists(preferencesDirectory))
+            {
+                Directory.Delete(preferencesDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LayoutPreference_PersistsFinishedTaskNavigationAndValidatesValues()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var preferencesDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "Okf-Todo.Tests",
+            Guid.NewGuid().ToString("N"));
+        var preferencesPath = Path.Combine(preferencesDirectory, "app-preferences.json");
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connection)
+                .Options;
+
+            await using var dbContext = new AppDbContext(options);
+            var service = new AppPreferenceService(
+                dbContext,
+                new TestAppPreferencePathProvider(preferencesPath),
+                NullLogger<AppPreferenceService>.Instance);
+
+            var initial = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(FinishedTaskNavigationModes.StayWithUndo, initial.FinishedTaskNavigation);
+
+            var savedSwitch = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(
+                    null,
+                    null,
+                    null,
+                    FinishedTaskNavigation: "switch_to_view"),
+                CancellationToken.None);
+            Assert.Equal(FinishedTaskNavigationModes.SwitchToView, savedSwitch.FinishedTaskNavigation);
+
+            // Saving another layout field without specifying FinishedTaskNavigation preserves SWITCH_TO_VIEW.
+            var preserved = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(420, null, null),
+                CancellationToken.None);
+            Assert.Equal(FinishedTaskNavigationModes.SwitchToView, preserved.FinishedTaskNavigation);
+
+            var reloadedSwitch = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(FinishedTaskNavigationModes.SwitchToView, reloadedSwitch.FinishedTaskNavigation);
+
+            var savedStay = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(
+                    null,
+                    null,
+                    null,
+                    FinishedTaskNavigation: "stay_with_undo"),
+                CancellationToken.None);
+            Assert.Equal(FinishedTaskNavigationModes.StayWithUndo, savedStay.FinishedTaskNavigation);
+
+            var exception = await Assert.ThrowsAsync<ValidationException>(() =>
+                service.SaveLayoutPreferenceAsync(
+                    new LayoutPreferenceSaveRequest(
+                        null,
+                        null,
+                        null,
+                        FinishedTaskNavigation: "CLOSE"),
+                    CancellationToken.None));
+            Assert.Equal("finishedTaskNavigation", exception.Field);
+
+            // Unknown or missing stored JSON value falls back safely to STAY_WITH_UNDO on read.
+            await File.WriteAllTextAsync(
+                preferencesPath,
+                """{"finishedTaskNavigation": "INVALID_VALUE"}""");
+            var fallback = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(FinishedTaskNavigationModes.StayWithUndo, fallback.FinishedTaskNavigation);
         }
         finally
         {
@@ -510,7 +591,8 @@ public sealed class AppPreferenceServiceTests
                         ColorScheme: ColorSchemes.Dark,
                         FontSize: FontSizeModes.Large,
                         UnsavedChangesAction: UnsavedChangesActions.Save,
-                        UpcomingDeadlineDays: 21),
+                        UpcomingDeadlineDays: 21,
+                        FinishedTaskNavigation: FinishedTaskNavigationModes.SwitchToView),
                     CancellationToken.None))),
                 Task.Run(() => RunWithScopedServiceAsync(service => service.SaveWindowPreferenceAsync(
                     new WindowPreferenceSaveRequest(140, 90, 1440, 900, IsMaximized: false),
@@ -544,6 +626,7 @@ public sealed class AppPreferenceServiceTests
             Assert.Equal(FontSizeModes.Large, layout.FontSize);
             Assert.Equal(UnsavedChangesActions.Save, layout.UnsavedChangesAction);
             Assert.Equal(21, layout.UpcomingDeadlineDays);
+            Assert.Equal(FinishedTaskNavigationModes.SwitchToView, layout.FinishedTaskNavigation);
             Assert.True(layout.ShowSourceFields);
             Assert.True(layout.ShowOwner);
             Assert.Equal(1440, window.Width);

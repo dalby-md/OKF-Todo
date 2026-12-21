@@ -16,6 +16,7 @@ public sealed class AppPreferenceService(
     private const string DefaultLayoutMode = LayoutPreferenceModes.Auto;
     private const string DefaultTaskFilterLayout = TaskFilterLayoutModes.Compact;
     private const string DefaultUnsavedChangesAction = UnsavedChangesActions.Ask;
+    private const string DefaultFinishedTaskNavigation = FinishedTaskNavigationModes.StayWithUndo;
     private const string DefaultColorScheme = ColorSchemes.Light;
     private const string DefaultFontSize = FontSizeModes.Standard;
     private const bool DefaultAutoBackupEnabled = true;
@@ -138,7 +139,8 @@ public sealed class AppPreferenceService(
             NormalizeOrDefaultTaskFilterLayout(preferences.TaskFilterLayout),
             fontSize,
             NormalizeOrDefaultUnsavedChangesAction(preferences.UnsavedChangesAction),
-            NormalizeOrDefaultUpcomingDeadlineDays(preferences.UpcomingDeadlineDays));
+            NormalizeOrDefaultUpcomingDeadlineDays(preferences.UpcomingDeadlineDays),
+            NormalizeOrDefaultFinishedTaskNavigation(preferences.FinishedTaskNavigation));
     }
 
     public async Task<LayoutPreferenceDto> SaveLayoutPreferenceAsync(
@@ -212,6 +214,9 @@ public sealed class AppPreferenceService(
             var upcomingDeadlineDays = request.UpcomingDeadlineDays is null
                 ? NormalizeOrDefaultUpcomingDeadlineDays(preferences.UpcomingDeadlineDays)
                 : NormalizeUpcomingDeadlineDays(request.UpcomingDeadlineDays);
+            var finishedTaskNavigation = request.FinishedTaskNavigation is null
+                ? NormalizeOrDefaultFinishedTaskNavigation(preferences.FinishedTaskNavigation)
+                : NormalizeFinishedTaskNavigation(request.FinishedTaskNavigation);
 
             preferences = preferences with
             {
@@ -232,17 +237,19 @@ public sealed class AppPreferenceService(
                 TaskFilterLayout = taskFilterLayout,
                 FontSize = fontSize,
                 UnsavedChangesAction = unsavedChangesAction,
-                UpcomingDeadlineDays = upcomingDeadlineDays
+                UpcomingDeadlineDays = upcomingDeadlineDays,
+                FinishedTaskNavigation = finishedTaskNavigation
             };
             await WritePreferencesCoreAsync(preferences, cancellationToken);
 
             logger.LogInformation(
-                "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, unsaved changes action {UnsavedChangesAction}, upcoming deadline days {UpcomingDeadlineDays}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
+                "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, unsaved changes action {UnsavedChangesAction}, finished task navigation {FinishedTaskNavigation}, upcoming deadline days {UpcomingDeadlineDays}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
                 taskListWidth,
                 taskListHeight,
                 layoutMode,
                 taskFilterLayout,
                 unsavedChangesAction,
+                finishedTaskNavigation,
                 upcomingDeadlineDays,
                 fontSize,
                 showSourceFields,
@@ -275,7 +282,8 @@ public sealed class AppPreferenceService(
                 taskFilterLayout,
                 fontSize,
                 unsavedChangesAction,
-                upcomingDeadlineDays);
+                upcomingDeadlineDays,
+                finishedTaskNavigation);
         }
         finally
         {
@@ -935,6 +943,21 @@ public sealed class AppPreferenceService(
         }
     }
 
+    private static string NormalizeOrDefaultFinishedTaskNavigation(string? finishedTaskNavigation)
+    {
+        if (string.IsNullOrWhiteSpace(finishedTaskNavigation))
+        {
+            return DefaultFinishedTaskNavigation;
+        }
+
+        return string.Equals(
+            finishedTaskNavigation.Trim(),
+            FinishedTaskNavigationModes.SwitchToView,
+            StringComparison.OrdinalIgnoreCase)
+            ? FinishedTaskNavigationModes.SwitchToView
+            : DefaultFinishedTaskNavigation;
+    }
+
     private static string NormalizeOrDefaultColorScheme(string? colorScheme)
     {
         try
@@ -1050,6 +1073,18 @@ public sealed class AppPreferenceService(
         }
 
         throw new ValidationException("Unsaved changes action preference is invalid.", "unsavedChangesAction");
+    }
+
+    private static string NormalizeFinishedTaskNavigation(string finishedTaskNavigation)
+    {
+        var normalized = finishedTaskNavigation.Trim().ToUpperInvariant();
+        if (normalized is FinishedTaskNavigationModes.StayWithUndo
+            or FinishedTaskNavigationModes.SwitchToView)
+        {
+            return normalized;
+        }
+
+        throw new ValidationException("Finished task navigation mode is invalid.", "finishedTaskNavigation");
     }
 
     private IReadOnlyList<string> NormalizeOrDefaultTaskExportColumns(
@@ -1355,6 +1390,12 @@ public static class UnsavedChangesActions
     public const string Save = "SAVE";
 }
 
+public static class FinishedTaskNavigationModes
+{
+    public const string StayWithUndo = "STAY_WITH_UNDO";
+    public const string SwitchToView = "SWITCH_TO_VIEW";
+}
+
 public static class ColorSchemes
 {
     public const string Light = "LIGHT";
@@ -1428,7 +1469,8 @@ public sealed record LayoutPreferenceDto(
     string TaskFilterLayout,
     string FontSize,
     string UnsavedChangesAction = UnsavedChangesActions.Ask,
-    int UpcomingDeadlineDays = 14);
+    int UpcomingDeadlineDays = 14,
+    string FinishedTaskNavigation = FinishedTaskNavigationModes.StayWithUndo);
 
 public sealed record LayoutPreferenceSaveRequest(
     double? TaskListWidth,
@@ -1448,7 +1490,8 @@ public sealed record LayoutPreferenceSaveRequest(
     string? TaskFilterLayout = null,
     string? FontSize = null,
     string? UnsavedChangesAction = null,
-    int? UpcomingDeadlineDays = null);
+    int? UpcomingDeadlineDays = null,
+    string? FinishedTaskNavigation = null);
 
 public sealed record WindowPreferenceDto(int? Left, int? Top, int? Width, int? Height, bool IsMaximized);
 
@@ -1526,4 +1569,5 @@ internal sealed record StoredPreferences(
     string? LastAutoBackupFileName = null,
     string? LastAutoBackupFingerprint = null,
     string? LastAutoBackupError = null,
-    int? UpcomingDeadlineDays = null);
+    int? UpcomingDeadlineDays = null,
+    string? FinishedTaskNavigation = null);

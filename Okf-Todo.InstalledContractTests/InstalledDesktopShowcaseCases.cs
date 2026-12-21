@@ -938,7 +938,18 @@ public sealed class InstalledDesktopShowcaseCases
 
                 await OpenViewAsync(pacer, "active", "Active");
                 await SelectTaskRowAsync(pacer, IncidentTaskTitle);
-                await pacer.PressShortcutAsync("F9", "Completing incident task via F9");
+                await pacer.PressShortcutAsync("F9", "Completing incident task via F9 (stays in Active with Undo toast)");
+                Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+                await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+                Assert.Equal("Task completed", await page.Locator("#task-undo-message").TextContentAsync());
+                await pacer.ClickAsync(page.Locator("#task-undo-button"), "Undoing completion immediately from toast", force: true);
+                Assert.Equal(1, await TaskRowShell(page, IncidentTaskTitle).CountAsync());
+
+                await SelectTaskRowAsync(pacer, IncidentTaskTitle);
+                await pacer.PressShortcutAsync("F9", "Completing incident task via F9 again");
+                await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+                await OpenViewAsync(pacer, "completed", "Completed");
+                await SelectTaskRowAsync(pacer, IncidentTaskTitle);
                 Assert.Equal("Completed", await page.Locator("#task-list-title").TextContentAsync());
                 Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
                 Assert.True(await page.Locator("#task-read-only-details").IsVisibleAsync());
@@ -968,10 +979,14 @@ public sealed class InstalledDesktopShowcaseCases
                 Assert.Equal("Complete", await page.Locator("#complete-button").TextContentAsync());
 
                 await SelectTaskRowAsync(pacer, LegacyScriptTaskTitle);
-                await pacer.ClickAsync(page.Locator("#cancel-button"), "Cancelling legacy script task -> switches to All");
-                Assert.Equal("All", await page.Locator("#task-list-title").TextContentAsync());
+                await pacer.ClickAsync(page.Locator("#cancel-button"), "Cancelling legacy script task -> stays in Active with Undo toast");
+                Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+                await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+                Assert.Equal("Task cancelled", await page.Locator("#task-undo-message").TextContentAsync());
+                await OpenViewAsync(pacer, "all", "All");
+                await SelectTaskRowAsync(pacer, LegacyScriptTaskTitle);
                 Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
-                await pacer.NoteVerifiedAsync("F9 Complete, read-only app://image/1, edit lock, Reopen, and Cancel verified");
+                await pacer.NoteVerifiedAsync("F9 Complete, Undo toast, read-only app://image/1, edit lock, Reopen, and Cancel verified");
 
                 // =========================================================================
                 // CHAPTER 15: Trash, Toast Undo, Restore, Permanent Delete & Empty Trash
@@ -1001,8 +1016,11 @@ public sealed class InstalledDesktopShowcaseCases
                 const string disposableSweep = "Temporary sweep note";
                 await CreateTaskInListAsync(pacer, disposableCancelled, "Default list", useShortcuts: false);
                 await pacer.ClickAsync(page.Locator("#cancel-button"), "Cancelling duplicate ticket");
+                await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+                Assert.Equal("Task cancelled", await page.Locator("#task-undo-message").TextContentAsync());
 
-                // We are now in All view with 2 cancelled tasks (LegacyScriptTaskTitle and disposableCancelled).
+                // Open All view where 2 cancelled tasks exist (LegacyScriptTaskTitle and disposableCancelled).
+                await OpenViewAsync(pacer, "all", "All");
                 Assert.Equal("All", await page.Locator("#task-list-title").TextContentAsync());
                 await pacer.ClickAsync(page.Locator("#task-view-overflow-button"), "Opening All view More actions menu", waitForIdle: false);
                 await pacer.ClickAsync(

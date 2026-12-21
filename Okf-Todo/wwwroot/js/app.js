@@ -139,6 +139,10 @@
     ask: 'ASK',
     save: 'SAVE'
   }
+  const finishedTaskNavigationCodes = {
+    stayWithUndo: 'STAY_WITH_UNDO',
+    switchToView: 'SWITCH_TO_VIEW'
+  }
   const colorSchemeCodes = {
     light: 'LIGHT',
     dark: 'DARK'
@@ -197,6 +201,7 @@
     layoutMode: layoutModeCodes.auto,
     taskFilterLayout: taskFilterLayoutCodes.compact,
     unsavedChangesAction: unsavedChangesActionCodes.ask,
+    finishedTaskNavigation: finishedTaskNavigationCodes.stayWithUndo,
     upcomingDeadlineDays: defaultUpcomingDeadlineDays,
     showSourceFields: false,
     showOwner: false,
@@ -258,6 +263,7 @@
   let activeTaskActionMenuReturnFocus = null
   let lastTrashedTaskIds = []
   let lastTaskListMove = null
+  let lastLifecycleUndo = null
   let pendingTaskListMoveIds = []
   let taskExportTaskListId = null
   let taskExportTaskIds = []
@@ -1776,6 +1782,26 @@
                     <select id="unsaved-changes-action" class="sr-only preference-native-control" aria-hidden="true" tabindex="-1">
                       <option value="ASK">Show warning dialog</option>
                       <option value="SAVE">Save automatically</option>
+                    </select>
+                  </div>
+
+                  <div class="preferences-subsection-heading">
+                    <h4>Finishing tasks</h4>
+                    <p>Choose what happens in the task list when you complete or cancel a task.</p>
+                  </div>
+
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>After completing or cancelling</strong>
+                      <span>Stay in the current view with an Undo popup, or switch to the Completed or All view.</span>
+                    </div>
+                    <div class="preferences-segmented-control" data-preference-select="finished-task-navigation" role="group" aria-label="After completing or cancelling">
+                      <button class="preference-choice" type="button" data-value="STAY_WITH_UNDO" aria-pressed="false">Stay in view (Undo)</button>
+                      <button class="preference-choice" type="button" data-value="SWITCH_TO_VIEW" aria-pressed="false">Switch to view</button>
+                    </div>
+                    <select id="finished-task-navigation" class="sr-only preference-native-control" aria-hidden="true" tabindex="-1">
+                      <option value="STAY_WITH_UNDO">Stay in view (Undo)</option>
+                      <option value="SWITCH_TO_VIEW">Switch to view</option>
                     </select>
                   </div>
                 </section>
@@ -5015,6 +5041,17 @@
       : unsavedChangesActionCodes.ask
   }
 
+  function normalizeFinishedTaskNavigation(mode) {
+    return String(mode || '').trim().toUpperCase() === finishedTaskNavigationCodes.switchToView
+      ? finishedTaskNavigationCodes.switchToView
+      : finishedTaskNavigationCodes.stayWithUndo
+  }
+
+  function shouldStayInViewOnFinish(type) {
+    return (type === 'task.complete' || type === 'task.cancel')
+      && normalizeFinishedTaskNavigation(layoutPreference.finishedTaskNavigation) === finishedTaskNavigationCodes.stayWithUndo
+  }
+
   function applyColorScheme(colorScheme) {
     const normalizedColorScheme = normalizeColorScheme(colorScheme)
     const isDark = normalizedColorScheme === colorSchemeCodes.dark
@@ -5054,6 +5091,7 @@
       layoutMode: layoutPreference.layoutMode,
       taskFilterLayout: layoutPreference.taskFilterLayout,
       unsavedChangesAction: layoutPreference.unsavedChangesAction,
+      finishedTaskNavigation: normalizeFinishedTaskNavigation(layoutPreference.finishedTaskNavigation),
       upcomingDeadlineDays: normalizeUpcomingDeadlineDays(layoutPreference.upcomingDeadlineDays),
       showSourceFields: layoutPreference.showSourceFields,
       showOwner: layoutPreference.showOwner,
@@ -5105,6 +5143,7 @@
     applyFontSize(preference.fontSize)
     applyColorScheme(preference.colorScheme)
     applyUnsavedChangesAction(preference.unsavedChangesAction)
+    applyFinishedTaskNavigation(preference.finishedTaskNavigation)
     applyTaskFilterLayout()
     layoutPreference.upcomingDeadlineDays = normalizeUpcomingDeadlineDays(preference.upcomingDeadlineDays)
     $('#upcoming-deadline-days').val(String(layoutPreference.upcomingDeadlineDays))
@@ -5322,6 +5361,22 @@
     saveLayoutPreference().then(function (wasSaved) {
       if (wasSaved) {
         setStatus('Unsaved changes preference saved', 'saved')
+      }
+    })
+  }
+
+  function applyFinishedTaskNavigation(mode) {
+    const normalizedMode = normalizeFinishedTaskNavigation(mode)
+    layoutPreference.finishedTaskNavigation = normalizedMode
+    $('#finished-task-navigation').val(normalizedMode)
+    syncPreferenceControls()
+  }
+
+  function switchFinishedTaskNavigation() {
+    applyFinishedTaskNavigation($('#finished-task-navigation').val())
+    saveLayoutPreference().then(function (wasSaved) {
+      if (wasSaved) {
+        setStatus('Finishing preference saved', 'saved')
       }
     })
   }
@@ -6258,6 +6313,38 @@
       return
     }
 
+    if (shouldStayInViewOnFinish(type)) {
+      const rowTask = tasks.find(function (item) { return item.id === taskId })
+      const waitingLabel = String((rowTask && rowTask.activeWaitingForLabel) || '').trim()
+      if (type === 'task.complete' && waitingLabel) {
+        const choice = await showCompleteWaitDialog(waitingLabel)
+        closeCompleteWaitDialog()
+        if (choice !== 'clear') {
+          setStatus('Task remains active', 'ready')
+          return
+        }
+      }
+
+      await trackAppActivity(async function () {
+        const wasDirty = hasUnsavedChanges()
+        clearTaskTransitionReveal(false)
+        await sendBridgeMessage(type, { id: taskId })
+        await loadTasks({ keepSelection: true })
+        if (!currentTask) {
+          await selectFirstAvailableTask()
+        }
+        showLifecycleUndo({
+          taskId,
+          actionType: type,
+          previousWaitingLabel: waitingLabel || null
+        })
+        setStatus(
+          wasDirty ? 'Unsaved changes' : (type === 'task.cancel' ? 'Task cancelled' : 'Task completed'),
+          wasDirty ? 'dirty' : 'saved')
+      })
+      return
+    }
+
     if (!await allowContextSwitch()) {
       return
     }
@@ -6363,6 +6450,7 @@
     }
     lastTrashedTaskIds = []
     lastTaskListMove = null
+    lastLifecycleUndo = null
     $('#task-undo-toast').prop('hidden', true)
   }
 
@@ -6374,6 +6462,56 @@
     $('#task-undo-message').text(count === 1 ? 'Task moved to Trash' : `${count} tasks moved to Trash`)
     $('#task-undo-toast').prop('hidden', false)
     trashUndoTimer = window.setTimeout(dismissTrashUndo, 15000)
+  }
+
+  function showLifecycleUndo(undoEntry) {
+    dismissTrashUndo()
+    lastLifecycleUndo = undoEntry
+    const message = undoEntry.actionType === 'task.cancel' ? 'Task cancelled' : 'Task completed'
+    $('#task-undo-message').text(message)
+    $('#task-undo-toast').prop('hidden', false)
+    trashUndoTimer = window.setTimeout(dismissTrashUndo, 15000)
+  }
+
+  async function undoTaskLifecycle() {
+    if (!lastLifecycleUndo || !lastLifecycleUndo.taskId) {
+      return
+    }
+
+    const undoEntry = lastLifecycleUndo
+    dismissTrashUndo()
+
+    await trackAppActivity(async function () {
+      let reopenedTask = await sendBridgeMessage('task.reopen', { id: undoEntry.taskId })
+      if (undoEntry.previousWaitingLabel) {
+        reopenedTask = await sendBridgeMessage('task.waiting.add', {
+          taskId: undoEntry.taskId,
+          label: undoEntry.previousWaitingLabel
+        })
+      }
+      closeTaskActionMenu()
+      exitTaskSelectionMode()
+      const wasCurrentTask = Boolean(currentTask && currentTask.id === undoEntry.taskId)
+      const currentWasDirty = Boolean(currentTask && !wasCurrentTask && hasUnsavedChanges())
+      await loadTasks({ keepSelection: true })
+      const isNavigableNow = getNavigableTasks().some(function (item) {
+        return item.id === undoEntry.taskId
+      })
+      if (wasCurrentTask) {
+        if (isNavigableNow) {
+          await renderTaskEditor(reopenedTask)
+          focusTaskRow(reopenedTask.id)
+        } else {
+          currentTask = null
+          await selectFirstAvailableTask()
+        }
+      } else if (isNavigableNow && !currentWasDirty) {
+        if (await selectTask(undoEntry.taskId)) {
+          focusTaskRow(undoEntry.taskId)
+        }
+      }
+      setStatus(currentWasDirty ? 'Unsaved changes' : 'Task reopened', currentWasDirty ? 'dirty' : 'saved')
+    })
   }
 
   async function selectFirstAvailableTask() {
@@ -7875,9 +8013,34 @@
       }
     }
 
+    const previousWaitingLabel = describeWaiting(currentTask && currentTask.activeWaitingFor)
+      || String((currentTask && currentTask.activeWaitingForLabel) || '').trim()
     const task = await sendBridgeMessage(type, {
       id: currentTask.id
     })
+    if (shouldStayInViewOnFinish(type)) {
+      clearTaskTransitionReveal(false)
+      closeTaskActionMenu()
+      exitTaskSelectionMode()
+      await loadTasks({ keepSelection: true })
+      const staysNavigable = getNavigableTasks().some(function (item) {
+        return item.id === task.id
+      })
+      if (staysNavigable) {
+        refreshCurrentTaskWithoutEditor(task)
+        await loadTimeline(task.id)
+      } else {
+        currentTask = null
+        await selectFirstAvailableTask()
+      }
+      showLifecycleUndo({
+        taskId: task.id,
+        actionType: type,
+        previousWaitingLabel: previousWaitingLabel || null
+      })
+      setStatus(type === 'task.cancel' ? 'Task cancelled' : 'Task completed', 'saved')
+      return
+    }
     selectViewForTask(task)
     beginTaskTransitionReveal(task)
     refreshCurrentTaskWithoutEditor(task, { skipTaskListRender: true })
@@ -8223,6 +8386,7 @@
   function syncPreferenceControls() {
     syncPreferenceChoiceGroup('editor-mode')
     syncPreferenceChoiceGroup('unsaved-changes-action')
+    syncPreferenceChoiceGroup('finished-task-navigation')
     syncPreferenceChoiceGroup('color-scheme')
     syncPreferenceChoiceGroup('font-size')
     syncPreferenceChoiceGroup('layout-mode')
@@ -9500,6 +9664,12 @@
       })
     })
     $('#task-undo-button').on('click', function () {
+      if (lastLifecycleUndo) {
+        undoTaskLifecycle().catch(function (error) {
+          setStatus(getErrorMessage(error, 'Could not reopen task'), 'error')
+        })
+        return
+      }
       if (lastTaskListMove) {
         undoTaskListMove().catch(function (error) {
           setStatus(getErrorMessage(error, 'Could not undo list move'), 'error')
@@ -9702,6 +9872,7 @@
     $('#layout-mode').on('change', switchLayoutMode)
     $('#task-filter-layout').on('change', switchTaskFilterLayout)
     $('#unsaved-changes-action').on('change', switchUnsavedChangesAction)
+    $('#finished-task-navigation').on('change', switchFinishedTaskNavigation)
     $('#upcoming-deadline-days')
       .on('input', previewUpcomingDeadlineDays)
       .on('change', switchUpcomingDeadlineDays)

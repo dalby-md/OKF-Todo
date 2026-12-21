@@ -289,6 +289,17 @@ public sealed partial class NewTaskDialogUiTests
             Assert.True(await page.Locator("#task-action-menu").IsHiddenAsync());
             await page.Keyboard.PressAsync("F9");
             await WaitForAppIdleAsync(page);
+            Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+            await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+            Assert.Equal("Task completed", await page.Locator("#task-undo-message").TextContentAsync());
+            Assert.Equal("Photino anchor task", await page.Locator("#task-title").InputValueAsync());
+
+            await page.Locator(".task-view-rail-button[data-task-view='completed']").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            await page.Locator("#task-list .task-row")
+                .Filter(new LocatorFilterOptions { HasText = "Photino live task" })
+                .ClickAsync();
+            await WaitForAppIdleAsync(page);
             Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
             await page.WaitForFunctionAsync(
                 """

@@ -649,6 +649,13 @@ public sealed partial class NewTaskDialogUiTests
         await FocusEditorAsync(page);
         await page.Keyboard.PressAsync("F9");
         await WaitForAppIdleAsync(page);
+        await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+        Assert.Equal("Task completed", await page.Locator("#task-undo-message").TextContentAsync());
+        Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+        await page.Locator(".task-view-rail-button[data-task-view='completed']").ClickAsync();
+        await WaitForAppIdleAsync(page);
+        await page.Locator("#task-list .task-row").First.ClickAsync();
+        await WaitForAppIdleAsync(page);
         await page.WaitForFunctionAsync(
             """
             () => document.querySelector('#task-read-only-title')?.textContent === 'Completed task — read only'
@@ -1466,6 +1473,13 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
 
         await page.Locator("#complete-button").ClickAsync();
+        await WaitForAppIdleAsync(page);
+        await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+        Assert.Equal("Task completed", await page.Locator("#task-undo-message").TextContentAsync());
+        Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+        await page.Locator(".task-view-rail-button[data-task-view='completed']").ClickAsync();
+        await WaitForAppIdleAsync(page);
+        await page.Locator("#task-list .task-row").Filter(new LocatorFilterOptions { HasText = taskTitle }).ClickAsync();
         await AssertCurrentTaskReadOnlyAsync(page, "Completed task — read only");
 
         Assert.True(await page.Locator("#task-editable-details").IsHiddenAsync());
@@ -1531,6 +1545,18 @@ public sealed partial class NewTaskDialogUiTests
             $"{fixture.BaseUrl}/index.html?v=lifecycle-destination-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         await WaitForAppStartedAsync(page);
+
+        await page.Locator("#settings-button").ClickAsync();
+        Assert.Equal("General", await page.Locator("#preferences-panel-title").TextContentAsync());
+        var stayChoice = page.Locator("[data-preference-select='finished-task-navigation'] [data-value='STAY_WITH_UNDO']");
+        var switchChoice = page.Locator("[data-preference-select='finished-task-navigation'] [data-value='SWITCH_TO_VIEW']");
+        Assert.Equal("true", await stayChoice.GetAttributeAsync("aria-pressed"));
+        await switchChoice.ClickAsync();
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('#save-status')?.textContent === 'Finishing preference saved'");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("true", await switchChoice.GetAttributeAsync("aria-pressed"));
+        await page.Locator("#settings-close-button").ClickAsync();
 
         const string taskTitle = "Lifecycle destination browser contract";
         await page.Locator("#new-task-button").ClickAsync();
@@ -1671,6 +1697,11 @@ public sealed partial class NewTaskDialogUiTests
         });
         await WaitForAppIdleAsync(page);
 
+        await page.Locator(".task-view-rail-button[data-task-view='all']").ClickAsync();
+        await WaitForAppIdleAsync(page);
+        await page.Locator("#task-list .task-row").Filter(new LocatorFilterOptions { HasText = taskTitle }).ClickAsync();
+        await WaitForAppIdleAsync(page);
+
         await page.Locator("#complete-button").ClickAsync();
         await page.WaitForFunctionAsync(
             "() => document.querySelector('#complete-button')?.textContent === 'Reopen'");
@@ -1692,6 +1723,11 @@ public sealed partial class NewTaskDialogUiTests
         await AssertCurrentTaskEditableAsync(page);
         await page.WaitForFunctionAsync(
             "() => document.querySelector('#complete-button')?.textContent === 'Complete'");
+
+        await page.Locator(".task-view-rail-button[data-task-view='all']").ClickAsync();
+        await WaitForAppIdleAsync(page);
+        await page.Locator("#task-list .task-row").Filter(new LocatorFilterOptions { HasText = taskTitle }).ClickAsync();
+        await WaitForAppIdleAsync(page);
 
         await page.Locator("#cancel-button").ClickAsync();
         await AssertCurrentTaskReadOnlyAsync(page, "Cancelled task — read only");
@@ -2092,15 +2128,16 @@ public sealed partial class NewTaskDialogUiTests
             await WaitForAppIdleAsync(page);
             Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
             await page.Locator("#cancel-button").ClickAsync();
-            // The editor shows Reopen before the lifecycle action has reloaded the list and run its
-            // reveal step, which clears a search that would hide the changed task. Waiting for idle
-            // keeps the next search from being cleared by that step.
             await WaitForAppIdleAsync(page);
-            Assert.Equal("All", await page.Locator("#task-list-title").TextContentAsync());
-            Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
-            Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
-            Assert.Equal("Read only", await page.Locator("#save-status").TextContentAsync());
+            Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+            await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
+            Assert.Equal("Task cancelled", await page.Locator("#task-undo-message").TextContentAsync());
+            Assert.Equal("Task cancelled", await page.Locator("#save-status").TextContentAsync());
         }
+
+        await page.Locator(".task-view-rail-button[data-task-view='all']").ClickAsync();
+        await WaitForAppIdleAsync(page);
+        Assert.Equal("All", await page.Locator("#task-list-title").TextContentAsync());
 
         await page.Locator("#task-search").FillAsync(activeTitle);
         await page.WaitForFunctionAsync(
