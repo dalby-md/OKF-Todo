@@ -28,13 +28,8 @@ public sealed class InstalledDesktopSmokeCases
 
         try
         {
-            if (Mutex.TryOpenExisting(DesktopSingleInstanceMutexName, out var existingMutex))
-            {
-                existingMutex.Dispose();
-                Assert.Fail(
-                    "OKF Todo is already running on this machine. Close the open OKF Todo window before running "
-                    + "installed contract tests so the single-instance check can start the installed desktop window.");
-            }
+            var personalWindowMutexHeld = Mutex.TryOpenExisting(DesktopSingleInstanceMutexName, out var existingMutex);
+            existingMutex?.Dispose();
 
             var product = InstalledProduct.Load();
             var personalPreferencesPath = Path.Combine(
@@ -99,8 +94,11 @@ public sealed class InstalledDesktopSmokeCases
                 var completed = await Task.WhenAny(uiLoadingTcs.Task, exitedTask, Task.Delay(TimeSpan.FromSeconds(45)));
                 if (completed == exitedTask)
                 {
+                    var hint = personalWindowMutexHeld && appProcess.ExitCode == 0 && logLines.IsEmpty
+                        ? " (An open personal OKF Todo window is holding OkfTodoSingleInstance, and the currently installed build predates per-database mutex scoping.)"
+                        : string.Empty;
                     Assert.Fail(
-                        $"Installed Okf-Todo.exe exited prematurely with code 0x{appProcess.ExitCode:X8}.\n"
+                        $"Installed Okf-Todo.exe exited prematurely with code 0x{appProcess.ExitCode:X8}{hint}.\n"
                         + string.Join(Environment.NewLine, logLines));
                 }
 
@@ -111,19 +109,27 @@ public sealed class InstalledDesktopSmokeCases
 
                 await WaitForVisibleWindowAndLoadedPageAsync(appProcess, cdpPort);
 
-                // Confirm a second desktop launch exits immediately without creating a database.
-                var blockedDatabasePath = Path.Combine(testRoot, "second-instance-blocked.db");
-                using (var secondGui = Process.Start(new ProcessStartInfo
+                // Confirm a second desktop launch against the same database exits immediately without starting a UI server.
+                using (var secondGui = new Process
                 {
-                    FileName = product.ApplicationPath,
-                    WorkingDirectory = product.RootPath,
-                    UseShellExecute = false,
-                    ArgumentList = { "--database-path", blockedDatabasePath }
-                })!)
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = product.ApplicationPath,
+                        WorkingDirectory = product.RootPath,
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        ArgumentList = { "--database-path", databasePath }
+                    }
+                })
                 {
+                    Assert.True(secondGui.Start());
+                    var secondStdoutTask = secondGui.StandardOutput.ReadToEndAsync();
+                    var secondStderrTask = secondGui.StandardError.ReadToEndAsync();
                     await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                    var secondOutput = (await secondStdoutTask) + (await secondStderrTask);
                     Assert.Equal(0, secondGui.ExitCode);
-                    Assert.False(File.Exists(blockedDatabasePath));
+                    Assert.DoesNotContain("Static UI is ready at", secondOutput, StringComparison.Ordinal);
                 }
 
                 Assert.True(File.Exists(databasePath), "Expected installed desktop startup to initialize its SQLite database.");

@@ -8,9 +8,11 @@ public sealed class TaskService(
     AppDbContext dbContext,
     TaskLifecycleService lifecycleService,
     TaskListService taskListService,
-    HtmlSanitizerService? htmlSanitizer = null)
+    HtmlSanitizerService? htmlSanitizer = null,
+    TimeProvider? timeProvider = null)
 {
     private readonly HtmlSanitizerService _htmlSanitizer = htmlSanitizer ?? new HtmlSanitizerService();
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     public async Task<TaskLookupsDto> GetLookupsAsync(CancellationToken cancellationToken)
     {
         return new TaskLookupsDto(
@@ -240,7 +242,7 @@ public sealed class TaskService(
         LookupUpdateRequest request,
         CancellationToken cancellationToken)
     {
-        var group = request.Group.Trim();
+        var group = NormalizeLookupGroup(request.Group);
 
         switch (group)
         {
@@ -265,7 +267,7 @@ public sealed class TaskService(
         LookupDeleteRequest request,
         CancellationToken cancellationToken)
     {
-        var group = request.Group.Trim();
+        var group = NormalizeLookupGroup(request.Group);
 
         switch (group)
         {
@@ -302,7 +304,7 @@ public sealed class TaskService(
         LookupReorderRequest request,
         CancellationToken cancellationToken)
     {
-        var group = request.Group.Trim();
+        var group = NormalizeLookupGroup(request.Group);
 
         switch (group)
         {
@@ -327,7 +329,7 @@ public sealed class TaskService(
         LookupCreateRequest request,
         CancellationToken cancellationToken)
     {
-        var group = request.Group.Trim();
+        var group = NormalizeLookupGroup(request.Group);
 
         switch (group)
         {
@@ -363,7 +365,12 @@ public sealed class TaskService(
             throw new ValidationException("Limit must be between 1 and 1000.", "limit");
         }
 
-        var today = DateTime.UtcNow.Date;
+        if (request.TaskListId is <= 0)
+        {
+            throw new ValidationException("Task list id must be positive.", "taskListId");
+        }
+
+        var today = GetLocalToday();
         var query = dbContext.TaskItems
             .AsNoTracking()
             .Include(task => task.TaskList)
@@ -419,21 +426,19 @@ public sealed class TaskService(
                 && task.TaskStatus != null
                 && task.TaskStatus.Code == TaskStatusCodes.Completed),
             "all" => query.Where(task => task.DeletedAt == null),
-            _ => query.Where(task => task.DeletedAt == null
-                && task.TaskStatus != null
-                && task.TaskStatus.Code == TaskStatusCodes.Active)
+            _ => throw new ValidationException("Task view is invalid.", "view")
         };
 
         if (search is not null)
         {
             query = query.Where(task =>
-                task.Title.Contains(search)
-                || (task.Body != null && task.Body.Contains(search))
-                || (task.SourceReference != null && task.SourceReference.Contains(search))
-                || (task.Owner != null && task.Owner.Contains(search))
-                || (task.Responsible != null && task.Responsible.Contains(search))
+                AppDbContext.ContainsCaseInsensitive(task.Title, search)
+                || AppDbContext.ContainsCaseInsensitive(task.Body, search)
+                || AppDbContext.ContainsCaseInsensitive(task.SourceReference, search)
+                || AppDbContext.ContainsCaseInsensitive(task.Owner, search)
+                || AppDbContext.ContainsCaseInsensitive(task.Responsible, search)
                 || task.Tags.Any(taskTag => taskTag.TaskTag != null
-                    && taskTag.TaskTag.Value.Contains(search)));
+                    && AppDbContext.ContainsCaseInsensitive(taskTag.TaskTag.Value, search)));
         }
 
         if (tags.Count > 0)
@@ -583,6 +588,10 @@ public sealed class TaskService(
 
     public async Task<TaskDetailDto> CreateAsync(TaskSaveRequest request, CancellationToken cancellationToken)
     {
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
         var taskTypeCode = await GetDefaultTaskTypeCodeAsync(request.TaskTypeCode, cancellationToken);
         var taskPriorityCode = await GetDefaultTaskPriorityCodeAsync(request.TaskPriorityCode, cancellationToken);
         var taskList = await taskListService.ResolveAsync(
@@ -607,6 +616,11 @@ public sealed class TaskService(
         await ApplyInitialWaitingForAsync(task.Id, request.ActiveWaitingForLabel, cancellationToken);
         await ApplyTagsAsync(task.Id, request.Tags, logChanges: false, cancellationToken);
 
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         return await GetAsync(task.Id, cancellationToken);
     }
 
@@ -627,6 +641,10 @@ public sealed class TaskService(
             throw new ValidationException("Task type is required.", "taskTypeCode");
         }
 
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
         var task = await dbContext.TaskItems
             .Include(item => item.TaskList)
             .Include(item => item.BodyFormat)
@@ -641,10 +659,18 @@ public sealed class TaskService(
         var now = DateTime.UtcNow;
         var bodyFormat = string.IsNullOrWhiteSpace(request.BodyFormatCode)
             ? null
-            : await GetLookupByCodeAsync(dbContext.BodyFormats, request.BodyFormatCode, cancellationToken);
+            : await GetLookupByCodeAsync(
+                dbContext.BodyFormats,
+                request.BodyFormatCode,
+                cancellationToken,
+                existingLookupId: task.BodyFormatId);
         var source = string.IsNullOrWhiteSpace(request.TaskSourceCode)
             ? null
-            : await GetLookupByCodeAsync(dbContext.TaskSources, request.TaskSourceCode, cancellationToken);
+            : await GetLookupByCodeAsync(
+                dbContext.TaskSources,
+                request.TaskSourceCode,
+                cancellationToken,
+                existingLookupId: task.TaskSourceId);
 
         var newTitle = request.Title.Trim();
         var newSourceReference = NormalizeOptional(request.SourceReference);
@@ -698,6 +724,11 @@ public sealed class TaskService(
         await dbContext.SaveChangesAsync(cancellationToken);
         await ApplyWaitingForAsync(task.Id, request.ActiveWaitingForLabel, cancellationToken);
         await ApplyTagsAsync(task.Id, request.Tags, logChanges: true, cancellationToken);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return await GetAsync(task.Id, cancellationToken);
     }
@@ -784,7 +815,6 @@ public sealed class TaskService(
     {
         var taskIds = NormalizeTaskIds(request.TaskIds);
         var tasksToUpdate = await dbContext.TaskItems
-            .Include(task => task.LogEntries)
             .Where(task => taskIds.Contains(task.Id) && task.DeletedAt == null)
             .ToListAsync(cancellationToken);
         EnsureAllTasksFound(taskIds, tasksToUpdate);
@@ -795,7 +825,13 @@ public sealed class TaskService(
         {
             task.DeletedAt = now;
             task.UpdatedAt = now;
-            AddUpdateLog(task, logType, "Task moved to Trash", now);
+            dbContext.TaskLogEntries.Add(new TaskLogEntry
+            {
+                TaskId = task.Id,
+                TaskLogType = logType,
+                Message = "Task moved to Trash",
+                CreatedAt = now
+            });
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -808,7 +844,6 @@ public sealed class TaskService(
     {
         var taskIds = NormalizeTaskIds(request.TaskIds);
         var tasksToUpdate = await dbContext.TaskItems
-            .Include(task => task.LogEntries)
             .Where(task => taskIds.Contains(task.Id) && task.DeletedAt != null)
             .ToListAsync(cancellationToken);
         EnsureAllTasksFound(taskIds, tasksToUpdate);
@@ -819,7 +854,13 @@ public sealed class TaskService(
         {
             task.DeletedAt = null;
             task.UpdatedAt = now;
-            AddUpdateLog(task, logType, "Task restored from Trash", now);
+            dbContext.TaskLogEntries.Add(new TaskLogEntry
+            {
+                TaskId = task.Id,
+                TaskLogType = logType,
+                Message = "Task restored from Trash",
+                CreatedAt = now
+            });
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -1110,6 +1151,11 @@ public sealed class TaskService(
         CancellationToken cancellationToken)
         where TLookup : LookupEntity
     {
+        if (request.OrderedCodes is null)
+        {
+            throw new ValidationException("Lookup order is required.", "orderedCodes");
+        }
+
         var orderedCodes = request.OrderedCodes
             .Select(NormalizeLookupCode)
             .ToList();
@@ -1151,13 +1197,21 @@ public sealed class TaskService(
     private static async Task<TLookup> GetLookupByCodeAsync<TLookup>(
         DbSet<TLookup> dbSet,
         string code,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? existingLookupId = null)
         where TLookup : LookupEntity
     {
         var normalizedCode = code.Trim().ToUpperInvariant();
 
-        return await dbSet.SingleOrDefaultAsync(lookup => lookup.Code == normalizedCode, cancellationToken)
+        var lookup = await dbSet.SingleOrDefaultAsync(candidate => candidate.Code == normalizedCode, cancellationToken)
             ?? throw new ValidationException($"Lookup code '{normalizedCode}' was not found.", typeof(TLookup).Name);
+
+        if (!lookup.IsActive && lookup.Id != existingLookupId)
+        {
+            throw new ValidationException($"Lookup code '{normalizedCode}' is inactive.", typeof(TLookup).Name);
+        }
+
+        return lookup;
     }
 
     private async Task<string> GetDefaultTaskTypeCodeAsync(string? requestedCode, CancellationToken cancellationToken)
@@ -1415,16 +1469,29 @@ public sealed class TaskService(
         });
     }
 
+    private DateTime GetLocalToday()
+    {
+        var localNow = TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), _timeProvider.LocalTimeZone);
+        return DateTime.SpecifyKind(localNow.Date, DateTimeKind.Unspecified);
+    }
+
+    private static string NormalizeLookupGroup(string? group)
+    {
+        return string.IsNullOrWhiteSpace(group)
+            ? throw new ValidationException("Lookup group is not editable.", "group")
+            : group.Trim();
+    }
+
     private static string DisplayLogValue(string? value) => value ?? "(none)";
 
-    private static string NormalizeLookupCode(string code)
+    private static string NormalizeLookupCode(string? code)
     {
         return string.IsNullOrWhiteSpace(code)
             ? throw new ValidationException("Lookup code is required.", "code")
             : code.Trim().ToUpperInvariant();
     }
 
-    private static string NormalizeNewLookupCode(string code)
+    private static string NormalizeNewLookupCode(string? code)
     {
         var normalized = NormalizeLookupCode(code);
         return System.Text.RegularExpressions.Regex.IsMatch(normalized, "^[A-Z0-9_]+$")
@@ -1432,7 +1499,7 @@ public sealed class TaskService(
             : throw new ValidationException("Lookup code can only contain letters, numbers, and underscores.", "code");
     }
 
-    private static void ValidateLookupName(string name)
+    private static void ValidateLookupName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
         {

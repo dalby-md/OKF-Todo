@@ -143,6 +143,11 @@ public sealed class TaskListService(AppDbContext dbContext)
         TaskListReorderRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (request.OrderedIds is null)
+        {
+            throw new ValidationException("The ordered list must contain every task list exactly once.", "orderedIds");
+        }
+
         var orderedIds = request.OrderedIds.Distinct().ToArray();
         var taskLists = await dbContext.TaskLists.ToListAsync(cancellationToken);
         if (orderedIds.Length != taskLists.Count
@@ -245,7 +250,7 @@ public sealed class TaskListService(AppDbContext dbContext)
         TaskListUndoMoveRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (request.Items.Count == 0)
+        if (request.Items is null || request.Items.Count == 0)
         {
             throw new ValidationException("There is no list move to undo.", "items");
         }

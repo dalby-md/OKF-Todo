@@ -1,7 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')]
-    [string]$Version = '1.0.0',
+    [string]$Version,
 
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
@@ -13,7 +12,7 @@ param(
 
     [string]$CertificateThumbprint,
 
-    [string]$TimestampUrl = 'http://timestamp.digicert.com',
+    [string]$TimestampUrl = 'https://timestamp.digicert.com',
 
     [switch]$SkipInstallerCompile
 )
@@ -22,6 +21,28 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+
+function Resolve-ProjectVersionPrefix {
+    param([Parameter(Mandatory)][string]$ProjectPath)
+
+    [xml]$projectXml = [System.IO.File]::ReadAllText($ProjectPath, [System.Text.Encoding]::UTF8)
+    $versionPrefix = @($projectXml.Project.PropertyGroup |
+        ForEach-Object { $_.VersionPrefix } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) |
+        Select-Object -First 1
+    if ([string]::IsNullOrWhiteSpace($versionPrefix)) {
+        throw "Could not resolve <VersionPrefix> from $ProjectPath."
+    }
+
+    return $versionPrefix.Trim()
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = Resolve-ProjectVersionPrefix -ProjectPath (Join-Path $repoRoot 'Okf-Todo\Okf-Todo.csproj')
+}
+if ($Version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
+    throw "Version '$Version' must match major.minor.patch or major.minor.patch.revision."
+}
 $artifactRoot = Join-Path $repoRoot 'artifacts\installer'
 $buildRoot = Join-Path $artifactRoot 'build'
 $publishRoot = Join-Path $artifactRoot 'publish'
@@ -163,6 +184,7 @@ try {
     Assert-FileExists -Path (Join-Path $coreStaging 'Okf-Todo.exe')
     Assert-FileExists -Path (Join-Path $coreStaging 'lookup-seed.json')
     Assert-FileExists -Path (Join-Path $coreStaging 'wwwroot\index.html')
+    Assert-FileExists -Path (Join-Path $coreStaging 'wwwroot\help\using-okf-todo.md')
     Assert-FileExists -Path (Join-Path $coreStaging 'wwwroot\help\okf-layer.md')
     Assert-FileExists -Path (Join-Path $coreStaging 'wwwroot\help\mcp-server.md')
     Assert-FileExists -Path (Join-Path $okfStaging 'index.md')

@@ -135,7 +135,7 @@ Automated testing is split into two suites:
 1. `Okf-Todo.Tests`: all tests of the built source code (service, database, all 40 stdio MCP tools, 59 headless Playwright browser UI tests under `Category=Ui`, and the real Photino desktop GUI tests under `Category=DesktopSmoke`).
 2. `Okf-Todo.InstalledContractTests`: black-box tests against an installed Windows copy (`%LOCALAPPDATA%\Programs\Okf-Todo` or `OKF_TODO_INSTALL_DIR`).
 
-Before releasing a new version, install the candidate Windows build, ensure no personal OKF Todo window is open, and run both suites in `Release` mode (without excluding `Category=DesktopSmoke`):
+Before releasing a new version, install the candidate Windows build and run both suites in `Release` mode (without excluding `Category=DesktopSmoke`):
 
 ```powershell
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release

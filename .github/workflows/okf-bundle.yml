@@ -1,8 +1,9 @@
 # Validates the OKF database bundle under docs/okf/todo-database: required
-# frontmatter (OKF v0.3, including generated timestamps), index entries, and every
-# internal link.
-# Reproduce a failure locally with:
+# frontmatter (OKF v0.3, including generated timestamps), index entries, every
+# internal link, and exact structural parity with a freshly migrated SQLite database.
+# Reproduce locally with:
 #   python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py docs/okf/todo-database
+#   python .agents/skills/compile-okf-context/scripts/check_okf_schema_drift.py --database <migrated-db> --bundle docs/okf/todo-database
 name: OKF bundle
 
 on:
@@ -10,13 +11,19 @@ on:
     paths:
       - "docs/okf/**"
       - "docs/DATA_MODEL.md"
-      - ".agents/skills/compile-okf-context/scripts/validate_okf_bundle.py"
+      - "Okf-Todo/Data/**"
+      - "Okf-Todo/Migrations/**"
+      - "Okf-Todo/Okf-Todo.csproj"
+      - ".agents/skills/compile-okf-context/scripts/**"
       - ".github/workflows/okf-bundle.yml"
   pull_request:
     paths:
       - "docs/okf/**"
       - "docs/DATA_MODEL.md"
-      - ".agents/skills/compile-okf-context/scripts/validate_okf_bundle.py"
+      - "Okf-Todo/Data/**"
+      - "Okf-Todo/Migrations/**"
+      - "Okf-Todo/Okf-Todo.csproj"
+      - ".agents/skills/compile-okf-context/scripts/**"
       - ".github/workflows/okf-bundle.yml"
   workflow_dispatch:
 
@@ -26,13 +33,17 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
 
       - name: Validate the OKF bundle
         run: python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py docs/okf/todo-database
@@ -53,3 +64,27 @@ jobs:
           cat "$RUNNER_TEMP/broken.txt"
           grep -q "missing internal link missing-table.md" "$RUNNER_TEMP/broken.txt"
           grep -q "Validation failed with 1 error(s)." "$RUNNER_TEMP/broken.txt"
+          rm -rf "$copy"
+
+      - name: Build Okf-Todo and verify OKF bundle matches live EF Core SQLite schema
+        run: |
+          dotnet build ./Okf-Todo/Okf-Todo.csproj -c Release
+          live_db="$RUNNER_TEMP/okf-live-schema.db"
+          printf '%s\n' '{"messageId":"ci-schema","type":"task.lookups.get","payload":{}}' \
+            | dotnet ./Okf-Todo/bin/Release/net10.0/Okf-Todo.dll --okf-command --okf-database-path "$live_db" > /dev/null
+          python -B .agents/skills/compile-okf-context/scripts/check_okf_schema_drift.py \
+            --database "$live_db" \
+            --bundle docs/okf/todo-database
+
+          # Negative proof: altering one column definition in a copy must fail the drift check.
+          drift_copy="$RUNNER_TEMP/ci-schema-drift"
+          cp -r docs/okf/todo-database "$drift_copy"
+          sed -i 's/| `Title` | `TEXT` |/| `Title` | `INTEGER` |/' "$drift_copy/tables/task-items.md"
+          if python -B .agents/skills/compile-okf-context/scripts/check_okf_schema_drift.py \
+            --database "$live_db" \
+            --bundle "$drift_copy" 2> "$RUNNER_TEMP/drift.txt"; then
+            cat "$RUNNER_TEMP/drift.txt"
+            echo "::error::The schema drift check accepted an out-of-date table definition."
+            exit 1
+          fi
+          grep -q "tables/task-items.md: ## Schema drift" "$RUNNER_TEMP/drift.txt"

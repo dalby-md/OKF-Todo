@@ -33,6 +33,24 @@ The default installation directory is:
 
 The unified installed executable and OKF files must be present. Missing installed files cause the tests to fail rather than skip.
 
+## Run with the helper script (`-Installer`, `-MsStore`, or `-BuiltInstaller`)
+
+`tools\run-installed-contract-tests.ps1` resolves `OKF_TODO_INSTALL_DIR` for the default Inno Setup folder, the installed Microsoft Store package (`SrenDalby.OKF-Todo`), or a built setup executable under `artifacts\installer`, and can enable the 16-chapter interactive Photino GUI showcase (`Category=DesktopShowcase`) in either `Fast` or human-watchable `Watch` mode:
+
+```powershell
+# List all parameters and installations detected on this PC
+.\tools\run-installed-contract-tests.ps1
+
+# Run the full contract suite + 16-chapter GUI showcase at maximum speed
+.\tools\run-installed-contract-tests.ps1 -Installer -FullGui
+.\tools\run-installed-contract-tests.ps1 -MsStore -FullGui
+.\tools\run-installed-contract-tests.ps1 -BuiltInstaller -FullGui
+
+# Watch only the 16-chapter GUI showcase at human speed (optional custom delay in ms)
+.\tools\run-installed-contract-tests.ps1 -MsStore -Watch -GuiOnly
+.\tools\run-installed-contract-tests.ps1 -MsStore -Watch -GuiDelayMs 800 -GuiOnly
+```
+
 ## Enable in the main solution
 
 Enable the project when you deliberately want `dotnet test .\Okf-Todo.slnx` to include the installed-product contract tests:

@@ -27,7 +27,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -151,7 +151,7 @@ public sealed partial class NewTaskDialogUiTests
                 persistentProfileDir,
                 new BrowserTypeLaunchPersistentContextOptions
                 {
-                    Channel = "msedge",
+                    Channel = GetHeadlessBrowserChannel(),
                     Headless = true,
                     ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
                 });

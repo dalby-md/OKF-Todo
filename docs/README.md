@@ -14,9 +14,7 @@ other pages summarize it and link there instead of keeping another walkthrough.
 | Set up MCP and discover its complete tool surface | [MCP server](help/mcp-server.md) |
 | Use the application command adapter | [Command reference](okf/todo-database/references/application-command-interface.md) |
 | Build, sign, and publish an Inno installer | [Windows installer](installer-build-and-signing.md) |
-| Build a Store package | [Store package](../packaging/msix/STORE.md) |
-| Certify and publish a Store release | [Store release runbook](../packaging/msix/RELEASE-RUNBOOK.md) |
-| Test a local MSIX installation | [MSIX prototype](../packaging/msix/README.md) |
+| Build, certify, and publish a Store release | [Microsoft Store package and runbook](../packaging/msix/STORE.md) |
 | Run browser tests | [UI tests](testing/ui-tests.md) |
 | Test an installed product | [Installed contract tests](../Okf-Todo.InstalledContractTests/README.md) |
 | Check native desktop behavior | [Interactive checks](testing/interactive-repository-check.md) |
@@ -30,6 +28,7 @@ other pages summarize it and link there instead of keeping another walkthrough.
   remaining work, and validation boundaries.
 - [OKF database bundle](okf/todo-database/index.md): navigable schema and application semantics.
 - [Screenshot gallery](screenshots.md): current product illustrations.
+- [Screenshot capture](images/screenshots/README.md): how to regenerate the gallery and Store screenshots.
 - [Worked example](source-to-plan.md): source material to a reviewed plan.
 - [Glossary](../GLOSSARY.md): the project's domain vocabulary.
 - Architecture decisions: [ADR 0001 rich text storage](adr-0001-rich-text-issue-storage.md),
@@ -39,10 +38,6 @@ other pages summarize it and link there instead of keeping another walkthrough.
   GitHub releases and the Store's "What's new".
 - [Installed contract tests: enable or disable](testing/installed-contract-tests.md)
   and [their user stories](testing/installed-contract-test-user-stories.md).
-- [Waiting follow-up design](waiting-follow-up-design.md): a proposed, not yet
-  implemented follow-up date for waiting tasks (issue #5).
-- [Code-signing certificate documentation plan](code-signing-certificate-documentation-plan.md):
-  planned guide for obtaining and setting up the signing certificate.
 - [Agent instructions](agents/): issue tracker, triage labels and domain docs
   for coding agents.
 

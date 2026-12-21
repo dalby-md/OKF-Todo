@@ -41,7 +41,7 @@ Task data is isolated by this launch. Appearance/editor preferences are still sh
 | 11. Empty Trash (#10) | Open empty Trash. Then move the CHECK task to Trash, inspect it, restore it, and repeat with Undo. Try a search that matches nothing while Trash is populated. | Empty Trash explains recovery and shows no disabled editor. Populated Trash supports read-only inspection and restoration. A filtered empty result says No matching tasks. |
 | 12. Help (#11) | Open Help → desktop guide. Use the topic index with mouse and Tab/Enter, especially Timeline and comments, export, and backup. | Every link scrolls to and focuses its section heading. Getting started remains near the top. Repeat in dark theme. |
 
-Issue #5 is a [separate follow-up scheduling design](../waiting-follow-up-design.md), not an implemented feature. Review its date/lifecycle/MCP decisions separately; no Follow up on field is expected in this build.
+Issue #5 (GitHub issue #5) proposed a separate follow-up date and was not implemented as a runtime feature; no Follow up on field is expected in this build.
 
 After check 6, also test scrolling at the window size where the problem occurred: add a comment, point over Checklist or Timeline, and scroll to the bottom with the mouse wheel. Repeat by dragging the task-details scrollbar at the far right. Expect to reach the saved comment and the entire comment box with space below it; the task queue should stay in place. Repeat with **Largest** text and the **Stacked** layout. Keep using the same disposable database when rebuilding/restarting so the saved CHECK task and comment are available for this retest.
 

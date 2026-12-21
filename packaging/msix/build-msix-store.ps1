@@ -1,7 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')]
-    [string]$Version = '1.0.0.0',
+    [string]$Version,
 
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release'
@@ -12,6 +11,33 @@ $ProgressPreference = 'SilentlyContinue'
 $env:WINAPP_CLI_TELEMETRY_OPTOUT = '1'
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+
+function Resolve-StorePackageVersion {
+    param([Parameter(Mandatory)][string]$ProjectPath)
+
+    [xml]$projectXml = [System.IO.File]::ReadAllText($ProjectPath, [System.Text.Encoding]::UTF8)
+    $versionPrefix = @($projectXml.Project.PropertyGroup |
+        ForEach-Object { $_.VersionPrefix } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) |
+        Select-Object -First 1
+    if ([string]::IsNullOrWhiteSpace($versionPrefix)) {
+        throw "Could not resolve <VersionPrefix> from $ProjectPath."
+    }
+
+    $trimmed = $versionPrefix.Trim()
+    if ((@($trimmed -split '\.')).Count -eq 3) {
+        return "$trimmed.0"
+    }
+
+    return $trimmed
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = Resolve-StorePackageVersion -ProjectPath (Join-Path $repoRoot 'Okf-Todo\Okf-Todo.csproj')
+}
+if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+    throw "Store package Version '$Version' must be a four-part version (major.minor.patch.revision)."
+}
 $identity = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'store-identity.psd1')
 $publisherDisplayName = $identity.PublisherDisplayNameFormat -f [char]0x00F8
 $artifactRoot = Join-Path $repoRoot 'artifacts\msix-store'

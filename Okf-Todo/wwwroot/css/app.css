@@ -1609,6 +1609,10 @@ body.is-resizing-editor * {
   border: 0;
 }
 
+.markdown-toolbar-shell {
+  position: relative;
+}
+
 .markdown-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1618,6 +1622,39 @@ body.is-resizing-editor * {
   border-bottom: 0;
   border-radius: 5px 5px 0 0;
   background: #ffffff;
+}
+
+.markdown-link-popover {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #c9d1d9;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgb(15 23 42 / 10%);
+}
+
+.markdown-link-popover[hidden] {
+  display: none;
+}
+
+.markdown-link-url-input {
+  flex: 1 1 auto;
+  min-width: 160px;
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 0.875rem;
+}
+
+.markdown-link-popover button {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 0.8125rem;
 }
 
 .markdown-toolbar button {

@@ -51,7 +51,7 @@ public sealed class TaskLifecycleService(
             SourceUrl = NormalizeOptional(request.SourceUrl),
             Owner = NormalizeOptional(request.Owner),
             Responsible = NormalizeOptional(request.Responsible),
-            Deadline = request.Deadline,
+            Deadline = NormalizeDeadline(request.Deadline),
             CreatedAt = now,
             UpdatedAt = now,
             ActivatedAt = now
@@ -235,7 +235,11 @@ public sealed class TaskLifecycleService(
         var oldValue = task.TaskPriority?.Name;
         var priority = string.IsNullOrWhiteSpace(taskPriorityCode)
             ? null
-            : await GetLookupByCodeAsync(dbContext.TaskPriorities, taskPriorityCode, cancellationToken);
+            : await GetLookupByCodeAsync(
+                dbContext.TaskPriorities,
+                taskPriorityCode,
+                cancellationToken,
+                existingLookupId: task.TaskPriorityId);
 
         if (task.TaskPriorityId == priority?.Id)
         {
@@ -264,7 +268,11 @@ public sealed class TaskLifecycleService(
             ?? throw new ValidationException("Task was not found.", "taskId");
 
         var now = DateTime.UtcNow;
-        var taskType = await GetLookupByCodeAsync(dbContext.TaskTypes, taskTypeCode, cancellationToken);
+        var taskType = await GetLookupByCodeAsync(
+            dbContext.TaskTypes,
+            taskTypeCode,
+            cancellationToken,
+            existingLookupId: task.TaskTypeId);
         if (task.TaskTypeId == taskType.Id)
         {
             return;
@@ -290,16 +298,23 @@ public sealed class TaskLifecycleService(
         var task = await dbContext.TaskItems.FindAsync([taskId], cancellationToken)
             ?? throw new ValidationException("Task was not found.", "taskId");
 
-        if (task.Deadline == deadline)
+        var normalizedDeadline = NormalizeDeadline(deadline);
+        var existingDeadline = NormalizeDeadline(task.Deadline);
+        if (existingDeadline == normalizedDeadline)
         {
+            if (task.Deadline != normalizedDeadline)
+            {
+                task.Deadline = normalizedDeadline;
+            }
+
             return;
         }
 
         var now = DateTime.UtcNow;
         var oldValue = task.Deadline?.ToString("O");
-        var newValue = deadline?.ToString("O");
+        var newValue = normalizedDeadline?.ToString("O");
 
-        task.Deadline = deadline;
+        task.Deadline = normalizedDeadline;
         task.UpdatedAt = now;
 
         AddLog(
@@ -386,18 +401,27 @@ public sealed class TaskLifecycleService(
     private static async Task<TLookup> GetLookupByCodeAsync<TLookup>(
         DbSet<TLookup> dbSet,
         string code,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? existingLookupId = null,
+        bool requireActive = true)
         where TLookup : LookupEntity
     {
         var normalizedCode = code.Trim().ToUpperInvariant();
 
-        return await dbSet.SingleOrDefaultAsync(lookup => lookup.Code == normalizedCode, cancellationToken)
+        var lookup = await dbSet.SingleOrDefaultAsync(candidate => candidate.Code == normalizedCode, cancellationToken)
             ?? throw new ValidationException($"Lookup code '{normalizedCode}' was not found.", typeof(TLookup).Name);
+
+        if (requireActive && !lookup.IsActive && lookup.Id != existingLookupId)
+        {
+            throw new ValidationException($"Lookup code '{normalizedCode}' is inactive.", typeof(TLookup).Name);
+        }
+
+        return lookup;
     }
 
     private async Task<TaskLogType> GetLogTypeAsync(string code, CancellationToken cancellationToken)
     {
-        return await GetLookupByCodeAsync(dbContext.TaskLogTypes, code, cancellationToken);
+        return await GetLookupByCodeAsync(dbContext.TaskLogTypes, code, cancellationToken, requireActive: false);
     }
 
     private static void AddLog(
@@ -421,6 +445,13 @@ public sealed class TaskLifecycleService(
     private static string? NormalizeOptional(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    internal static DateTime? NormalizeDeadline(DateTime? deadline)
+    {
+        return deadline is null
+            ? null
+            : DateTime.SpecifyKind(deadline.Value.Date, DateTimeKind.Unspecified);
     }
 }
 

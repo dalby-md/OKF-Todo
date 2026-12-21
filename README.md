@@ -44,7 +44,7 @@ The [desktop application](docs/help/using-okf-todo.md), [OKF](docs/help/okf-laye
 
 Follow the written example to see how six spreadsheet notes become reviewed tasks and checklists. The sample includes the workbook, setup instructions, and prompts. [Written walkthrough](docs/source-to-plan.md) · [Sample spreadsheet](demonstratio-kit/README.md)
 
-[Share feedback on GitHub](https://github.com/dalby-md/Okf-Todo/issues) about where the workflow helped or got in the way.
+[Share feedback on GitHub](https://github.com/dalby-md/OKF-Todo/issues) about where the workflow helped or got in the way.
 
 ## Day-to-day work
 
@@ -207,7 +207,7 @@ dotnet build -c Release
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 ```
 
-Close any open OKF Todo window first, or add `--filter "Category!=DesktopSmoke"` to run headlessly while OKF Todo is open. Faster selective filters are listed in the [UI test guide](docs/testing/ui-tests.md).
+Desktop smoke tests isolate their database, preferences, and single-instance mutex automatically, so your own OKF Todo window can stay open. Add `--filter "Category!=DesktopSmoke"` to skip opening the desktop test window. Faster selective filters are listed in the [UI test guide](docs/testing/ui-tests.md).
 
 Restore the repository-local EF Core tool and add a migration after changing the physical model:
 
@@ -227,7 +227,7 @@ for Inno Setup builds, signing, GitHub releases, and Microsoft Store/MSIX packag
 
 ## Pre-Release Rules
 
-Automated tests are split into two suites: `Okf-Todo.Tests` tests the built source code, and [Okf-Todo.InstalledContractTests](Okf-Todo.InstalledContractTests/README.md) tests an installed Windows copy (`%LOCALAPPDATA%\Programs\Okf-Todo` or `OKF_TODO_INSTALL_DIR`). Before releasing a new version, install the candidate Windows build, close OKF Todo, and run both suites:
+Automated tests are split into two suites: `Okf-Todo.Tests` tests the built source code, and [Okf-Todo.InstalledContractTests](Okf-Todo.InstalledContractTests/README.md) tests an installed Windows copy (`%LOCALAPPDATA%\Programs\Okf-Todo` or `OKF_TODO_INSTALL_DIR`). Before releasing a new version, install the candidate Windows build and run both suites:
 
 ```powershell
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release

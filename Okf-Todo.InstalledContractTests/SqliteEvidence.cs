@@ -63,6 +63,121 @@ internal static class SqliteEvidence
             reader.IsDBNull(5) ? null : reader.GetString(5));
     }
 
+    public static async Task<IReadOnlyDictionary<string, OkfDocumentedTable>> InspectLiveSchemaAsync(string databasePath)
+    {
+        await using var connection = await OpenReadOnlyAsync(databasePath);
+        var tableNames = new List<string>();
+        await using (var tablesCommand = connection.CreateCommand())
+        {
+            tablesCommand.CommandText = """
+                SELECT name
+                FROM sqlite_master
+                WHERE type = 'table'
+                  AND name NOT LIKE 'sqlite_%'
+                  AND name NOT LIKE '__EFMigrations%'
+                ORDER BY name;
+                """;
+            await using var reader = await tablesCommand.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                tableNames.Add(reader.GetString(0));
+            }
+        }
+
+        var schemas = new Dictionary<string, OkfDocumentedTable>(StringComparer.Ordinal);
+        foreach (var tableName in tableNames)
+        {
+            var escapedTable = tableName.Replace("\"", "\"\"", StringComparison.Ordinal);
+
+            var columns = new List<OkfColumnSpec>();
+            await using (var columnsCommand = connection.CreateCommand())
+            {
+                columnsCommand.CommandText = $"PRAGMA table_xinfo(\"{escapedTable}\");";
+                await using var reader = await columnsCommand.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var hidden = reader.GetInt32(reader.GetOrdinal("hidden"));
+                    if (hidden != 0)
+                    {
+                        continue;
+                    }
+
+                    var name = reader.GetString(reader.GetOrdinal("name"));
+                    var sqliteType = reader.GetString(reader.GetOrdinal("type"));
+                    var notNullFlag = reader.GetInt32(reader.GetOrdinal("notnull"));
+                    var pkPosition = reader.GetInt32(reader.GetOrdinal("pk"));
+                    columns.Add(new OkfColumnSpec(
+                        name,
+                        string.IsNullOrWhiteSpace(sqliteType) ? "ANY" : sqliteType,
+                        notNullFlag != 0 || pkPosition > 0,
+                        pkPosition));
+                }
+            }
+
+            var foreignKeys = new List<OkfForeignKeySpec>();
+            await using (var fkCommand = connection.CreateCommand())
+            {
+                fkCommand.CommandText = $"PRAGMA foreign_key_list(\"{escapedTable}\");";
+                await using var reader = await fkCommand.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    foreignKeys.Add(new OkfForeignKeySpec(
+                        reader.GetString(reader.GetOrdinal("from")),
+                        reader.GetString(reader.GetOrdinal("table")),
+                        reader.GetString(reader.GetOrdinal("to")),
+                        reader.GetString(reader.GetOrdinal("on_delete")),
+                        reader.GetString(reader.GetOrdinal("on_update"))));
+                }
+            }
+
+            var indexHeaders = new List<(string Name, bool IsUnique, bool IsPartial)>();
+            await using (var indexListCommand = connection.CreateCommand())
+            {
+                indexListCommand.CommandText = $"PRAGMA index_list(\"{escapedTable}\");";
+                await using var reader = await indexListCommand.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    indexHeaders.Add((
+                        reader.GetString(reader.GetOrdinal("name")),
+                        reader.GetInt32(reader.GetOrdinal("unique")) != 0,
+                        reader.GetInt32(reader.GetOrdinal("partial")) != 0));
+                }
+            }
+
+            var indexes = new List<OkfIndexSpec>();
+            foreach (var header in indexHeaders.OrderBy(item => item.Name, StringComparer.Ordinal))
+            {
+                var escapedIndex = header.Name.Replace("\"", "\"\"", StringComparison.Ordinal);
+                var indexColumns = new List<(int SeqNo, string Name)>();
+                await using var indexInfoCommand = connection.CreateCommand();
+                indexInfoCommand.CommandText = $"PRAGMA index_info(\"{escapedIndex}\");";
+                await using var reader = await indexInfoCommand.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var seqNo = reader.GetInt32(reader.GetOrdinal("seqno"));
+                    var colName = reader.GetString(reader.GetOrdinal("name"));
+                    indexColumns.Add((seqNo, colName));
+                }
+
+                indexes.Add(new OkfIndexSpec(
+                    header.Name,
+                    indexColumns.OrderBy(item => item.SeqNo).Select(item => item.Name).ToArray(),
+                    header.IsUnique,
+                    header.IsPartial));
+            }
+
+            schemas.Add(
+                tableName,
+                new OkfDocumentedTable(
+                    tableName,
+                    columns,
+                    foreignKeys.OrderBy(item => item.FromColumn, StringComparer.Ordinal).ToArray(),
+                    indexes));
+        }
+
+        return schemas;
+    }
+
     private static async Task<SqliteConnection> OpenReadOnlyAsync(string databasePath)
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder

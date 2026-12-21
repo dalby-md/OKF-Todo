@@ -504,7 +504,8 @@ html.task-filter-layout-expanded .task-filter-popover {
   color: var(--theme-muted);
 }
 
-.markdown-toolbar {
+.markdown-toolbar,
+.markdown-link-popover {
   border-color: var(--theme-border-strong);
   background: var(--theme-surface-raised);
 }

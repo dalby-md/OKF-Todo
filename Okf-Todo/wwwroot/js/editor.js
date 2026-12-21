@@ -590,7 +590,161 @@
       return editor.isWysiwygMode && editor.isWysiwygMode() ? 'WYSIWYG' : 'MARKDOWN'
     }
 
+    let savedLinkContext = null
+
+    function isWysiwygMode() {
+      return Boolean(editor && typeof editor.isWysiwygMode === 'function' && editor.isWysiwygMode())
+    }
+
+    function closeLinkPopover(restoreFocus) {
+      const popover = host.querySelector('.markdown-link-popover')
+      const input = host.querySelector('.markdown-link-url-input')
+      savedLinkContext = null
+      if (!popover || popover.hidden) {
+        return
+      }
+
+      popover.hidden = true
+      if (input) {
+        input.value = ''
+      }
+
+      if (restoreFocus) {
+        const linkButton = host.querySelector('[data-markdown-command="link"]')
+        if (linkButton && !linkButton.disabled) {
+          linkButton.focus()
+        } else if (editor && typeof editor.focus === 'function') {
+          editor.focus()
+        }
+      }
+    }
+
+    function openLinkPopover() {
+      const popover = host.querySelector('.markdown-link-popover')
+      const input = host.querySelector('.markdown-link-url-input')
+      if (!popover || !input || readOnly) {
+        return
+      }
+
+      const wysiwyg = isWysiwygMode()
+      const squire = wysiwyg && typeof editor.getSquire === 'function' ? editor.getSquire() : null
+      const codeMirror = !wysiwyg && typeof editor.getCodeMirror === 'function' ? editor.getCodeMirror() : null
+      let wysiwygRange = null
+      let selectedText = ''
+      let markdownSelection = null
+
+      if (squire && typeof squire.getSelection === 'function') {
+        const currentRange = squire.getSelection()
+        if (currentRange && typeof currentRange.cloneRange === 'function') {
+          wysiwygRange = currentRange.cloneRange()
+          selectedText = typeof squire.getSelectedText === 'function'
+            ? squire.getSelectedText()
+            : currentRange.toString()
+        }
+      } else if (codeMirror) {
+        markdownSelection = {
+          from: codeMirror.getCursor('from'),
+          to: codeMirror.getCursor('to')
+        }
+        selectedText = codeMirror.getSelection() || ''
+      }
+
+      savedLinkContext = {
+        isWysiwyg: wysiwyg,
+        wysiwygRange: wysiwygRange,
+        selectedText: selectedText,
+        markdownSelection: markdownSelection
+      }
+
+      popover.hidden = false
+      input.value = ''
+      input.focus()
+    }
+
+    function submitLinkPopover() {
+      const input = host.querySelector('.markdown-link-url-input')
+      if (!input || readOnly) {
+        return
+      }
+
+      const url = String(input.value || '').trim()
+      if (!url) {
+        input.focus()
+        return
+      }
+
+      const context = savedLinkContext || {
+        isWysiwyg: isWysiwygMode(),
+        wysiwygRange: null,
+        selectedText: '',
+        markdownSelection: null
+      }
+      closeLinkPopover(false)
+
+      if (context.isWysiwyg) {
+        const squire = typeof editor.getSquire === 'function' ? editor.getSquire() : null
+        if (squire) {
+          if (typeof squire.focus === 'function') {
+            squire.focus()
+          }
+          if (context.wysiwygRange && typeof squire.setSelection === 'function') {
+            try {
+              squire.setSelection(context.wysiwygRange)
+            } catch (_) {
+              // Ignore stale range if the DOM changed while the popover was open.
+            }
+          }
+        }
+
+        editor.exec('AddLink', {
+          linkText: context.selectedText || 'link text',
+          url: url
+        })
+        notifyChanged()
+        return
+      }
+
+      const codeMirror = typeof editor.getCodeMirror === 'function' ? editor.getCodeMirror() : null
+      if (codeMirror && context.markdownSelection) {
+        codeMirror.setSelection(context.markdownSelection.from, context.markdownSelection.to)
+      }
+      wrapSelection(editor, '[', `](${url})`, 'link text')
+    }
+
+    function handlePopoverKeydown(event) {
+      if (!event.target || !event.target.closest || !event.target.closest('.markdown-link-popover')) {
+        return false
+      }
+
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeLinkPopover(true)
+        return true
+      }
+
+      if (event.key === 'Enter' && event.target.classList && event.target.classList.contains('markdown-link-url-input')) {
+        event.preventDefault()
+        event.stopPropagation()
+        submitLinkPopover()
+        return true
+      }
+
+      return false
+    }
+
+    function handleHostKeydown(event) {
+      if (handlePopoverKeydown(event)) {
+        return
+      }
+
+      notifyShortcut(event)
+    }
+
     function applyReadOnlyState() {
+      if (readOnly) {
+        closeLinkPopover(false)
+      }
       host.classList.toggle('is-read-only', readOnly)
       host.querySelectorAll('[data-markdown-command]').forEach(function (button) {
         button.disabled = readOnly
@@ -671,31 +825,153 @@
     }
 
     host.innerHTML = `
-      <div class="markdown-toolbar" aria-label="Markdown formatting">
-        ${toolbarButton('undo', 'Undo', 'undo')}
-        ${toolbarButton('redo', 'Redo', 'redo')}
-        ${toolbarButton('heading', 'Heading', 'heading')}
-        ${toolbarButton('bold', 'Bold', 'bold')}
-        ${toolbarButton('italic', 'Italic', 'italic')}
-        ${toolbarButton('ul', 'Bulleted list', 'ul')}
-        ${toolbarButton('ol', 'Numbered list', 'ol')}
-        ${toolbarButton('quote', 'Quote', 'quote')}
-        ${toolbarButton('link', 'Link', 'link')}
-        ${toolbarButton('image', 'Image', 'image')}
-        ${toolbarButton('table', 'Table', 'table')}
-        ${toolbarButton('code', 'Code', 'code')}
+      <div class="markdown-toolbar-shell">
+        <div class="markdown-toolbar" aria-label="Markdown formatting">
+          ${toolbarButton('undo', 'Undo', 'undo')}
+          ${toolbarButton('redo', 'Redo', 'redo')}
+          ${toolbarButton('heading', 'Heading', 'heading')}
+          ${toolbarButton('bold', 'Bold', 'bold')}
+          ${toolbarButton('italic', 'Italic', 'italic')}
+          ${toolbarButton('ul', 'Bulleted list', 'ul')}
+          ${toolbarButton('ol', 'Numbered list', 'ol')}
+          ${toolbarButton('quote', 'Quote', 'quote')}
+          ${toolbarButton('link', 'Link', 'link')}
+          ${toolbarButton('image', 'Image', 'image')}
+          ${toolbarButton('table', 'Table', 'table')}
+          ${toolbarButton('code', 'Code', 'code')}
+        </div>
+        <div class="markdown-link-popover" role="dialog" aria-label="Insert link" hidden>
+          <input type="url" class="markdown-link-url-input" aria-label="Link URL" placeholder="https://example.com">
+          <button type="button" class="markdown-link-insert-button">Insert</button>
+          <button type="button" class="secondary-button markdown-link-cancel-button">Cancel</button>
+        </div>
       </div>
       <div id="markdown-body"></div>
     `
 
     function bindToolbar() {
+      const insertButton = host.querySelector('.markdown-link-insert-button')
+      const cancelButton = host.querySelector('.markdown-link-cancel-button')
+      if (insertButton) {
+        insertButton.addEventListener('click', function () {
+          submitLinkPopover()
+        })
+      }
+      if (cancelButton) {
+        cancelButton.addEventListener('click', function () {
+          closeLinkPopover(true)
+        })
+      }
+
       host.querySelectorAll('[data-markdown-command]').forEach(function (button) {
+        button.addEventListener('mousedown', function (event) {
+          event.preventDefault()
+        })
+
         button.addEventListener('click', async function () {
           if (readOnly) {
             return
           }
 
           const command = button.getAttribute('data-markdown-command')
+          if (command === 'link') {
+            const popover = host.querySelector('.markdown-link-popover')
+            if (popover && !popover.hidden) {
+              closeLinkPopover(true)
+            } else {
+              openLinkPopover()
+            }
+            return
+          }
+
+          closeLinkPopover(false)
+
+          if (isWysiwygMode()) {
+            const squire = typeof editor.getSquire === 'function' ? editor.getSquire() : null
+
+            if (command === 'undo') {
+              if (squire && typeof squire.undo === 'function') {
+                squire.undo()
+                notifyChanged()
+              }
+              return
+            }
+
+            if (command === 'redo') {
+              if (squire && typeof squire.redo === 'function') {
+                squire.redo()
+                notifyChanged()
+              }
+              return
+            }
+
+            if (command === 'heading') {
+              editor.exec('Heading', 1)
+              notifyChanged()
+              return
+            }
+
+            if (command === 'bold') {
+              editor.exec('Bold')
+              notifyChanged()
+              return
+            }
+
+            if (command === 'italic') {
+              editor.exec('Italic')
+              notifyChanged()
+              return
+            }
+
+            if (command === 'ul') {
+              editor.exec('UL')
+              notifyChanged()
+              return
+            }
+
+            if (command === 'ol') {
+              editor.exec('OL')
+              notifyChanged()
+              return
+            }
+
+            if (command === 'quote') {
+              editor.exec('Blockquote')
+              notifyChanged()
+              return
+            }
+
+            if (command === 'image') {
+              await pickAndInsertImage(function (src, attributes) {
+                editor.exec('AddImage', {
+                  altText: (attributes && attributes.alt) || 'image',
+                  imageUrl: src
+                })
+                notifyChanged()
+              })
+              return
+            }
+
+            if (command === 'table') {
+              if (squire && typeof squire.getSelection === 'function') {
+                const range = squire.getSelection()
+                if (range && !range.collapsed) {
+                  range.collapse(false)
+                  squire.setSelection(range)
+                }
+              }
+              editor.exec('Table', 2, 2, ['Column 1', 'Column 2', 'Text', 'Text'])
+              notifyChanged()
+              return
+            }
+
+            if (command === 'code') {
+              editor.exec('Code')
+              notifyChanged()
+            }
+            return
+          }
+
           const codeMirror = typeof editor.getCodeMirror === 'function' ? editor.getCodeMirror() : null
 
           if (command === 'undo' && codeMirror) {
@@ -735,14 +1011,6 @@
 
           if (command === 'quote') {
             insertMarkdown(editor, '> ')
-            return
-          }
-
-          if (command === 'link') {
-            const url = window.prompt('Link URL')
-            if (url) {
-              wrapSelection(editor, '[', `](${url})`, 'link text')
-            }
             return
           }
 
@@ -811,7 +1079,7 @@
 
         host.addEventListener('pointerdown', handleModeSwitchIntent, true)
         host.addEventListener('keydown', handleModeSwitchIntent, true)
-        host.addEventListener('keydown', notifyShortcut, true)
+        host.addEventListener('keydown', handleHostKeydown, true)
 
         if (options.initialHtml) {
           editor.setHtml(options.initialHtml, false)
@@ -826,6 +1094,7 @@
         }
 
         editor.on('changeModeBefore', function () {
+          closeLinkPopover(false)
           suppressModeSwitchChanges()
         })
 
@@ -869,6 +1138,14 @@
 
       insertImage: function (src, attributes) {
         if (readOnly) return
+        if (isWysiwygMode()) {
+          editor.exec('AddImage', {
+            altText: (attributes && attributes.alt) || 'image',
+            imageUrl: src
+          })
+          notifyChanged()
+          return
+        }
         const alt = escapeMarkdown((attributes && attributes.alt) || 'image')
         editor.insertText(`![${alt}](${src})`)
       },
@@ -876,6 +1153,14 @@
       insertLink: function (url, text) {
         if (readOnly) return
         const selectedText = text || this.getSelectedText() || url
+        if (isWysiwygMode()) {
+          editor.exec('AddLink', {
+            linkText: selectedText,
+            url: url
+          })
+          notifyChanged()
+          return
+        }
         editor.insertText(`[${escapeMarkdown(selectedText)}](${url})`)
       },
 
@@ -953,7 +1238,7 @@
         if (editor) {
           host.removeEventListener('pointerdown', handleModeSwitchIntent, true)
           host.removeEventListener('keydown', handleModeSwitchIntent, true)
-          host.removeEventListener('keydown', notifyShortcut, true)
+          host.removeEventListener('keydown', handleHostKeydown, true)
           if (typeof editor.destroy === 'function') {
             editor.destroy()
           } else if (typeof editor.remove === 'function') {

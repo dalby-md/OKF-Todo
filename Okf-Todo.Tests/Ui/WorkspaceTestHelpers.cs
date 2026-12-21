@@ -30,11 +30,7 @@ public sealed partial class NewTaskDialogUiTests
         }
 
         using var playwright = await Playwright.CreateAsync();
-        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
-        {
-            Channel = "msedge",
-            Headless = true
-        });
+        await using var browser = await playwright.Chromium.LaunchAsync(CreateHeadlessBrowserLaunchOptions());
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
             ViewportSize = new ViewportSize { Width = width, Height = height }
@@ -148,4 +144,16 @@ public sealed partial class NewTaskDialogUiTests
 
     private static ILocator TaskRowShell(IPage page, string title) =>
         page.Locator(".task-row-shell").Filter(new LocatorFilterOptions { HasText = title });
+
+    internal static string? GetHeadlessBrowserChannel(bool? isWindows = null) =>
+        (isWindows ?? OperatingSystem.IsWindows()) ? "msedge" : null;
+
+    internal static BrowserTypeLaunchOptions CreateHeadlessBrowserLaunchOptions(
+        IEnumerable<string>? ignoreDefaultArgs = null) =>
+        new()
+        {
+            Channel = GetHeadlessBrowserChannel(),
+            Headless = true,
+            IgnoreDefaultArgs = ignoreDefaultArgs
+        };
 }

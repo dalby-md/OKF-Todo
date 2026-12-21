@@ -4,6 +4,17 @@ namespace Photino.Okf_Todo.Data;
 
 public static class DatabasePathProvider
 {
+    public static string GetDataDirectory()
+    {
+        var dataDirectory = ResolveDataDirectory(
+            GetCurrentPlatform(),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Environment.GetEnvironmentVariable("XDG_DATA_HOME"));
+        Directory.CreateDirectory(dataDirectory);
+        return dataDirectory;
+    }
+
     public static string GetDatabasePath()
     {
         var databasePath = ResolveDatabasePath(
@@ -30,11 +41,12 @@ public static class DatabasePathProvider
         {
             DataSource = databasePath,
             ForeignKeys = true,
-            Pooling = pooling
+            Pooling = pooling,
+            DefaultTimeout = SqliteConnectionSetupInterceptor.BusyTimeoutMilliseconds / 1000
         }.ToString();
     }
 
-    internal static string ResolveDatabasePath(
+    internal static string ResolveDataDirectory(
         DatabasePlatform platform,
         string localApplicationDataPath,
         string userProfilePath,
@@ -56,7 +68,18 @@ public static class DatabasePathProvider
             _ => RequirePath(localApplicationDataPath, "local application data")
         };
 
-        return Path.Combine(dataRoot, "Okf-Todo", "okf-todo.db");
+        return Path.Combine(dataRoot, "Okf-Todo");
+    }
+
+    internal static string ResolveDatabasePath(
+        DatabasePlatform platform,
+        string localApplicationDataPath,
+        string userProfilePath,
+        string? xdgDataHome)
+    {
+        return Path.Combine(
+            ResolveDataDirectory(platform, localApplicationDataPath, userProfilePath, xdgDataHome),
+            "okf-todo.db");
     }
 
     private static DatabasePlatform GetCurrentPlatform()

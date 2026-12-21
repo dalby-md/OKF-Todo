@@ -87,6 +87,11 @@ public sealed class TaskChecklistService(AppDbContext dbContext)
         TaskChecklistReorderRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.OrderedChecklistItemIds is null)
+        {
+            throw new ValidationException("Checklist order must contain every checklist item exactly once.", "orderedChecklistItemIds");
+        }
+
         var items = await dbContext.TaskChecklistItems
             .Where(item => item.TaskId == request.TaskId)
             .ToListAsync(cancellationToken);
@@ -197,7 +202,7 @@ public sealed class TaskChecklistService(AppDbContext dbContext)
         });
     }
 
-    private static string NormalizeText(string text)
+    private static string NormalizeText(string? text)
     {
         return string.IsNullOrWhiteSpace(text)
             ? throw new ValidationException("Checklist text is required.", "text")

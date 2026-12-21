@@ -229,7 +229,7 @@ Within those groups, earlier deadlines rise first. Other sort choices help you f
 
 **Status order** groups tasks by the status order configured under **Settings → Data & values**: Active, Completed, then Cancelled by default. It is mainly useful in **All**, because most other views already contain only one status.
 
-Use **Asc** or **Desc** to reverse the selected order. For Triage order, ascending uses the sequence shown above.
+Use **Sort ascending** or **Sort descending** to reverse the selected order. For Triage order, ascending uses the sequence shown above.
 
 ## Add the right amount of task detail
 

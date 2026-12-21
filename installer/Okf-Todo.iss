@@ -27,7 +27,12 @@ LicenseFile=..\LICENSE
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+#ifdef TestNoSystemChanges
+AppMutex=OkfTodoSingleInstance_InstallerTest
+CreateUninstallRegKey=no
+#else
 AppMutex=OkfTodoSingleInstance
+#endif
 CloseApplications=yes
 RestartApplications=no
 
@@ -36,8 +41,10 @@ Source: "..\artifacts\installer\staging\core\*"; DestDir: "{app}"; Flags: ignore
 Source: "..\artifacts\installer\staging\okf\*"; DestDir: "{app}\okf"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\artifacts\installer\staging\integration\README.md"; DestDir: "{app}\integration"; Flags: ignoreversion
 
+#ifndef TestNoSystemChanges
 [Icons]
 Name: "{group}\OKF Todo"; Filename: "{app}\Okf-Todo.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Okf-Todo.exe"
+#endif
 
 [Run]
 Filename: "{app}\Okf-Todo.exe"; Description: "Launch OKF Todo"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
@@ -60,27 +67,30 @@ function JsonEscapePath(const Value: String): String;
 begin
   Result := Value;
   StringChangeEx(Result, '\', '\\', True);
+  StringChangeEx(Result, '"', '\"', True);
 end;
 
 procedure WriteMcpConfig;
 var
-  Config: String;
+  ConfigLines: TArrayOfString;
   ConfigPath: String;
   ExecutablePath: String;
 begin
   ForceDirectories(ExpandConstant('{app}\integration'));
   ExecutablePath := JsonEscapePath(ExpandConstant('{app}\Okf-Todo.exe'));
-  Config :=
-    '{' + #13#10 +
-    '  "mcpServers": {' + #13#10 +
-    '    "okf-todo": {' + #13#10 +
-    '      "command": "' + ExecutablePath + '",' + #13#10 +
-    '      "args": ["--mcp"]' + #13#10 +
-    '    }' + #13#10 +
-    '  }' + #13#10 +
-    '}' + #13#10;
+  ConfigLines := [
+    '{',
+    '  "mcpServers": {',
+    '    "okf-todo": {',
+    '      "command": "' + ExecutablePath + '",',
+    '      "args": ["--mcp"]',
+    '    }',
+    '  }',
+    '}'
+  ];
   ConfigPath := ExpandConstant('{app}\integration\mcp-config.json');
-  SaveStringToFile(ConfigPath, Config, False);
+  if not SaveStringsToUTF8FileWithoutBOM(ConfigPath, ConfigLines, False) then
+    RaiseException('Could not write UTF-8 MCP configuration to ' + ConfigPath);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

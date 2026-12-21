@@ -66,16 +66,14 @@ function Assert-InstallerDoesNotManageUserDatabase {
     param([Parameter(Mandatory)][string]$Path)
 
     $installerSource = Get-Content -LiteralPath $Path -Raw
-    $forbiddenReferences = @(
-        'okf-todo.db',
-        '{localappdata}\Okf-Todo\',
-        '{userappdata}\Okf-Todo\'
-    )
-    foreach ($forbiddenReference in $forbiddenReferences) {
-        if ($installerSource.IndexOf(
-            $forbiddenReference,
-            [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-            throw "Packaging safety violation: installer source must not manage the user database: $forbiddenReference"
-        }
+    if ($installerSource.IndexOf('okf-todo.db', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw 'Packaging safety violation: installer source must not manage the user database: okf-todo.db'
+    }
+
+    $appDataMatch = [System.Text.RegularExpressions.Regex]::Match(
+        $installerSource,
+        '(?i)\{(local|user)appdata\}[\\/]+Okf-Todo(?![A-Za-z0-9_-])')
+    if ($appDataMatch.Success) {
+        throw "Packaging safety violation: installer source must not manage the user database: $($appDataMatch.Value)"
     }
 }

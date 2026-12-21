@@ -4,7 +4,7 @@ Runs the Windows App Certification Kit (WACK) against the Store MSIX built by
 build-msix-store.ps1, and records the result next to the report.
 
 .DESCRIPTION
-This is the release gate in RELEASE-RUNBOOK.md: do not upload the Store package
+This is the release gate in STORE.md: do not upload the Store package
 unless this report says it passed. Run it from an elevated PowerShell window
 (Run as administrator), because WACK installs and uninstalls the package while
 it tests. The report and record are written under the ignored artifacts folder.

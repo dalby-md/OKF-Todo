@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Photino.Okf_Todo.Data;
 
 namespace Photino.Okf_Todo.Services;
 
@@ -43,15 +44,19 @@ public sealed class McpClientConfigurationService
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
         {
-            configPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Okf-Todo",
-                "integration",
-                "mcp-config.json");
+            configPath = ResolveFallbackConfigPath();
             WriteConfiguration(configPath, json);
         }
 
         return new McpClientConfiguration(configPath, json, configuration.Description);
+    }
+
+    internal static string ResolveFallbackConfigPath(string? dataDirectory = null)
+    {
+        return Path.Combine(
+            dataDirectory ?? DatabasePathProvider.GetDataDirectory(),
+            "integration",
+            "mcp-config.json");
     }
 
     internal static string? ResolveSourceProjectPath(string applicationBaseDirectory)

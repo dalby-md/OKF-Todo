@@ -1,7 +1,11 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Photino.Okf_Todo.Data;
 using Photino.Okf_Todo.Mcp;
+using Photino.Okf_Todo.Services;
 
 namespace Okf_Todo.Tests;
 
@@ -19,36 +23,7 @@ public sealed class McpServerProcessTests
 
         try
         {
-            var serverPath = Path.GetFullPath(Path.Combine(
-                AppContext.BaseDirectory,
-                "..",
-                "..",
-                "..",
-                "..",
-                "Okf-Todo",
-                "bin",
-#if DEBUG
-                "Debug",
-#else
-                "Release",
-#endif
-                "net10.0",
-                "Okf-Todo.exe"));
-            Assert.True(File.Exists(serverPath), $"Unified OKF Todo executable was not found at {serverPath}.");
-
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = serverPath,
-                WorkingDirectory = AppContext.BaseDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            startInfo.ArgumentList.Add("--mcp");
-            startInfo.ArgumentList.Add("--database-path");
-            startInfo.ArgumentList.Add(databasePath);
+            var (startInfo, serverOutputDirectory) = CreateServerStartInfo(databasePath);
 
             process = new Process { StartInfo = startInfo };
             Assert.True(process.Start());
@@ -141,7 +116,7 @@ public sealed class McpServerProcessTests
                 toolNames);
 
             var helpPath = Path.Combine(
-                Path.GetDirectoryName(serverPath)!,
+                serverOutputDirectory,
                 "wwwroot",
                 "help",
                 "mcp-server.md");
@@ -384,6 +359,193 @@ public sealed class McpServerProcessTests
     }
 
     [Fact]
+    public async Task McpServer_AppliesPreparedResetAtStartupAndSupportsUnicodeCaseInsensitiveSearch()
+    {
+        var testDirectory = Path.Combine(Path.GetTempPath(), "Okf-Todo.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(testDirectory);
+        var databasePath = Path.Combine(testDirectory, "mcp-pending-reset.db");
+        Process? process = null;
+
+        try
+        {
+            using var loggerFactory = LoggerFactory.Create(_ => { });
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath, pooling: false))
+                .Options;
+
+            string? safetyBackupPath;
+            await using (var setupContext = new AppDbContext(options))
+            {
+                await setupContext.Database.MigrateAsync();
+                await new LookupSeedService(setupContext, loggerFactory.CreateLogger<LookupSeedService>()).SeedAsync();
+                var listService = new TaskListService(setupContext);
+                await listService.EnsureDefaultListAsync();
+                var lifecycleService = new TaskLifecycleService(
+                    setupContext,
+                    loggerFactory.CreateLogger<TaskLifecycleService>());
+                var taskService = new TaskService(setupContext, lifecycleService, listService);
+                await taskService.CreateAsync(
+                    new TaskSaveRequest(
+                        null,
+                        "Stale pre-reset task that MCP startup must replace",
+                        "REQUEST",
+                        "<p>Pre-reset</p>",
+                        "HTML",
+                        "NORMAL",
+                        null,
+                        null,
+                        null,
+                        null),
+                    CancellationToken.None);
+
+                var preferenceService = new AppPreferenceService(
+                    setupContext,
+                    new InlinePreferencePathProvider(Path.Combine(testDirectory, "preferences.json")),
+                    loggerFactory.CreateLogger<AppPreferenceService>());
+                var backupService = new DatabaseBackupService(
+                    setupContext,
+                    new NullBackupDestinationPicker(),
+                    preferenceService,
+                    loggerFactory.CreateLogger<DatabaseBackupService>());
+                var maintenanceService = new DatabaseMaintenanceService(
+                    setupContext,
+                    new NullRestoreSourcePicker(),
+                    preferenceService,
+                    backupService,
+                    loggerFactory,
+                    loggerFactory.CreateLogger<DatabaseMaintenanceService>());
+
+                var resetResult = await maintenanceService.PrepareResetAsync(
+                    new DatabaseResetRequest(DatabaseResetModes.Empty, DatabaseMaintenanceService.ResetConfirmation));
+                Assert.True(resetResult.RequiresRestart);
+                safetyBackupPath = resetResult.SafetyBackupPath;
+            }
+
+            SqliteConnection.ClearAllPools();
+            Assert.True(File.Exists(Path.Combine(testDirectory, ".okf-todo.pending-operation.json")));
+
+            var (startInfo, _) = CreateServerStartInfo(databasePath);
+
+            process = new Process { StartInfo = startInfo };
+            Assert.True(process.Start());
+            _ = process.StandardError.ReadToEndAsync();
+
+            var nextRequestId = 1;
+            await SendAsync(process, new
+            {
+                jsonrpc = "2.0",
+                id = nextRequestId,
+                method = "initialize",
+                @params = new
+                {
+                    protocolVersion = "2024-11-05",
+                    capabilities = new { },
+                    clientInfo = new { name = "okf-todo-pending-reset-test", version = "1.0.0" }
+                }
+            });
+            using (var initResponse = await ReadResponseAsync(process, nextRequestId++))
+            {
+                Assert.True(initResponse.RootElement.TryGetProperty("result", out _));
+            }
+
+            await SendAsync(process, new { jsonrpc = "2.0", method = "notifications/initialized" });
+
+            async Task<JsonElement> CallToolAsync(string name, object arguments)
+            {
+                var id = nextRequestId++;
+                await SendAsync(process, new
+                {
+                    jsonrpc = "2.0",
+                    id,
+                    method = "tools/call",
+                    @params = new { name, arguments }
+                });
+                using var response = await ReadResponseAsync(process, id);
+                Assert.False(
+                    response.RootElement.TryGetProperty("error", out var rpcError),
+                    $"Tool {name} returned JSON-RPC error: {rpcError}");
+                var result = response.RootElement.GetProperty("result");
+                Assert.False(
+                    result.TryGetProperty("isError", out var isErrorProp) && isErrorProp.GetBoolean(),
+                    $"Tool {name} returned MCP error: {result}");
+                return ReadTextContent(response);
+            }
+
+            var initialList = await CallToolAsync("task_list", new { view = "all" });
+            Assert.Empty(initialList.EnumerateArray());
+            Assert.False(File.Exists(Path.Combine(testDirectory, ".okf-todo.pending-operation.json")));
+            Assert.Empty(Directory.GetFiles(testDirectory, "okf-todo-before-apply-*.db"));
+            Assert.True(File.Exists(safetyBackupPath));
+
+            var danishTask = await CallToolAsync("task_create", new
+            {
+                title = "Følge op på Sørens Æbletræ i Århus",
+                taskTypeCode = "REQUEST",
+                body = "Møde med Bjørn på Østerbro",
+                bodyFormatCode = "MARKDOWN",
+                tags = new[] { "Økonomi" }
+            });
+            var danishTaskId = danishTask.GetProperty("id").GetInt32();
+
+            var lowerSearch = await CallToolAsync("task_list", new
+            {
+                view = "active",
+                search = "sørens æbletræ"
+            });
+            Assert.Equal(danishTaskId, Assert.Single(lowerSearch.EnumerateArray()).GetProperty("id").GetInt32());
+
+            var upperBodySearch = await CallToolAsync("task_list", new
+            {
+                view = "active",
+                search = "BJØRN PÅ ØSTERBRO"
+            });
+            Assert.Equal(danishTaskId, Assert.Single(upperBodySearch.EnumerateArray()).GetProperty("id").GetInt32());
+
+            var tagCaseSearch = await CallToolAsync("task_list", new
+            {
+                view = "active",
+                search = "økonomi"
+            });
+            Assert.Equal(danishTaskId, Assert.Single(tagCaseSearch.EnumerateArray()).GetProperty("id").GetInt32());
+
+            process.StandardInput.Close();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        finally
+        {
+            if (process is { HasExited: false })
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+
+            process?.Dispose();
+            SqliteConnection.ClearAllPools();
+            DeleteTestDirectoryWithRetry(testDirectory);
+        }
+    }
+
+    private sealed class InlinePreferencePathProvider(string path) : IAppPreferencePathProvider
+    {
+        public string GetPreferencesPath() => path;
+    }
+
+    private sealed class NullBackupDestinationPicker : IBackupDestinationPicker
+    {
+        public Task<string?> PickAsync(
+            string suggestedFileName,
+            string? initialDirectory,
+            CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    }
+
+    private sealed class NullRestoreSourcePicker : IDatabaseRestoreSourcePicker
+    {
+        public Task<string?> PickAsync(
+            string? initialDirectory,
+            CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    }
+
+    [Fact]
     public async Task McpServer_ExercisesEveryAdvertisedToolPatchNullClearingErrorSurvivalAndHtmlSanitization()
     {
         var testDirectory = Path.Combine(Path.GetTempPath(), "Okf-Todo.Tests", Guid.NewGuid().ToString("N"));
@@ -393,20 +555,7 @@ public sealed class McpServerProcessTests
 
         try
         {
-            var serverPath = ResolveServerExecutablePath();
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = serverPath,
-                WorkingDirectory = AppContext.BaseDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            startInfo.ArgumentList.Add("--mcp");
-            startInfo.ArgumentList.Add("--database-path");
-            startInfo.ArgumentList.Add(databasePath);
+            var (startInfo, _) = CreateServerStartInfo(databasePath);
 
             process = new Process { StartInfo = startInfo };
             Assert.True(process.Start());
@@ -947,9 +1096,9 @@ public sealed class McpServerProcessTests
         }
     }
 
-    private static string ResolveServerExecutablePath()
+    private static (ProcessStartInfo StartInfo, string OutputDirectory) CreateServerStartInfo(string databasePath)
     {
-        var serverPath = Path.GetFullPath(Path.Combine(
+        var serverOutputDirectory = Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
             "..",
             "..",
@@ -962,10 +1111,51 @@ public sealed class McpServerProcessTests
 #else
             "Release",
 #endif
-            "net10.0",
-            "Okf-Todo.exe"));
-        Assert.True(File.Exists(serverPath), $"Unified OKF Todo executable was not found at {serverPath}.");
-        return serverPath;
+            "net10.0"));
+        var target = ResolveServerLaunchTarget(serverOutputDirectory);
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = target.FileName,
+            WorkingDirectory = AppContext.BaseDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var prefixArg in target.PrefixArguments)
+        {
+            startInfo.ArgumentList.Add(prefixArg);
+        }
+
+        startInfo.ArgumentList.Add("--mcp");
+        startInfo.ArgumentList.Add("--database-path");
+        startInfo.ArgumentList.Add(databasePath);
+        return (startInfo, serverOutputDirectory);
+    }
+
+    internal static (string FileName, IReadOnlyList<string> PrefixArguments) ResolveServerLaunchTarget(
+        string serverOutputDirectory,
+        bool? isWindows = null)
+    {
+        var windows = isWindows ?? OperatingSystem.IsWindows();
+        if (windows)
+        {
+            var exePath = Path.Combine(serverOutputDirectory, "Okf-Todo.exe");
+            Assert.True(File.Exists(exePath), $"Unified OKF Todo executable was not found at {exePath}.");
+            return (exePath, []);
+        }
+
+        var apphostPath = Path.Combine(serverOutputDirectory, "Okf-Todo");
+        if (File.Exists(apphostPath))
+        {
+            return (apphostPath, []);
+        }
+
+        var dllPath = Path.Combine(serverOutputDirectory, "Okf-Todo.dll");
+        Assert.True(File.Exists(dllPath), $"Unified OKF Todo assembly was not found at {dllPath}.");
+        return ("dotnet", [dllPath]);
     }
 
     private static async Task SendAsync(Process process, object message)

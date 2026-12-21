@@ -330,11 +330,11 @@ public sealed class SampleDataSeeder(
     public async Task<SampleDataSeedResult> SeedAsync(CancellationToken cancellationToken = default)
     {
         if (await dbContext.TaskItems.AnyAsync(
-            task => task.Tags.Any(taskTag => taskTag.TaskTag != null && taskTag.TaskTag.Value == SampleTag),
+            task => task.IsSampleData,
             cancellationToken))
         {
             throw new InvalidOperationException(
-                $"Sample tasks already exist. Remove tasks tagged '{SampleTag}' before seeding again.");
+                "Sample tasks already exist. Remove sample data before seeding again.");
         }
 
         var definitions = BuildDefinitions(DateTime.UtcNow);

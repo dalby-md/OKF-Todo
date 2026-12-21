@@ -191,7 +191,7 @@ def main() -> int:
         (
             table
             for table in schema["tables"]
-            if str(table["name"]) != "__EFMigrationsHistory"
+            if not str(table["name"]).startswith("__EFMigrations")
             and not str(table["name"]).startswith("sqlite_")
         ),
         key=lambda item: str(item["name"]),

@@ -45,14 +45,6 @@ public sealed partial class NewTaskDialogUiTests
 
         try
         {
-        if (Mutex.TryOpenExisting(DesktopSingleInstanceMutexName, out var existingMutex))
-        {
-            existingMutex.Dispose();
-            Assert.Fail(
-                "OKF Todo is already running on this machine. Close the open OKF Todo window before running "
-                + "DesktopSmoke tests so the single-instance check can start the isolated test window.");
-        }
-
         var executablePath = ResolveDesktopExecutableToTest();
         var applicationDirectory = Path.GetDirectoryName(executablePath)!;
         Assert.True(File.Exists(executablePath), $"Desktop executable to test was not found at {executablePath}.");
@@ -163,21 +155,31 @@ public sealed partial class NewTaskDialogUiTests
                   && ((typeof window.external?.sendMessage === 'function') || Boolean(window.chrome?.webview))
                 """));
 
-            // 2. Single-instance mutex: a second GUI instance exits cleanly without creating its DB,
-            // while --okf-command bypasses the desktop mutex while the GUI stays open.
-            var blockedDbPath = Path.Combine(testRoot, "second-instance-should-not-exist.db");
-            var blockedPrefsPath = Path.Combine(testRoot, "second-instance-prefs.json");
-            using (var secondGui = Process.Start(new ProcessStartInfo
+            // 2. Single-instance mutex per database: a second GUI instance targeting the same database
+            // exits cleanly before initializing preferences or UI, while --okf-command bypasses the mutex.
+            var blockedPrefsDir = Path.Combine(testRoot, "second-instance-blocked-prefs");
+            var blockedPrefsPath = Path.Combine(blockedPrefsDir, "prefs.json");
+            using (var secondGui = new Process
             {
-                FileName = executablePath,
-                WorkingDirectory = applicationDirectory,
-                UseShellExecute = false,
-                ArgumentList = { "--database-path", blockedDbPath, "--preferences-path", blockedPrefsPath }
-            })!)
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = executablePath,
+                    WorkingDirectory = applicationDirectory,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    ArgumentList = { "--database-path", databasePath, "--preferences-path", blockedPrefsPath }
+                }
+            })
             {
+                Assert.True(secondGui.Start());
+                var secondStdoutTask = secondGui.StandardOutput.ReadToEndAsync();
+                var secondStderrTask = secondGui.StandardError.ReadToEndAsync();
                 await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                var secondOutput = (await secondStdoutTask) + (await secondStderrTask);
                 Assert.Equal(0, secondGui.ExitCode);
-                Assert.False(File.Exists(blockedDbPath));
+                Assert.DoesNotContain("Static UI is ready at", secondOutput, StringComparison.Ordinal);
+                Assert.False(Directory.Exists(blockedPrefsDir));
             }
 
             using (var okfCli = new Process

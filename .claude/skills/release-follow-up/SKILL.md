@@ -5,11 +5,11 @@ description: After an OKF Todo version is built, take it through every public pl
 
 # Release follow-up
 
-Building and packaging a release is covered by the `photino-packaging` skill and `packaging/msix/RELEASE-RUNBOOK.md`. This skill starts when the version is ready to go out, and ends when every public place shows it, or says why not yet.
+Building and packaging a release is covered by the `photino-packaging` skill and `packaging/msix/STORE.md`. This skill starts when the version is ready to go out, and ends when every public place shows it, or says why not yet.
 
 Sources:
 - the "On each release" list in `docs/listings.md`;
-- the Store runbook `packaging/msix/RELEASE-RUNBOOK.md`;
+- the Store packaging and release runbook `packaging/msix/STORE.md`;
 - DalbyWeb's AGENTS.md rule on the installer link (`C:\git\DalbyWeb\AGENTS.md`).
 
 ## Rules
@@ -77,7 +77,7 @@ Then work through the places that are not done yet, in this order.
 
 ## 2. Microsoft Store
 
-- **The runbook covers this:** follow `packaging/msix/RELEASE-RUNBOOK.md`, sections 3 to 6. Before submitting, refresh the Store screenshot `docs/images/okf-todo-task-workspace.png` with `docs/images/screenshots/capture.ps1` (AGENTS.md).
+- **The runbook covers this:** follow `packaging/msix/STORE.md`, sections 3 to 6. Before submitting, refresh the Store screenshot `docs/images/okf-todo-task-workspace.png` with `docs/images/screenshots/capture.ps1` (AGENTS.md).
 - **Søren submits** in Partner Center. Certification can take days. The "submission processed" mail reaches Gmail, often forwarded from his Outlook address, and the weekly promotion inbox check reports it.
 - **After publication:** check the Store catalog (step 0) for the new package version and "What's new"; the public Store page shows no version number. Record the result in the Microsoft Store row of `docs/listings.md`. Søren may know the Store release is out before any mail arrives; the catalog is the proof.
 
@@ -135,7 +135,7 @@ Glama builds a Docker image of the MCP server from GitHub. Auto-release is on (A
 2. **Sync:** on Admin → Repository (`…/admin/repository`), click **Sync Server**. "Last known commit" should change to the commit `git rev-parse --short origin/main` gives in OKF-Todo. Reload the page after 10 to 20 seconds to see it.
 3. **The sync's test:** a sync starts a build test by itself. While it runs, the Dockerfile page shows "A test is already in progress" instead of the form. Open it from "Recent Tests" and wait until its status is `success` or `failed`; it takes about a minute. If it passed and built the release commit, auto-release publishes it as X.Y.Z: go to step 5 and don't click Build & Release, which would publish the same code again under the next patch number.
 4. **Build & Release, only if no test of the release commit ran:** with the pin empty and "Current head commit" at the release commit, click **Build & Release**. The page moves to the new test.
-5. **Check the test:** when its status is `success`, check its build log. It must say `git checkout <release commit>`, and the MCP handshake must report `serverInfo` version `X.Y.Z.0`. If it failed, show Søren the end of the log. Glama's build spec installs .NET 8 on Debian, so a change of target framework in `Okf-Todo.csproj` also needs the build steps changed under Admin → Dockerfile, after his yes.
+5. **Check the test:** when its status is `success`, check its build log. It must say `git checkout <release commit>`, and the MCP handshake must report `serverInfo` version `X.Y.Z.0`. If it failed, show Søren the end of the log. Glama's build spec installs .NET 10 on Debian, so a change of target framework in `Okf-Todo.csproj` also needs the build steps changed under Admin → Dockerfile, after his yes.
 6. **Check the release:** after about a minute, Admin → Releases lists the new release as Latest. Open its "View build test" and confirm it is the test from step 5. Record the number Glama gave it in `docs/listings.md`, if it isn't X.Y.Z. If the test page still says no release has been created after a few minutes, tell Søren rather than clicking "Create Release".
 
 Close the Chrome tab you opened when you are done.

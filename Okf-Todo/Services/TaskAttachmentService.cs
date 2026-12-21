@@ -7,6 +7,8 @@ namespace Photino.Okf_Todo.Services;
 public sealed class TaskAttachmentService(AppDbContext dbContext)
 {
     private const int MaximumFileSize = 25 * 1024 * 1024;
+    private const int MaximumEncodedBase64Characters = ((MaximumFileSize + 2) / 3) * 4;
+    private const int MaximumRawBase64Length = MaximumEncodedBase64Characters + (MaximumEncodedBase64Characters / 16) + 256;
 
     public async Task<IReadOnlyCollection<TaskAttachmentDto>> ListAsync(int taskId, CancellationToken cancellationToken)
     {
@@ -32,10 +34,26 @@ public sealed class TaskAttachmentService(AppDbContext dbContext)
         var task = await dbContext.TaskItems.SingleOrDefaultAsync(task => task.Id == request.TaskId, cancellationToken)
             ?? throw new ValidationException("Task was not found.", "taskId");
         EnsureTaskIsNotInTrash(task);
-        var fileName = Path.GetFileName(request.FileName?.Trim());
-        if (string.IsNullOrWhiteSpace(fileName))
+        var normalizedFileName = request.FileName?.Trim().Replace('\\', '/');
+        var fileName = Path.GetFileName(normalizedFileName);
+        if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or "..")
         {
             throw new ValidationException("File name is required.", "fileName");
+        }
+
+        if (fileName.Any(char.IsControl))
+        {
+            throw new ValidationException("File name contains invalid characters.", "fileName");
+        }
+
+        if (request.Base64Data is null)
+        {
+            throw new ValidationException("File content is invalid.", "base64Data");
+        }
+
+        if (ExceedsPreDecodeBase64Limit(request.Base64Data))
+        {
+            throw new ValidationException("Attachments cannot exceed 25 MB.", "base64Data");
         }
 
         byte[] content;
@@ -130,6 +148,34 @@ public sealed class TaskAttachmentService(AppDbContext dbContext)
     }
 
     private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    internal static bool ExceedsPreDecodeBase64Limit(string base64Data)
+    {
+        if (base64Data.Length <= MaximumEncodedBase64Characters)
+        {
+            return false;
+        }
+
+        if (base64Data.Length > MaximumRawBase64Length)
+        {
+            return true;
+        }
+
+        var nonWhitespaceCharacters = 0;
+        foreach (var character in base64Data)
+        {
+            if (character is not (' ' or '\t' or '\r' or '\n'))
+            {
+                nonWhitespaceCharacters++;
+                if (nonWhitespaceCharacters > MaximumEncodedBase64Characters)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 }
 
 public sealed record TaskAttachmentCreateRequest(

@@ -31,7 +31,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -151,7 +151,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -297,7 +297,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -405,7 +405,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -497,7 +497,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -542,7 +542,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -640,7 +640,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -735,7 +735,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -852,7 +852,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -870,7 +870,7 @@ public sealed partial class NewTaskDialogUiTests
         var links = page.Locator(".app-brand-link");
         Assert.Equal(2, await links.CountAsync());
         Assert.Equal("GitHub", await links.Nth(0).TextContentAsync());
-        Assert.Equal("https://github.com/dalby-md/Okf-Todo", await links.Nth(0).GetAttributeAsync("href"));
+        Assert.Equal("https://github.com/dalby-md/OKF-Todo", await links.Nth(0).GetAttributeAsync("href"));
         Assert.Equal("dalby.md", await links.Nth(1).TextContentAsync());
         Assert.Equal("https://dalby.md", await links.Nth(1).GetAttributeAsync("href"));
         Assert.Equal(0, await page.Locator(".app-brand-mark").CountAsync());
@@ -897,7 +897,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -992,7 +992,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1045,7 +1045,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1129,7 +1129,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1209,7 +1209,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1359,7 +1359,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1483,7 +1483,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1611,7 +1611,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1693,7 +1693,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1881,7 +1881,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync();
@@ -1918,7 +1918,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -1991,7 +1991,7 @@ public sealed partial class NewTaskDialogUiTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
+            Channel = GetHeadlessBrowserChannel(),
             Headless = true
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions

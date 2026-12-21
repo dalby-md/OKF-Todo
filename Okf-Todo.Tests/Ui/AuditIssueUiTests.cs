@@ -390,7 +390,7 @@ public sealed partial class NewTaskDialogUiTests
     {
         await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks: true);
         using var playwright = await Playwright.CreateAsync();
-        await using var browser = await playwright.Chromium.LaunchAsync(new() { Channel = "msedge", Headless = true, IgnoreDefaultArgs = ["--hide-scrollbars"] });
+        await using var browser = await playwright.Chromium.LaunchAsync(CreateHeadlessBrowserLaunchOptions(ignoreDefaultArgs: ["--hide-scrollbars"]));
         await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 1280, Height = 720 } });
         await context.AddInitScriptAsync(BridgeAdapterScript);
         await context.AddInitScriptAsync(ClipboardAdapterScript);

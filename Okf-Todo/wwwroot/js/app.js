@@ -1207,7 +1207,7 @@
               <h1 id="app-title">OKF Todo</h1>
               <span class="app-brand-tagline">Local task system</span>
               <nav class="app-brand-links" aria-label="Project links">
-                <a class="app-brand-link" href="https://github.com/dalby-md/Okf-Todo" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a class="app-brand-link" href="https://github.com/dalby-md/OKF-Todo" target="_blank" rel="noopener noreferrer">GitHub</a>
                 <a class="app-brand-link" href="https://dalby.md" target="_blank" rel="noopener noreferrer">dalby.md</a>
               </nav>
             </div>
@@ -1676,7 +1676,7 @@
         <div id="settings-overlay" class="modal-overlay" hidden>
           <section class="settings-dialog setup-dialog preferences-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
             <header class="settings-header preferences-header">
-              <h2 id="settings-title">Preferences</h2>
+              <h2 id="settings-title">Settings</h2>
               <button id="settings-close-button" class="secondary-button preferences-close-button" type="button">Close</button>
             </header>
 
@@ -7540,7 +7540,33 @@
     await runLifecycleAction('task.cancel', { hadUnsavedChanges })
   }
 
-  function renderHelpDocument(topic, html) {
+  function scrollToHelpAnchor(article, anchor) {
+    if (!article || !anchor) {
+      return false
+    }
+
+    let decodedAnchor = anchor
+    try {
+      decodedAnchor = decodeURIComponent(anchor)
+    } catch (_) {
+      // Keep raw anchor if it is not percent-encoded.
+    }
+
+    const target = Array.from(article.querySelectorAll('[id]')).find(function (element) {
+      return element.id === decodedAnchor || element.id === anchor
+    })
+    if (!target) {
+      return false
+    }
+
+    target.scrollIntoView({ block: 'start' })
+    if (typeof target.focus === 'function') {
+      target.focus({ preventScroll: true })
+    }
+    return true
+  }
+
+  function renderHelpDocument(topic, html, targetAnchor) {
     if (topic !== activeHelpTopic) {
       return
     }
@@ -7568,8 +7594,20 @@
             : null
 
       if (linkedTopic) {
-        link.setAttribute('href', `#help-${linkedTopic}`)
+        const hashIndex = href.indexOf('#')
+        const anchor = hashIndex >= 0 ? href.slice(hashIndex + 1) : ''
+        link.setAttribute('href', anchor ? `#help-${linkedTopic}-${anchor}` : `#help-${linkedTopic}`)
         link.setAttribute('data-help-topic-link', linkedTopic)
+        if (anchor) {
+          link.setAttribute('data-help-topic-anchor', anchor)
+        }
+        return
+      }
+
+      if (/^https?:\/\//i.test(href)) {
+        link.setAttribute('data-external-link', href)
+        link.setAttribute('target', '_blank')
+        link.setAttribute('rel', 'noopener noreferrer')
         return
       }
 
@@ -7631,10 +7669,13 @@
         })
     }
 
-    $('#help-content').empty().append(article).scrollTop(0)
+    const $helpContent = $('#help-content').empty().append(article)
+    if (!targetAnchor || !scrollToHelpAnchor(article, targetAnchor)) {
+      $helpContent.scrollTop(0)
+    }
   }
 
-  async function loadHelpTopic(topic, forceReload) {
+  async function loadHelpTopic(topic, forceReload, targetAnchor) {
     if (!Object.prototype.hasOwnProperty.call(helpTopics, topic)) {
       return
     }
@@ -7648,7 +7689,7 @@
       .attr('aria-current', 'page')
 
     if (!forceReload && helpDocumentCache.has(topic)) {
-      renderHelpDocument(topic, helpDocumentCache.get(topic))
+      renderHelpDocument(topic, helpDocumentCache.get(topic), targetAnchor)
       return
     }
 
@@ -7665,7 +7706,7 @@
       const preparedMarkdown = await prepareHelpMarkdown(topic, markdown)
       const html = await window.Editor.renderMarkdown(preparedMarkdown)
       helpDocumentCache.set(topic, html)
-      renderHelpDocument(topic, html)
+      renderHelpDocument(topic, html, targetAnchor)
     } catch (error) {
       if (topic !== activeHelpTopic) {
         return
@@ -8333,7 +8374,30 @@
     })
     $('#help-content').on('click', 'a[data-help-topic-link]', function (event) {
       event.preventDefault()
-      loadHelpTopic($(this).attr('data-help-topic-link'), false)
+      loadHelpTopic(
+        $(this).attr('data-help-topic-link'),
+        false,
+        $(this).attr('data-help-topic-anchor') || '')
+    })
+    $('#help-content').on('click', 'a[data-external-link]', function (event) {
+      event.preventDefault()
+      sendBridgeMessage('application.externalLink.open', {
+        url: $(this).attr('data-external-link')
+      }).catch(function (error) {
+        setStatus(getErrorMessage(error, 'Could not open the external link'), 'error')
+      })
+    })
+    $('#help-content').on('click', 'a[href^="#"]:not([data-help-topic-link])', function (event) {
+      const anchor = ($(this).attr('href') || '').slice(1)
+      if (!anchor) {
+        return
+      }
+
+      event.preventDefault()
+      const article = document.querySelector('#help-content .help-document')
+      if (article) {
+        scrollToHelpAnchor(article, anchor)
+      }
     })
     $('.app-brand-link').on('click', function (event) {
       event.preventDefault()

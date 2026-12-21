@@ -9,11 +9,14 @@ using Photino.Okf_Todo.Data;
 using Photino.Okf_Todo.Mcp;
 using Photino.Okf_Todo.Services;
 using System.Drawing;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Photino.Okf_Todo
 {
     internal class Program
     {
+        internal const string DefaultSingleInstanceMutexName = "OkfTodoSingleInstance";
         private static readonly Size DefaultWindowSize = new(1280, 800);
 
         [STAThread]
@@ -37,18 +40,25 @@ namespace Photino.Okf_Todo
                 throw new ArgumentException("--okf-command and --mcp cannot be used together.");
             }
 
+            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+            var databasePath = isMcpMode
+                ? ResolveMcpDatabasePath(args)
+                : ResolveDatabasePath(args, isOkfCommandMode, createDirectory: isOkfCommandMode);
+
             using var singleInstanceMutex = CreateSingleInstanceMutex(
                 isOkfCommandMode || isMcpMode,
+                databasePath,
                 out var isFirstInstance);
             if (!isFirstInstance)
             {
                 return;
             }
 
-            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
-            var databasePath = isMcpMode
-                ? ResolveMcpDatabasePath(args)
-                : ResolveDatabasePath(args, isOkfCommandMode);
+            if (!isMcpMode && !isOkfCommandMode)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+            }
+
             var preferencesPath = ResolvePreferencesPath(args);
 
             if (isMcpMode)
@@ -150,7 +160,7 @@ namespace Photino.Okf_Todo
                         {
                             var handler = services.GetRequiredService<BridgeMessageHandler>();
                             var response = await handler.HandleAsync(message);
-                            window.SendWebMessage(response);
+                            window.Invoke(() => window.SendWebMessage(response));
                         });
                     });
 
@@ -175,7 +185,10 @@ namespace Photino.Okf_Todo
             window.WaitForClose();
         }
 
-        private static Mutex? CreateSingleInstanceMutex(bool bypass, out bool isFirstInstance)
+        private static Mutex? CreateSingleInstanceMutex(
+            bool bypass,
+            string databasePath,
+            out bool isFirstInstance)
         {
             if (bypass)
             {
@@ -183,10 +196,40 @@ namespace Photino.Okf_Todo
                 return null;
             }
 
-            return new Mutex(true, "OkfTodoSingleInstance", out isFirstInstance);
+            var mutexName = GetSingleInstanceMutexName(databasePath);
+            return new Mutex(true, mutexName, out isFirstInstance);
         }
 
-        internal static string ResolveDatabasePath(string[] args, bool isOkfCommandMode)
+        internal static string GetSingleInstanceMutexName(
+            string databasePath,
+            string? defaultDatabasePath = null,
+            bool? caseInsensitivePaths = null)
+        {
+            var ignoreCase = caseInsensitivePaths
+                ?? (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS());
+            var normalizedTarget = NormalizePathForMutex(databasePath, ignoreCase);
+            var resolvedDefault = defaultDatabasePath ?? DatabasePathProvider.GetDatabasePath();
+            var normalizedDefault = NormalizePathForMutex(resolvedDefault, ignoreCase);
+
+            if (string.Equals(normalizedTarget, normalizedDefault, StringComparison.Ordinal))
+            {
+                return DefaultSingleInstanceMutexName;
+            }
+
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedTarget)));
+            return $"{DefaultSingleInstanceMutexName}_{hash}";
+        }
+
+        private static string NormalizePathForMutex(string path, bool ignoreCase)
+        {
+            var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            return ignoreCase ? fullPath.ToUpperInvariant() : fullPath;
+        }
+
+        internal static string ResolveDatabasePath(
+            string[] args,
+            bool isOkfCommandMode,
+            bool createDirectory = true)
         {
             var optionName = isOkfCommandMode
                 ? "--okf-database-path"
@@ -216,7 +259,11 @@ namespace Photino.Okf_Todo
             var fullPath = Path.GetFullPath(databasePath);
             var directory = Path.GetDirectoryName(fullPath)
                 ?? throw new ArgumentException($"{optionName} requires a file path with a parent directory.");
-            Directory.CreateDirectory(directory);
+            if (createDirectory)
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             return fullPath;
         }
 
@@ -341,26 +388,40 @@ namespace Photino.Okf_Todo
             }
         }
 
-        private static Size GetStartupWindowSize(WindowPreferenceDto preference)
+        internal static Size GetStartupWindowSize(WindowPreferenceDto preference)
         {
-            return preference is { IsMaximized: false, Width: not null, Height: not null }
+            return preference is { Width: not null, Height: not null }
                 ? new Size(preference.Width.Value, preference.Height.Value)
                 : DefaultWindowSize;
         }
 
         private static void ApplyStartupWindowPlacement(PhotinoWindow window, WindowPreferenceDto preference)
         {
-            if (preference is { IsMaximized: false, Left: not null, Top: not null })
-            {
-                window.SetLocation(new Point(preference.Left.Value, preference.Top.Value));
-                return;
-            }
+            ApplyStartupWindowPlacement(
+                preference,
+                location => window.SetLocation(location),
+                () => window.Center(),
+                maximized => window.SetMaximized(maximized));
+        }
 
-            window.Center();
+        internal static void ApplyStartupWindowPlacement(
+            WindowPreferenceDto preference,
+            Action<Point> setLocation,
+            Action center,
+            Action<bool> setMaximized)
+        {
+            if (preference is { Left: not null, Top: not null })
+            {
+                setLocation(new Point(preference.Left.Value, preference.Top.Value));
+            }
+            else
+            {
+                center();
+            }
 
             if (preference.IsMaximized)
             {
-                window.SetMaximized(true);
+                setMaximized(true);
             }
         }
 
@@ -382,12 +443,12 @@ namespace Photino.Okf_Todo
 
                 using var scope = services.CreateScope();
                 var image = scope.ServiceProvider.GetRequiredService<ImageService>()
-                    .GetAsync(imageId, CancellationToken.None)
+                    .GetRawAsync(imageId, CancellationToken.None)
                     .GetAwaiter()
                     .GetResult();
 
                 contentType = image.MimeType;
-                return new MemoryStream(Convert.FromBase64String(image.Base64Data));
+                return new MemoryStream(image.ImageData, writable: false);
             }
             catch (Exception exception)
             {
@@ -479,6 +540,7 @@ namespace Photino.Okf_Todo
             }
             services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath)));
+            services.AddSingleton(TimeProvider.System);
             services.AddSingleton<HtmlSanitizerService>();
             services.AddSingleton<WindowPlacementService>();
             services.AddSingleton<IAppPreferencePathProvider>(new AppPreferencePathProvider(preferencesPath));

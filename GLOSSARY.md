@@ -28,13 +28,41 @@ A deliberately separate test that validates installed OKF table descriptions and
 
 The Photino.NET desktop window hosting the static web UI.
 
-## BodyHtml
+## TaskItem
 
-The canonical rich text field for an issue. Stored as TinyMCE-produced HTML.
+The tracked work item in OKF Todo (`TaskItem` in C# and `TaskItems` in SQLite). Each task belongs to one `TaskList`, carries a title, required `TaskType`, `TaskStatus`, optional `TaskPriority`, `TaskSource`, `Body`, tags, checklist items, attachments, typed relationships, comments, waiting state, and automatic `Timeline` history.
+
+## TaskList
+
+A named container that owns a set of tasks (`TaskList` in C# and `TaskLists` in SQLite). Every installation seeds at least one default list, and views can filter to one list or show **All lists**.
+
+## Body and BodyFormat
+
+The rich description stored on a `TaskItem`. `Body` holds sanitized HTML when `BodyFormat` is `HTML` (edited with TinyMCE) or Markdown text when `BodyFormat` is `MARKDOWN` (edited with TOAST UI Editor in Markdown or WYSIWYG mode).
+
+## Lookup
+
+A controlled vocabulary entry with a stable `Code` used in application logic, CLI commands, and MCP tools, plus a configurable display `Name`, sort order, active flag, and optional default flag. Controlled lookups cover task types, statuses, priorities, sources, body formats, relationship types, and log event types.
+
+## TaskWaitingFor
+
+A waiting episode recorded for a task (`TaskWaitingFor` in C# and `TaskWaitingFors` in SQLite). At most one unresolved waiting record (`ResolvedAt IS NULL`) exists per task, placing an active task in the **Waiting** view and excluding it from **Ready** and **Act now** until cleared or resolved.
+
+## Timeline
+
+The chronological history of a task combining user-authored comments (`TaskComments`) and automatic audit entries (`TaskLogEntries`) recorded when fields, status, waiting state, checklist items, relationships, attachments, list membership, or Trash state change.
+
+## Trash
+
+Soft-deleted state (`DeletedAt IS NOT NULL`). Trashed tasks leave normal views and relationship options until restored or permanently deleted.
+
+## Sample Data
+
+Optional demonstration tasks seeded with `IsSampleData = 1` so the user can explore views, checklists, waiting states, and relationships and later remove the sample records without touching their own tasks.
 
 ## Image Reference
 
-A stable HTML reference to an image stored in SQLite.
+A stable reference (`app://image/<id>`) to an inline body image stored in SQLite (`Images`).
 
 Example:
 
@@ -44,40 +72,32 @@ Example:
 
 ## Image Resolver
 
-The code that turns an image reference into renderable image bytes for the editor or viewer. In v1, it should fetch image bytes through the Photino message bridge and use temporary editor URLs while editing.
+The frontend and bridge logic that turns an `app://image/<id>` reference into renderable image bytes for the HTML or Markdown editor and read-only viewer.
 
 ## Image Import
 
-Adding an image from local user input. In v1, this includes paste, drag/drop, and a static UI or TinyMCE file picker path that stores bytes through `image.create`.
-
-## Issue
-
-The tracked work item. In v1, prefer `Issue` over `Document` unless the product explicitly supports standalone documents.
+Adding an inline body image from paste, drag and drop, or the editor file picker, storing the image bytes in SQLite through `image.create`.
 
 ## Message Bridge
 
-The Photino JavaScript-to-C# communication channel. Application operations should use JSON request/response envelopes instead of ad hoc strings.
+The Photino JavaScript-to-C# communication channel. Desktop UI operations send JSON request and response envelopes over this bridge rather than calling an HTTP server.
 
 ## Message Envelope
 
 The JSON shape used on the Photino message bridge. Requests include `messageId`, `type`, and `payload`; responses include the same `messageId`, a result type, `ok`, and either `payload` or `error`.
 
-## REST API
-
-An HTTP-based application API. Out of scope for v1; issue, image, and database operations use the Photino message bridge instead.
-
 ## Offline-First
 
-The app can create, edit, save, and reopen issues without network access or external services.
+OKF Todo creates, edits, searches, backs up, and restores tasks locally in SQLite without network access, accounts, or hosted services.
 
 ## Sanitizer Allowlist
 
-The explicit set of HTML elements, attributes, CSS properties, and URL schemes accepted from TinyMCE before storing issue HTML.
+The explicit set of HTML elements, attributes, and URL schemes accepted before storing or rendering task HTML and rendered Markdown.
 
 ## Static UI
 
-HTML, CSS, JavaScript, jQuery, and TinyMCE assets stored under `Okf-Todo/wwwroot`. No npm, Vite, Vue, React, or bundler unless explicitly requested.
+HTML, CSS, JavaScript, jQuery, TinyMCE, and TOAST UI assets stored under `Okf-Todo/wwwroot`, without npm, Vite, Vue, React, or a bundler.
 
 ## Static Asset Loader
 
-The mechanism used by Photino to load packaged HTML, CSS, JavaScript, TinyMCE, and image/icon assets. In v1, use Photino static hosting for packaged assets only.
+The local loopback static file server started by Photino to serve packaged HTML, CSS, JavaScript, Help guides, and editor assets to the desktop WebView.

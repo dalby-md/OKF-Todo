@@ -1,8 +1,44 @@
 # Installed Contract Test User Stories
 
-The installed contract test project verifies OKF Todo from the perspective of an external AI harness. It uses only the Windows-installed executables, installed OKF files, and isolated disposable SQLite databases.
+The installed contract test project verifies an installed Windows copy of OKF Todo across both its live desktop window and its external AI harness surfaces. It uses only the Windows-installed executable, installed OKF files, and isolated disposable SQLite databases.
 
 The project is disabled in the main solution by default because these stories require a Windows installation of OKF Todo. They can still be run explicitly whenever the installed product contract needs verification.
+
+## Desktop GUI user stories
+
+### Open the installed desktop window and enforce single-instance startup
+
+As a desktop user launching the installed `Okf-Todo.exe`, I want the visible Photino window to load the WebView2 workspace while blocking duplicate GUI launches against the same database.
+
+The `DesktopSmoke` test verifies that:
+
+- Installed `Okf-Todo.exe` starts a local static file server, opens a visible Photino window, and loads `index.html` in WebView2.
+- The disposable SQLite database passed via `--database-path` is initialized.
+- A second GUI launch against the same database exits immediately without starting a second server.
+- Personal preferences in `%LOCALAPPDATA%\Okf-Todo\app-preferences.json` remain unchanged.
+
+### Walk through daily desktop workflows at full speed or human watch speed
+
+As a developer or reviewer verifying an installed Windows build (`Fast` or `Watch` mode), I want one automated end-to-end GUI run to exercise daily task workflows inside the real installed desktop window, either as fast as possible or at a watchable pace with visual chapter progress.
+
+The opt-in `DesktopShowcase` test verifies 16 chapters against the live installed window:
+
+- First-run sample-data seeding (50 marked tasks), reset confirmation gating, and selective sample-data removal.
+- Task list creation, renaming, deletion, and drag-and-drop reordering.
+- Task creation across concrete lists and **All lists** using buttons and function-key shortcuts (`F2`, `F8`).
+- Metadata fields, optional **Task details** sections (**Source**, **Owner**, **Responsible**, **Relationships**), Select2 tag entry/removal, and `F8` saving.
+- TinyMCE HTML editing, inline PNG image paste served over `app://image/<id>`, and the **Unsaved changes** warning dialog.
+- TOAST UI Markdown WYSIWYG and CodeMirror source editing.
+- Checklist creation, completion progress, reordering, and confirmed deletion, plus file attachment storage with SHA-256 hashing.
+- Typed task relationships, cross-list navigation, and the hidden-context disclosure banner.
+- Timeline comment creation, confirmed comment deletion, and **All activity** / **Comments** / **Changes** filtering.
+- Triage views (**Attention**, **Act now**, **Waiting**, **Ready**) and waiting-target transitions.
+- `F3` search focus, **Compact** and **Expanded** filter layouts, filter chips, and sort modes/directions.
+- Starred tasks, single-task and bulk selection list moves, and **Undo**.
+- Work inventory export presets, recipe sorting, live preview, and **Copy as HTML** / Markdown fallback without leaking bodies or comments.
+- `F9` completion, read-only task review, finished-task edit-lock toggling, reopening, and cancellation.
+- Reversible **Trash**, toast **Undo**, bulk move of cancelled work to Trash, restoring, permanent deletion, and **Empty Trash**.
+- **Dark** color scheme, font sizes, **Stacked** / **Auto** layout, standard badge color reset, offline **Help** (`F1`) with live runtime paths, zero console/page/HTTP errors, and clean window exit.
 
 ## MCP user stories
 

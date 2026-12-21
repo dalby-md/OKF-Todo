@@ -35,14 +35,10 @@ public sealed class DesktopStartupSmokeTests
             "Timed out waiting for another DesktopSmoke test to finish.");
         try
         {
-        // A second desktop instance exits at once without an error when OKF Todo is already open,
-        // which would look like a startup crash here.
-        if (Mutex.TryOpenExisting(SingleInstanceMutexName, out var existing))
-        {
-            existing.Dispose();
-            Assert.Fail("OKF Todo is already running on this machine. Close it and run this test again: "
-                + "a second desktop instance exits at once, so the test cannot tell whether startup works.");
-        }
+        // Simulate an open personal OKF Todo window when none is running, proving that isolated
+        // --database-path desktop windows do not collide with the default OkfTodoSingleInstance mutex.
+        // Win32 Mutex ownership has thread affinity, so acquire and release it on one dedicated thread.
+        using var simulatedPersonalMutex = new DedicatedThreadMutexLease(SingleInstanceMutexName);
 
         var applicationPath = GetWindowsApplicationPath();
         var testDirectory = Path.Combine(Path.GetTempPath(), "Okf-Todo.Tests", Guid.NewGuid().ToString("N"));
@@ -167,6 +163,52 @@ public sealed class DesktopStartupSmokeTests
             {
                 Thread.Sleep(500);
             }
+        }
+    }
+
+    private sealed class DedicatedThreadMutexLease : IDisposable
+    {
+        private readonly ManualResetEventSlim _release = new(false);
+        private readonly Thread _thread;
+
+        public DedicatedThreadMutexLease(string mutexName)
+        {
+            using var ready = new ManualResetEventSlim(false);
+            _thread = new Thread(() =>
+            {
+                Mutex? mutex = null;
+                var ownsMutex = false;
+                try
+                {
+                    mutex = new Mutex(true, mutexName, out ownsMutex);
+                }
+                catch
+                {
+                    ownsMutex = false;
+                }
+
+                ready.Set();
+                if (ownsMutex && mutex is not null)
+                {
+                    _release.Wait();
+                    mutex.ReleaseMutex();
+                }
+
+                mutex?.Dispose();
+            })
+            {
+                IsBackground = true,
+                Name = "Simulated personal OkfTodoSingleInstance holder"
+            };
+            _thread.Start();
+            ready.Wait();
+        }
+
+        public void Dispose()
+        {
+            _release.Set();
+            _thread.Join(TimeSpan.FromSeconds(5));
+            _release.Dispose();
         }
     }
 }

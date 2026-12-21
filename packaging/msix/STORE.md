@@ -1,15 +1,14 @@
-# Microsoft Store package
+# Microsoft Store package and release runbook
 
-This is the production Store packaging path for the reserved **OKF Todo**
-product. It is independent of both the Inno Setup installer and the locally
-signed MSIX feasibility prototype.
+This guide covers building, certifying, and publishing the production Microsoft
+Store package for **OKF Todo** (<https://apps.microsoft.com/detail/9PP5FM2933BR>).
+The Store `.msix` package is separate from the [Inno Setup installer](../../docs/installer-build-and-signing.md),
+while sharing the same `win-x64` application payload and external user database.
 
-For the complete repeatable workflow—including version selection, testing,
-Partner Center submission, `runFullTrust`, metadata-only changes, certification
-failures, rollout recovery, and post-publication checks—use the
-[Microsoft Store release runbook](RELEASE-RUNBOOK.md).
+## Store identity
 
-## Reserved Store identity
+These values match `packaging/msix/store-identity.psd1` and Partner Center. Keep
+them unchanged so Windows delivers each new submission as an in-place update:
 
 | Property | Value |
 | --- | --- |
@@ -20,16 +19,17 @@ failures, rollout recovery, and post-publication checks—use the
 | Package family name | `SrenDalby.OKF-Todo_0h80bfdm231km` |
 | Execution alias | `okf-todo.exe` |
 
-The package identity name and publisher are assigned by Partner Center. Do not
-rename or normalize them. The user-facing Store and Start-menu name remains
-**OKF Todo**.
+The identity and publisher values are public package metadata. Never commit
+Microsoft account credentials, recovery codes, Partner Center session data,
+tokens, certificates, or generated packages; build output stays under the
+gitignored `artifacts` directory.
 
 ## Store listing values
 
-These are the agreed values for the Partner Center **Store listing** and
-**Properties** pages. Check every submission against them instead of trusting
-values copied from the previous one. winget shows several of them too, because
-`winget install okf-todo` installs through the Store.
+Check every Partner Center submission's **Store listing** and **Properties**
+pages against these values instead of trusting values copied from the previous
+submission (`winget install okf-todo` installs from the Store and surfaces
+several of these fields):
 
 | Field | Value |
 | --- | --- |
@@ -48,55 +48,209 @@ values copied from the previous one. winget shows several of them too, because
 | Store logo (1:1) | `docs/images/okf-todo-store-logo.png` |
 | What's new | The release notes for the submitted version, `docs/release-notes/v<version>.md` |
 
-The copyright line must match `LICENSE` exactly; MIT requires that notice to stay
-with every copy. The pitch and other listings are tracked in
-[Where OKF Todo is listed](../../docs/listings.md).
+The copyright line must match `LICENSE` word for word. Public directory listings
+and the release pitch are tracked in [Where OKF Todo is listed](../../docs/listings.md).
 
-## Build the Store artifact
+## Version rule
 
-Install Microsoft's lightweight Windows App Development CLI once:
+MSIX versions use four numeric parts (`major.minor.patch.revision`). Use the
+three-part product version from `<VersionPrefix>` in `Okf-Todo/Okf-Todo.csproj`
+and keep `revision` at `0` (for example, product version `1.0.5` produces Store
+version `1.0.5.0`).
 
-```powershell
-winget install -e --id Microsoft.WinAppCli --source winget
-```
-
-Then run from the repository root:
-
-```powershell
-.\packaging\msix\build-msix-store.ps1 -Version 1.0.0.0
-```
-
-The upload artifact is written to:
-
-```text
-artifacts\msix-store\output\Okf-Todo-1.0.0.0-win-x64-store.msix
-```
-
-The script deliberately does not accept a certificate and does not install the
-package. The exact Partner Center identity is embedded, and the package remains
-unsigned until Microsoft signs it after Store certification. Upload this `.msix`
-in the product's **Packages** submission page.
-
-Every later Store submission must use a higher four-part package version. Keep
-the identity values in `store-identity.psd1` unchanged.
+Every uploaded package must have a higher version than every previously
+published package for the same architecture. Never reuse or lower a version.
+When package contents change after upload in a coordinated GitHub, Inno Setup,
+and Store release, increment the three-part patch version across all channels
+(for example, `1.0.5` / `1.0.5.0` to `1.0.6` / `1.0.6.0`) rather than bumping
+only the fourth MSIX part.
 
 ## Data and MCP behavior
 
-The Store package contains application files only. Construction fails if a
-SQLite database enters the payload. Install, update, repair, and uninstall do
-not manage `%LOCALAPPDATA%\Okf-Todo\okf-todo.db`, so the Store and Inno builds
-use the same external local-first database without replacing it.
+The Store package contains application files only. `build-msix-store.ps1` fails
+if any SQLite database, journal, or WAL file enters the staged payload.
+Installing, updating, repairing, or uninstalling the Store app never touches
+`%LOCALAPPDATA%\Okf-Todo\okf-todo.db`, so Store and Inno Setup installations
+share the same external database safely.
 
-The Store app advertises `okf-todo.exe` as a stable execution alias. Its bundled
-`integration\mcp-config.json` starts `okf-todo.exe --mcp`, avoiding a versioned
-WindowsApps path while retaining the complete MCP interface.
+The Store package registers the execution alias `okf-todo.exe`, and its bundled
+`integration\mcp-config.json` runs `okf-todo.exe --mcp` so MCP clients never
+depend on a versioned `WindowsApps` folder path.
 
-## Before submission
+## One-time prerequisites
 
-Follow the [release runbook's build, test, and certification gate](RELEASE-RUNBOOK.md#2-build-and-test).
-It requires certification of the exact Store MSIX that will be uploaded;
-a successful test of the development prototype does not validate that artifact.
-Continue through the runbook for Partner Center metadata, coordinated publication,
-and post-publication checks.
+1. Access to the Microsoft account that owns the Partner Center developer
+   account.
+2. The .NET 10 SDK (or a newer SDK with the .NET 10 runtime).
+3. Microsoft's Windows App Development CLI:
 
-The reserved product page is <https://apps.microsoft.com/detail/9PP5FM2933BR>.
+   ```powershell
+   winget install -e --id Microsoft.WinAppCli --source winget
+   ```
+
+4. The Windows SDK **Windows App Certification Kit** (`appcert.exe`) for local
+   certification testing.
+
+The Store upload `.msix` is intentionally unsigned; Microsoft signs it after
+Store certification, so the Store build requires no code-signing certificate.
+
+## Release checklist
+
+### 1. Prepare the source
+
+1. Set the new version in `Okf-Todo/Okf-Todo.csproj` (`<VersionPrefix>`),
+   `server.json`, and `docs/release-notes/v<version>.md`, and confirm the
+   four-part Store version (`<version>.0`) is higher than the live Store
+   package.
+2. Confirm the working tree contains only changes intended for the release:
+   user-visible Help updates under `docs/help` match build output, any database
+   schema change has a reviewed EF Core migration and regenerated OKF bundle,
+   and `docs/images/okf-todo-task-workspace.png` has been refreshed with
+   `docs/images/screenshots/capture.ps1` without private task data.
+3. Back up your personal database before manual upgrade testing.
+
+### 2. Build, certify, and test
+
+1. Run the complete built-code test suite (services, SQLite, all 40 stdio MCP
+   tools, Playwright browser UI, and `Category=DesktopSmoke` Photino desktop GUI
+   tests; isolated test launches can run while your personal OKF Todo window is
+   open):
+
+   ```powershell
+   dotnet build -c Release
+   dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
+   ```
+
+2. **Build the Store `.msix` before building the Inno Setup installer.**
+   `build-msix-store.ps1` invokes `build-installer.ps1 -SkipInstallerCompile`
+   to stage its payload, which empties `artifacts\installer` and would remove an
+   earlier Inno Setup `.exe`. When `-Version` is omitted, the script resolves
+   `<VersionPrefix>.0` from `Okf-Todo/Okf-Todo.csproj`:
+
+   ```powershell
+   .\packaging\msix\build-msix-store.ps1
+   ```
+
+   You can also pass `-Version 1.0.6.0` explicitly. The unsigned upload package
+   is written to:
+
+   ```text
+   artifacts\msix-store\output\Okf-Todo-<version>.0-win-x64-store.msix
+   ```
+
+3. Run the Windows App Certification Kit against that exact Store `.msix` from
+   an elevated PowerShell window (**Run as administrator**) in an active desktop
+   session:
+
+   ```powershell
+   .\packaging\msix\test-msix-store-wack.ps1 -Version 1.0.6.0
+   ```
+
+   WACK installs, tests, and uninstalls the package, writes its XML report and
+   summary record under `artifacts\msix-store\wack\<version>.0`, and exits with
+   an error unless the result is `PASS`. Do not upload a package that has not
+   passed WACK.
+
+4. Build (and sign) the Inno Setup candidate installer following
+   [installer-build-and-signing.md](../../docs/installer-build-and-signing.md),
+   install it, and run the installed-product contract suite:
+
+   ```powershell
+   dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release
+   ```
+
+### 3. Create the Partner Center submission
+
+1. Open **OKF Todo** in **Partner Center → Apps and games** and select **Start
+   update** (or **Create a new submission**).
+2. Under **Packages**, upload `Okf-Todo-<version>.0-win-x64-store.msix`, wait
+   for validation to finish, and confirm the displayed identity, architecture,
+   and four-part version.
+3. Check **Pricing and availability**, **Properties**, **Age ratings**, and the
+   privacy policy URL.
+4. Update **Store listing**:
+   - confirm **OKF Todo** is selected under **Product name**;
+   - paste `docs/release-notes/v<version>.md` into **What's new in this version**;
+   - upload refreshed `docs/images/okf-todo-task-workspace.png` (confirming no
+     private task data) and `docs/images/okf-todo-store-logo.png` when artwork
+     changed;
+   - verify description, short description, copyright, MIT license URL, website,
+     support URL, privacy URL, category, and pricing against
+     [Store listing values](#store-listing-values).
+5. Check the persistent reviewer notes under **Supplemental info → Additional
+   Testing Information** in the product's left menu (**Notes for
+   Certification**). Update them only if application behavior changed; keep the
+   `runFullTrust` and testing notes from section 4 there.
+6. Under **Submission options**, choose the publishing timing:
+   - for a coordinated Store and GitHub launch, select **Don't publish this
+     submission until I select Publish now**;
+   - when the GitHub release is already live (for example, an urgent fix),
+     select **Publish this submission as soon as it passes certification**.
+7. Confirm Partner Center marks every section complete, then select **Submit for
+   certification**.
+
+### 4. Explain `runFullTrust`
+
+Keep `runFullTrust`. Photino runs OKF Todo as a packaged Win32 desktop app
+outside AppContainer using the signed-in user's standard permissions, without
+requesting administrator elevation.
+
+Keep this explanation in **Supplemental info → Additional Testing Information**
+(**Notes for Certification**):
+
+> OKF Todo is a packaged Photino.NET Win32 app requiring runFullTrust to launch outside AppContainer. It uses only the signed-in user's standard permissions and never requests administrator elevation. Full trust supports its desktop window, localhost-only server, local SQLite data, file dialogs, attachments, backup/export, and local command-line and MCP interfaces. It installs no services or drivers, makes no machine-wide changes, and sends no task data to cloud services.
+
+Keep these reviewer test notes below it:
+
+> No account, credentials, subscription, or external service is required. Launch OKF Todo from the Start menu and create and save a task to exercise the main workflow. File dialogs can be tested through database backup or export and attachment selection. All application functionality works locally.
+
+### 5. Coordinate certification and GitHub publication
+
+A submitted Partner Center draft is locked during certification. Cancel and
+resubmit only for a serious defect, because resubmission restarts certification.
+
+While certification runs, prepare the signed Inno Setup installer and GitHub
+draft release as described in
+[Coordinate a Store and GitHub release](../../docs/installer-build-and-signing.md#coordinate-a-store-and-github-release).
+Once certification succeeds and the GitHub draft is ready, select **Publish
+now** in Partner Center and immediately publish the GitHub draft as **Latest**.
+
+### 6. Verify after publication and complete release follow-up
+
+1. Wait until Partner Center reports **In the Store** and check the live Store
+   catalog version (the public Store web page does not display package version
+   numbers).
+2. Open the public Store page in a private browser window to confirm the title,
+   description, screenshot, privacy link, and install button.
+3. Install or update OKF Todo from Microsoft Store and confirm:
+   - the app launches from Start and preserves existing tasks and database;
+   - creating, editing, completing, and recovering a task works;
+   - attachments, backup/export, and offline Help work;
+   - `okf-todo.exe --mcp` resolves through the execution alias.
+4. Follow the [`release-follow-up` skill](../../.agents/skills/release-follow-up/SKILL.md)
+   and [On each release](../../docs/listings.md#on-each-release) to update and
+   verify the GitHub release, `dalby.md` release notes and feed, official MCP
+   Registry (`server.json`), Glama, and directory listings.
+
+## Common update scenarios
+
+- **Metadata or screenshot change only:** create a Partner Center submission,
+  update **Store listing**, and submit for certification without uploading a new
+  `.msix` or bumping the version.
+- **Certification failure:** save the certification report, fix the reported
+  issue, re-run tests, bump the three-part patch version across channels if
+  package contents changed after upload, rebuild the Store `.msix` and WACK
+  report, and resubmit with a short reviewer note. Do not remove `runFullTrust`
+  to bypass review.
+- **Bad update already published:** halt any gradual rollout (halting stops new
+  deliveries without downgrading existing installs), or temporarily stop new
+  acquisitions in Partner Center for a severe defect, then ship a fixed build
+  with a higher version. Never submit a lower version as a rollback.
+
+## Official references
+
+- [Publish an update to an MSIX app](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/publish-update-to-your-app-on-store)
+- [Manage and update an app](https://learn.microsoft.com/en-us/windows/apps/publish/faq/manage-and-update-your-app)
+- [App package update constraints](https://learn.microsoft.com/en-us/windows/msix/app-package-updates)
+- [Store submission options and restricted capabilities](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/manage-submission-options)
+- [App capability declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations)

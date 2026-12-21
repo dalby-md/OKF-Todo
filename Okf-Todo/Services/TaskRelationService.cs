@@ -36,6 +36,8 @@ public sealed class TaskRelationService(AppDbContext dbContext)
             ?? throw new ValidationException("Related task was not found.", "targetTaskId");
         EnsureTaskIsNotInTrash(source);
         EnsureTaskIsNotInTrash(target);
+        if (string.IsNullOrWhiteSpace(request.RelationTypeCode))
+            throw new ValidationException("Relationship type was not found.", "relationTypeCode");
         var code = request.RelationTypeCode.Trim().ToUpperInvariant();
         var type = await dbContext.TaskRelationTypes.SingleOrDefaultAsync(item => item.Code == code && item.IsActive, token)
             ?? throw new ValidationException("Relationship type was not found.", "relationTypeCode");
@@ -73,8 +75,8 @@ public sealed class TaskRelationService(AppDbContext dbContext)
         var now = DateTime.UtcNow;
         var source = relation.SourceTask!;
         var target = relation.TargetTask!;
-        EnsureTaskIsNotInTrash(source);
-        EnsureTaskIsNotInTrash(target);
+        var requestingTask = source.Id == request.TaskId ? source : target;
+        EnsureTaskIsNotInTrash(requestingTask);
         var type = relation.TaskRelationType!;
         dbContext.TaskRelations.Remove(relation);
         await AddLogAsync(source.Id, "RELATION_REMOVED", $"Relationship removed: {type.Name} {target.Title}", target.Title, now, token);

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Photino.Okf_Todo;
 using Photino.Okf_Todo.Data;
 using Photino.Okf_Todo.Services;
 
@@ -142,6 +143,63 @@ public sealed class OkfCommandProcessTests
             Assert.Equal(2, result.ExitCode);
             Assert.True(string.IsNullOrWhiteSpace(result.StandardOutput));
             Assert.Contains("requires one JSON command on standard input", result.StandardError);
+        }
+        finally
+        {
+            DeleteTestDirectory(testDirectory);
+        }
+    }
+
+    [Fact]
+    public async Task OkfCommandMode_SupportsCaseInsensitiveUnicodeSearchWhileDatabaseScopedMutexIsHeld()
+    {
+        var testDirectory = CreateTestDirectory();
+        var databasePath = Path.Combine(testDirectory, "okf-command-search.db");
+
+        try
+        {
+            var scopedMutexName = Program.GetSingleInstanceMutexName(databasePath);
+            using var mutex = new NamedMutexLease(scopedMutexName);
+            Assert.True(mutex.Acquired);
+
+            var createRequest = JsonSerializer.Serialize(new
+            {
+                messageId = "create-danish",
+                type = "task.create",
+                payload = new
+                {
+                    title = "Gennemgå Årsrapport med Søren",
+                    taskTypeCode = "REQUEST",
+                    body = "Tjek Ændringslog",
+                    bodyFormatCode = "MARKDOWN",
+                    taskPriorityCode = "NORMAL",
+                    taskSourceCode = (string?)null,
+                    sourceReference = "ÅR-2026",
+                    sourceUrl = (string?)null,
+                    deadline = (DateTime?)null
+                }
+            }, JsonOptions);
+
+            var createResult = await RunCommandAsync(databasePath, createRequest);
+            Assert.Equal(0, createResult.ExitCode);
+
+            var searchRequest = JsonSerializer.Serialize(new
+            {
+                messageId = "list-danish",
+                type = "task.list",
+                payload = new
+                {
+                    view = "active",
+                    search = "årsrapport med søren"
+                }
+            }, JsonOptions);
+
+            var searchResult = await RunCommandAsync(databasePath, searchRequest);
+            Assert.Equal(0, searchResult.ExitCode);
+            using var response = JsonDocument.Parse(searchResult.StandardOutput);
+            Assert.True(response.RootElement.GetProperty("ok").GetBoolean());
+            var matched = Assert.Single(response.RootElement.GetProperty("payload").EnumerateArray());
+            Assert.Equal("Gennemgå Årsrapport med Søren", matched.GetProperty("title").GetString());
         }
         finally
         {

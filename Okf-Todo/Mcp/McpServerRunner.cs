@@ -34,6 +34,7 @@ internal static class McpServerRunner
 
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath)));
+        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<HtmlSanitizerService>();
         builder.Services.AddScoped<LookupSeedService>();
         builder.Services.AddScoped<TaskLifecycleService>();
@@ -49,6 +50,9 @@ internal static class McpServerRunner
             .WithToolsFromAssembly();
 
         using var host = builder.Build();
+        var mcpLogger = host.Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("OkfTodoMcp");
+        PendingDatabaseOperationApplier.Apply(databasePath, mcpLogger);
 
         await using (var scope = host.Services.CreateAsyncScope())
         {
@@ -58,9 +62,7 @@ internal static class McpServerRunner
             await scope.ServiceProvider.GetRequiredService<TaskListService>().EnsureDefaultListAsync();
         }
 
-        host.Services.GetRequiredService<ILoggerFactory>()
-            .CreateLogger("OkfTodoMcp")
-            .LogInformation("OKF Todo MCP server is using database {DatabasePath}.", databasePath);
+        mcpLogger.LogInformation("OKF Todo MCP server is using database {DatabasePath}.", databasePath);
 
         await host.RunAsync();
     }

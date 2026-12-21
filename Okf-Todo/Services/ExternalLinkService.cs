@@ -7,16 +7,12 @@ public sealed class ExternalLinkService(
     IExternalLinkLauncher launcher,
     ILogger<ExternalLinkService> logger)
 {
-    private static readonly HashSet<string> SupportedUrls = new(StringComparer.Ordinal)
-    {
-        "https://github.com/dalby-md/Okf-Todo",
-        "https://dalby.md"
-    };
-
     public ExternalLinkOpenResult Open(ExternalLinkOpenRequest request)
     {
         var url = request.Url?.Trim();
-        if (string.IsNullOrWhiteSpace(url) || !SupportedUrls.Contains(url))
+        if (string.IsNullOrWhiteSpace(url)
+            || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || !IsSupportedProjectUri(uri))
         {
             throw new BridgeException(
                 "UnsupportedExternalLink",
@@ -25,7 +21,7 @@ public sealed class ExternalLinkService(
 
         try
         {
-            launcher.Open(new Uri(url, UriKind.Absolute));
+            launcher.Open(uri);
             logger.LogInformation("Opened external project link {ExternalUrl}.", url);
             return new ExternalLinkOpenResult(url);
         }
@@ -37,6 +33,30 @@ public sealed class ExternalLinkService(
                 "Could not open the project link in the default browser.");
         }
     }
+
+    internal static bool IsSupportedProjectUri(Uri uri)
+    {
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || !uri.IsDefaultPort)
+        {
+            return false;
+        }
+
+        if (string.Equals(uri.Host, "dalby.md", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var path = uri.AbsolutePath;
+            return string.Equals(path, "/dalby-md/okf-todo", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/dalby-md/okf-todo/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
+    }
 }
 
 public interface IExternalLinkLauncher
@@ -46,18 +66,26 @@ public interface IExternalLinkLauncher
 
 public sealed class SystemExternalLinkLauncher : IExternalLinkLauncher
 {
+    private readonly Func<ProcessStartInfo, Process?> _startProcess;
+
+    public SystemExternalLinkLauncher()
+        : this(Process.Start)
+    {
+    }
+
+    internal SystemExternalLinkLauncher(Func<ProcessStartInfo, Process?> startProcess)
+    {
+        _startProcess = startProcess;
+    }
+
     public void Open(Uri uri)
     {
-        var process = Process.Start(new ProcessStartInfo
+        // ShellExecute legitimately returns null when handing a URL off to an already-running browser.
+        using var _ = _startProcess(new ProcessStartInfo
         {
             FileName = uri.AbsoluteUri,
             UseShellExecute = true
         });
-
-        if (process is null)
-        {
-            throw new InvalidOperationException("The operating system did not start an application for the link.");
-        }
     }
 }
 

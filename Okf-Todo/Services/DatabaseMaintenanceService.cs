@@ -47,9 +47,23 @@ public sealed class DatabaseMaintenanceService(
         var stagingPath = CreateStagingPath(activePath);
         try
         {
-            await CopyDatabaseAsync(sourcePath, stagingPath, cancellationToken);
-            await ValidateSupportedDatabaseAsync(stagingPath, cancellationToken);
-            await MigrateDatabaseAsync(stagingPath, cancellationToken);
+            try
+            {
+                await CopyDatabaseAsync(sourcePath, stagingPath, cancellationToken);
+                await ValidateSupportedDatabaseAsync(stagingPath, cancellationToken);
+                await MigrateDatabaseAsync(stagingPath, cancellationToken);
+            }
+            catch (SqliteException exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "Selected restore file {SourcePath} is not a readable SQLite database.",
+                    sourcePath);
+                throw new ValidationException(
+                    "The selected file is not a valid SQLite database or is damaged.",
+                    "sourcePath");
+            }
+
             await ValidateCurrentDatabaseAsync(stagingPath, cancellationToken);
 
             return await CompletePreparationAsync(
@@ -61,7 +75,7 @@ public sealed class DatabaseMaintenanceService(
         }
         catch
         {
-            DeleteIfExists(stagingPath);
+            DeleteStagingFilesIfExist(stagingPath);
             throw;
         }
     }
@@ -107,7 +121,7 @@ public sealed class DatabaseMaintenanceService(
         }
         catch
         {
-            DeleteIfExists(stagingPath);
+            DeleteStagingFilesIfExist(stagingPath);
             throw;
         }
     }
@@ -284,7 +298,8 @@ public sealed class DatabaseMaintenanceService(
 
         var lifecycleService = new TaskLifecycleService(
             context,
-            loggerFactory.CreateLogger<TaskLifecycleService>());
+            loggerFactory.CreateLogger<TaskLifecycleService>(),
+            new HtmlSanitizerService());
         var taskService = new TaskService(context, lifecycleService, taskListService);
         var sampleDataSeeder = new SampleDataSeeder(
             context,
@@ -353,6 +368,14 @@ public sealed class DatabaseMaintenanceService(
         return operation == DatabaseOperationTypes.Restore ? "restore" : "reset";
     }
 
+    private static void DeleteStagingFilesIfExist(string stagingPath)
+    {
+        SqliteConnection.ClearAllPools();
+        DeleteIfExists($"{stagingPath}-wal");
+        DeleteIfExists($"{stagingPath}-shm");
+        DeleteIfExists(stagingPath);
+    }
+
     private static void DeleteIfExists(string path)
     {
         if (File.Exists(path))
@@ -379,10 +402,23 @@ public static class PendingDatabaseOperationApplier
             return;
         }
 
-        var marker = JsonSerializer.Deserialize<PendingDatabaseOperation>(
-            File.ReadAllText(markerPath),
-            JsonOptions)
-            ?? throw new InvalidDataException("The pending database operation is invalid.");
+        PendingDatabaseOperation? marker;
+        try
+        {
+            marker = JsonSerializer.Deserialize<PendingDatabaseOperation>(
+                File.ReadAllText(markerPath),
+                JsonOptions);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException("The pending database operation is invalid.", exception);
+        }
+
+        if (marker is null || string.IsNullOrWhiteSpace(marker.StagingFileName))
+        {
+            throw new InvalidDataException("The pending database operation is invalid.");
+        }
+
         if (!string.Equals(
                 marker.StagingFileName,
                 Path.GetFileName(marker.StagingFileName),
@@ -412,6 +448,10 @@ public static class PendingDatabaseOperationApplier
         if (File.Exists(activePath))
         {
             File.Replace(stagingPath, activePath, rollbackPath, ignoreMetadataErrors: true);
+            if (File.Exists(rollbackPath))
+            {
+                File.Delete(rollbackPath);
+            }
         }
         else
         {

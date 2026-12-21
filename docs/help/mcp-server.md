@@ -179,7 +179,7 @@ attention first and explain why. Do not change any task.
 
 The **active** view includes every unfinished task, including waiting work. Use **ready** when you want only active tasks without an unresolved waiting target, and **waiting** when you want the complementary dependency queue. Use **attention** for all urgent or overdue work, including tasks that are waiting. Use **actnow** for the actionable subset: urgent or overdue active tasks without an unresolved waiting target.
 
-MCP deliberately does not permanently delete tasks, empty Trash, replace or reset the database, administer lookup definitions, manage sample data, or change desktop preferences. Those environment-wide or irreversible operations remain in the desktop application with their dedicated warnings and confirmation interfaces.
+MCP deliberately does not permanently delete tasks, empty Trash, replace or reset the database, administer lookup definitions or tags, manage inline body images or sample data, or change desktop preferences. Those environment-wide or irreversible operations remain in the desktop application with their dedicated warnings and confirmation interfaces.
 
 ## Complete tool reference
 

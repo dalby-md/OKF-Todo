@@ -7,6 +7,8 @@ namespace Photino.Okf_Todo.Services;
 public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> logger)
 {
     private const int MaxImageBytes = 5 * 1024 * 1024;
+    private const int MaxEncodedBase64Characters = ((MaxImageBytes + 2) / 3) * 4;
+    private const int MaxRawBase64Length = MaxEncodedBase64Characters + (MaxEncodedBase64Characters / 16) + 256;
     private static readonly HashSet<string> AllowedMimeTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "image/png",
@@ -17,7 +19,7 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
 
     public async Task<ImageCreateResult> CreateAsync(ImageCreateRequest request, CancellationToken cancellationToken)
     {
-        if (!AllowedMimeTypes.Contains(request.MimeType))
+        if (string.IsNullOrWhiteSpace(request.MimeType) || !AllowedMimeTypes.Contains(request.MimeType))
         {
             throw new BridgeException("UnsupportedImageType", "Only PNG, JPEG, GIF, and WebP images are supported.");
         }
@@ -27,6 +29,16 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
         if (hasIssueOwner == hasTaskOwner)
         {
             throw new BridgeException("ValidationFailed", "Image must belong to exactly one issue or task.");
+        }
+
+        if (request.Base64Data is null)
+        {
+            throw new BridgeException("ValidationFailed", "Image data is not valid base64.");
+        }
+
+        if (ExceedsPreDecodeBase64Limit(request.Base64Data))
+        {
+            throw new BridgeException("ImageTooLarge", "Image must be 5 MB or smaller.");
         }
 
         byte[] imageData;
@@ -86,6 +98,22 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
         return new ImageCreateResult(image.Id, $"app://image/{image.Id}");
     }
 
+    public async Task<RawImageDto> GetRawAsync(int id, CancellationToken cancellationToken)
+    {
+        var image = await dbContext.Images
+            .AsNoTracking()
+            .Where(item => item.Id == id)
+            .Select(item => new RawImageDto(item.MimeType, item.ImageData))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (image is null)
+        {
+            throw new BridgeException("NotFound", "Image was not found.");
+        }
+
+        return image;
+    }
+
     public async Task<ImageDto> GetAsync(int id, CancellationToken cancellationToken)
     {
         var image = await dbContext.Images.FindAsync([id], cancellationToken);
@@ -103,6 +131,34 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
             image.Width,
             image.Height);
     }
+
+    internal static bool ExceedsPreDecodeBase64Limit(string base64Data)
+    {
+        if (base64Data.Length <= MaxEncodedBase64Characters)
+        {
+            return false;
+        }
+
+        if (base64Data.Length > MaxRawBase64Length)
+        {
+            return true;
+        }
+
+        var nonWhitespaceCharacters = 0;
+        foreach (var character in base64Data)
+        {
+            if (character is not (' ' or '\t' or '\r' or '\n'))
+            {
+                nonWhitespaceCharacters++;
+                if (nonWhitespaceCharacters > MaxEncodedBase64Characters)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 }
 
 public sealed record ImageCreateRequest(
@@ -115,6 +171,8 @@ public sealed record ImageCreateRequest(
     int? Height);
 
 public sealed record ImageCreateResult(int Id, string Src);
+
+public sealed record RawImageDto(string MimeType, byte[] ImageData);
 
 public sealed record ImageDto(
     int Id,

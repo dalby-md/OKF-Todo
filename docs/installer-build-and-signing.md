@@ -247,14 +247,13 @@ the Store submission, publish that tested draft as GitHub's latest release:
 ```
 
 Do not run `update_release_exe.ps1` and the coordinated draft workflow for the
-same release. Follow the [Store release runbook](../packaging/msix/RELEASE-RUNBOOK.md)
+same release. Follow the [Microsoft Store package and release runbook](../packaging/msix/STORE.md)
 for certification of the exact Store artifact and coordinated publication.
 
 ## Other Windows package formats
 
-Use the [MSIX prototype guide](../packaging/msix/README.md) for isolated local
-installation and upgrade testing. Use the [Microsoft Store package guide](../packaging/msix/STORE.md)
-for package identity and build details, and the [Store release runbook](../packaging/msix/RELEASE-RUNBOOK.md)
-for certification and publication. Those pages own their procedures.
+Use the [Microsoft Store package and release runbook](../packaging/msix/STORE.md)
+for Store package identity, local WACK certification, and Partner Center
+publication. That page owns the Store procedure.
 
 All package paths keep application payloads separate from user databases.

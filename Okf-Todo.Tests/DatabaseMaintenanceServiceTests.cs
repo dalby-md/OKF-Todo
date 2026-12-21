@@ -59,6 +59,8 @@ public sealed class DatabaseMaintenanceServiceTests
                 activePath,
                 loggerFactory.CreateLogger("DatabaseMaintenanceServiceTests"));
 
+            Assert.Empty(Directory.GetFiles(directory, "okf-todo-before-apply-*.db"));
+
             await using var restoredContext = CreateContext(activePath);
             Assert.Equal(
                 "Restored database",
@@ -141,6 +143,8 @@ public sealed class DatabaseMaintenanceServiceTests
             PendingDatabaseOperationApplier.Apply(
                 activePath,
                 loggerFactory.CreateLogger("DatabaseMaintenanceServiceTests"));
+
+            Assert.Empty(Directory.GetFiles(directory, "okf-todo-before-apply-*.db"));
 
             await using (var replacementContext = CreateContext(activePath))
             {

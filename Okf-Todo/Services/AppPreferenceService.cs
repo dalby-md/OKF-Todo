@@ -1097,10 +1097,7 @@ public sealed class AppPreferencePathProvider(string? customPreferencesPath = nu
             return customPreferencesPath;
         }
 
-        var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var preferencesDirectory = Path.Combine(appDataPath, "Okf-Todo");
-
-        return Path.Combine(preferencesDirectory, "app-preferences.json");
+        return Path.Combine(DatabasePathProvider.GetDataDirectory(), "app-preferences.json");
     }
 }
 

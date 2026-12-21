@@ -92,12 +92,18 @@ public sealed class PhotinoFileSavePicker :
                 "Restore OKF Todo database",
                 defaultDirectory,
                 false,
-                [("SQLite database", ["db"])]))
+                GetNonWindowsRestoreFileFilters()))
                 .FirstOrDefault();
 
         cancellationToken.ThrowIfCancellationRequested();
         return string.IsNullOrWhiteSpace(selectedPath) ? null : selectedPath;
     }
+
+    internal static (string Name, string[] Extensions)[] GetNonWindowsRestoreFileFilters() =>
+        [
+            ("SQLite database", ["db"]),
+            ("All files", ["*"])
+        ];
 
     private async Task<string?> PickAsync(
         string title,

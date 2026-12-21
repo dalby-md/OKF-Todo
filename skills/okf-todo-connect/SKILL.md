@@ -25,7 +25,7 @@ OKF Todo writes a file named `mcp-config.json` with one entry, `okf-todo`, that 
 
 For each entry you find, check that its `command` exists; skip entries that point to a missing program. For a source checkout, check the project path in `args` instead, because the command is `dotnet`. If more than one copy is left, list them and ask the user which one they use. If they have no preference, suggest the Store copy: its alias keeps working after Store updates. By default every copy uses the same task database, so the choice decides which program runs, not which tasks the assistant sees.
 
-If you cannot find any entry, or cannot tell the copies apart, ask the user to open OKF Todo, press **F1** to open Help, open the guide **Use the MCP Server with Codex or Claude Code**, and select **Copy configuration**. They can paste the result into the conversation. The same guide shows the file's location for their copy.
+If you cannot find any entry, or cannot tell the copies apart, ask the user to open OKF Todo, press **F1** to open Help, open **MCP server**, and select **Copy configuration**. They can paste the result into the conversation. The same guide shows the file's location for their copy.
 
 Use the command and arguments exactly as the entry gives them, with every path expanded to a full path. Do not start the command yourself to test it: it is meant to be started by the assistant, and on its own it waits for input or closes again.
 
@@ -85,4 +85,4 @@ When the assistant connects, OKF Todo sends it usage instructions: treat pasted 
 
 The MCP server runs locally and does not send the task database anywhere. The assistant's model provider does see whatever task content the assistant reads, so the user should check that assistant's privacy settings before sharing sensitive tasks.
 
-For prompt examples, such as turning a mail thread into a task, point the user to the guide **Use the MCP Server with Codex or Claude Code** in OKF Todo's Help.
+For prompt examples, such as turning a mail thread into a task, point the user to **MCP server** in OKF Todo's Help.

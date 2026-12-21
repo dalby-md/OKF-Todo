@@ -42,22 +42,65 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<BodyFormat> BodyFormats => Set<BodyFormat>();
 
-    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public static bool ContainsCaseInsensitive(string? value, string search) =>
+        SqliteConnectionSetupInterceptor.EvaluateCaseInsensitiveContains(value, search);
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        await NormalizeSelectedLookupsAsync(cancellationToken);
-        return await base.SaveChangesAsync(cancellationToken);
+        base.OnConfiguring(optionsBuilder);
+        optionsBuilder.AddInterceptors(SqliteConnectionSetupInterceptor.Instance);
+    }
+
+    public override int SaveChanges()
+    {
+        return SaveChanges(acceptAllChangesOnSuccess: true);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        if (!HasPendingSelectedLookupChanges() || Database.CurrentTransaction is not null)
+        {
+            NormalizeSelectedLookups();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        using var transaction = Database.BeginTransaction();
+        NormalizeSelectedLookups();
+        var affected = base.SaveChanges(acceptAllChangesOnSuccess);
+        transaction.Commit();
+        return affected;
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        return SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
     }
 
     public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
+        if (!HasPendingSelectedLookupChanges() || Database.CurrentTransaction is not null)
+        {
+            await NormalizeSelectedLookupsAsync(cancellationToken);
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
         await NormalizeSelectedLookupsAsync(cancellationToken);
-        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var affected = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return affected;
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasDbFunction(
+            typeof(AppDbContext).GetMethod(
+                nameof(ContainsCaseInsensitive),
+                [typeof(string), typeof(string)])!)
+            .HasName(SqliteConnectionSetupInterceptor.CaseInsensitiveContainsFunctionName);
+
         modelBuilder.Entity<Issue>(entity =>
         {
             entity.Property(issue => issue.Title).IsRequired();
@@ -301,6 +344,31 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         entity.HasIndex(lookup => lookup.Code).IsUnique();
     }
 
+    private bool HasPendingSelectedLookupChanges()
+    {
+        return ChangeTracker.Entries<LookupEntity>()
+            .Any(entry => entry.Entity.IsSelected
+                && entry.State is EntityState.Added or EntityState.Modified);
+    }
+
+    private void NormalizeSelectedLookups()
+    {
+        NormalizeSelectedLookup<BodyFormat>();
+        NormalizeSelectedLookup<TaskLogType>();
+        NormalizeSelectedLookup<TaskType>();
+        NormalizeSelectedLookup<TaskStatus>();
+        NormalizeSelectedLookup<TaskPriority>();
+        NormalizeSelectedLookup<TaskRelationType>();
+        NormalizeSelectedLookup<TaskSource>();
+    }
+
+    private void NormalizeSelectedLookup<TLookup>()
+        where TLookup : LookupEntity
+    {
+        var query = PrepareSelectedLookupNormalizationQuery<TLookup>();
+        query?.ExecuteUpdate(updates => updates.SetProperty(lookup => lookup.IsSelected, false));
+    }
+
     private async Task NormalizeSelectedLookupsAsync(CancellationToken cancellationToken)
     {
         await NormalizeSelectedLookupAsync<BodyFormat>(cancellationToken);
@@ -315,6 +383,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     private async Task NormalizeSelectedLookupAsync<TLookup>(CancellationToken cancellationToken)
         where TLookup : LookupEntity
     {
+        var query = PrepareSelectedLookupNormalizationQuery<TLookup>();
+        if (query is not null)
+        {
+            await query.ExecuteUpdateAsync(
+                updates => updates.SetProperty(lookup => lookup.IsSelected, false),
+                cancellationToken);
+        }
+    }
+
+    private IQueryable<TLookup>? PrepareSelectedLookupNormalizationQuery<TLookup>()
+        where TLookup : LookupEntity
+    {
         var selectedEntries = ChangeTracker.Entries<TLookup>()
             .Where(entry => entry.Entity.IsSelected
                 && entry.State is EntityState.Added or EntityState.Modified)
@@ -322,7 +402,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         if (selectedEntries.Count == 0)
         {
-            return;
+            return null;
         }
 
         var selectedEntity = selectedEntries[^1].Entity;
@@ -337,12 +417,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             }
         }
 
-        var query = selectedEntity.Id == 0
+        return selectedEntity.Id == 0
             ? Set<TLookup>().Where(lookup => lookup.IsSelected)
             : Set<TLookup>().Where(lookup => lookup.Id != selectedEntity.Id && lookup.IsSelected);
-
-        await query.ExecuteUpdateAsync(
-            updates => updates.SetProperty(lookup => lookup.IsSelected, false),
-            cancellationToken);
     }
 }

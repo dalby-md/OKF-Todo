@@ -160,6 +160,14 @@ public sealed class DatabaseBackupService(
         await backupConnection.OpenAsync(cancellationToken);
         sourceConnection.BackupDatabase(backupConnection);
 
+        await using (var journalModeCommand = backupConnection.CreateCommand())
+        {
+            // Backups copied from an active WAL database inherit WAL header bytes unless switched
+            // back to DELETE, which keeps exported .db backups portable for read-only inspection.
+            journalModeCommand.CommandText = "PRAGMA journal_mode = DELETE;";
+            _ = await journalModeCommand.ExecuteScalarAsync(cancellationToken);
+        }
+
         await using var integrityCommand = backupConnection.CreateCommand();
         integrityCommand.CommandText = "PRAGMA quick_check;";
         var integrityResult = Convert.ToString(await integrityCommand.ExecuteScalarAsync(cancellationToken));
