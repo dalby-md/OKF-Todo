@@ -123,6 +123,9 @@
   const maximumEditorHeight = 1800
   const editorHeightStep = 40
   const defaultTaskListWidth = 410
+  const defaultUpcomingDeadlineDays = 14
+  const minimumUpcomingDeadlineDays = 0
+  const maximumUpcomingDeadlineDays = 365
   const layoutModeCodes = {
     auto: 'AUTO',
     sideBySide: 'SIDE_BY_SIDE',
@@ -194,6 +197,7 @@
     layoutMode: layoutModeCodes.auto,
     taskFilterLayout: taskFilterLayoutCodes.compact,
     unsavedChangesAction: unsavedChangesActionCodes.ask,
+    upcomingDeadlineDays: defaultUpcomingDeadlineDays,
     showSourceFields: false,
     showOwner: false,
     showResponsible: false,
@@ -250,6 +254,8 @@
   let isTaskSelectionMode = false
   let starredFinishedExpanded = false
   let activeTaskActionMenuId = null
+  let activeTaskActionMenuAnchor = null
+  let activeTaskActionMenuReturnFocus = null
   let lastTrashedTaskIds = []
   let lastTaskListMove = null
   let pendingTaskListMoveIds = []
@@ -496,12 +502,52 @@
     return `${today.getFullYear()}-${month}-${day}`
   }
 
+  function getLocalDateKeyOffset(daysOffset) {
+    const date = new Date()
+    date.setHours(12, 0, 0, 0)
+    date.setDate(date.getDate() + daysOffset)
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${date.getFullYear()}-${month}-${day}`
+  }
+
+  function normalizeUpcomingDeadlineDays(value) {
+    if (value === null || value === undefined || String(value).trim() === '') {
+      return defaultUpcomingDeadlineDays
+    }
+
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed)) {
+      return defaultUpcomingDeadlineDays
+    }
+
+    return Math.min(
+      maximumUpcomingDeadlineDays,
+      Math.max(minimumUpcomingDeadlineDays, Math.round(parsed)))
+  }
+
   function isTaskOverdue(task) {
     const deadline = formatDate(task && task.deadline)
     return task
+      && !task.deletedAt
       && task.taskStatusCode === 'ACTIVE'
       && /^\d{4}-\d{2}-\d{2}$/.test(deadline)
       && deadline < getLocalTodayDateKey()
+  }
+
+  function isTaskDueSoon(task) {
+    const deadline = formatDate(task && task.deadline)
+    const upcomingDays = normalizeUpcomingDeadlineDays(layoutPreference.upcomingDeadlineDays)
+    if (!task
+      || task.deletedAt
+      || task.taskStatusCode !== 'ACTIVE'
+      || upcomingDays <= 0
+      || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) {
+      return false
+    }
+
+    const todayKey = getLocalTodayDateKey()
+    return deadline >= todayKey && deadline < getLocalDateKeyOffset(upcomingDays)
   }
 
   function formatShortDate(value) {
@@ -1274,7 +1320,7 @@
                   <span class="fluent-icon" aria-hidden="true">&#xEDE1;</span>
                   <span>Export</span>
                 </button>
-                <button id="task-select-mode-button" class="secondary-button task-select-mode-button" type="button" aria-describedby="task-selection-coachmark" hidden>
+                <button id="task-select-mode-button" class="secondary-button task-select-mode-button" type="button" aria-describedby="task-selection-coachmark" aria-keyshortcuts="F6" title="Select tasks (F6)" hidden>
                   <span class="fluent-icon task-select-mode-icon" aria-hidden="true">&#xE73A;</span>
                   <span class="task-select-mode-label">Select tasks</span>
                 </button>
@@ -1422,7 +1468,7 @@
                 disabled>
               <p id="task-status-label" class="eyebrow" role="status" aria-live="polite">No task selected</p>
               <span id="task-id-label" class="task-id-reference task-detail-id" aria-label="Task ID" title="Task ID" hidden></span>
-              <button id="task-detail-context-menu-button" class="task-detail-context-menu-button" type="button" aria-label="More task actions" title="More task actions" aria-haspopup="menu" aria-controls="task-action-menu" aria-expanded="false" disabled hidden>
+              <button id="task-detail-context-menu-button" class="task-detail-context-menu-button" type="button" aria-label="More task actions" aria-keyshortcuts="F7" title="More task actions (F7)" aria-haspopup="menu" aria-controls="task-action-menu" aria-expanded="false" disabled hidden>
                 <span aria-hidden="true">&hellip;</span>
               </button>
             </div>
@@ -1802,6 +1848,23 @@
                       <option value="COMPACT">Compact</option>
                       <option value="EXPANDED">Expanded</option>
                     </select>
+                  </div>
+
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>Upcoming deadline highlight (days)</strong>
+                      <span>Show active deadlines less than this many days ahead with red text and a red border. Set 0 to highlight overdue tasks only.</span>
+                    </div>
+                    <input
+                      id="upcoming-deadline-days"
+                      class="preference-number-input"
+                      type="number"
+                      min="0"
+                      max="365"
+                      step="1"
+                      inputmode="numeric"
+                      aria-label="Upcoming deadline highlight (days)"
+                      value="14">
                   </div>
                 </section>
 
@@ -2413,12 +2476,36 @@
           </section>
         </div>
 
-        <div id="task-action-menu" class="task-action-menu" role="menu" hidden>
-          <button class="task-action-menu-item" type="button" data-task-action="toggle-star" role="menuitem" hidden>
-            <span class="fluent-icon" aria-hidden="true">&#xE734;</span>
-            <span>Star task</span>
+        <div id="task-action-menu" class="task-action-menu" role="menu" aria-label="Task actions" hidden>
+          <button class="task-action-menu-item" type="button" data-task-action="save" role="menuitem" aria-keyshortcuts="F8" hidden>
+            <span class="fluent-icon" aria-hidden="true">&#xE74E;</span>
+            <span>Save</span>
+            <kbd class="task-action-shortcut" aria-hidden="true">F8</kbd>
           </button>
-          <button class="task-action-menu-item" type="button" data-task-action="move-list" role="menuitem">
+          <button class="task-action-menu-item" type="button" data-task-action="complete" role="menuitem" aria-keyshortcuts="F9" hidden>
+            <span class="fluent-icon" aria-hidden="true">&#xE73E;</span>
+            <span>Complete</span>
+            <kbd class="task-action-shortcut" aria-hidden="true">F9</kbd>
+          </button>
+          <button class="task-action-menu-item" type="button" data-task-action="clear-waiting" role="menuitem" hidden>
+            <span class="fluent-icon" aria-hidden="true">&#xE823;</span>
+            <span>Clear waiting</span>
+          </button>
+          <button class="task-action-menu-item" type="button" data-task-action="reopen" role="menuitem" hidden>
+            <span class="fluent-icon" aria-hidden="true">&#xE777;</span>
+            <span>Reopen</span>
+          </button>
+          <button class="task-action-menu-item" type="button" data-task-action="cancel" role="menuitem" hidden>
+            <span class="fluent-icon" aria-hidden="true">&#xE711;</span>
+            <span>Cancel task</span>
+          </button>
+          <div class="task-action-menu-divider" data-task-menu-divider="organize" role="separator" hidden></div>
+          <button class="task-action-menu-item" type="button" data-task-action="toggle-star" role="menuitem" aria-keyshortcuts="F4" hidden>
+            <span class="fluent-icon" aria-hidden="true">&#xE734;</span>
+            <span class="task-action-label">Star task</span>
+            <kbd class="task-action-shortcut" aria-hidden="true">F4</kbd>
+          </button>
+          <button class="task-action-menu-item" type="button" data-task-action="move-list" role="menuitem" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE8FD;</span>
             <span>Move to list</span>
           </button>
@@ -2426,7 +2513,13 @@
             <span class="fluent-icon" aria-hidden="true">&#xE777;</span>
             <span>Restore</span>
           </button>
-          <button class="task-action-menu-item" type="button" data-task-action="trash" role="menuitem">
+          <button class="task-action-menu-item" type="button" data-task-action="select" role="menuitem" aria-keyshortcuts="F6" hidden>
+            <span class="fluent-icon" aria-hidden="true">&#xE73A;</span>
+            <span class="task-action-label">Select task</span>
+            <kbd class="task-action-shortcut" aria-hidden="true">F6</kbd>
+          </button>
+          <div class="task-action-menu-divider" data-task-menu-divider="danger" role="separator" hidden></div>
+          <button class="task-action-menu-item is-danger" type="button" data-task-action="trash" role="menuitem" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE74D;</span>
             <span>Move to Trash</span>
           </button>
@@ -2550,24 +2643,26 @@
     return taskLists
   }
 
-  async function activateTaskListScope(value) {
-    const targetId = value === allTaskListsScope ? null : Number(value)
-    if (targetId != null && !getTaskListById(targetId)) {
-      throw new Error('The selected task list no longer exists.')
-    }
-    if (targetId === activeTaskListId) {
-      renderTaskListOptions()
-      return
-    }
+  function activateTaskListScope(value) {
+    return trackAppActivity(async function () {
+      const targetId = value === allTaskListsScope ? null : Number(value)
+      if (targetId != null && !getTaskListById(targetId)) {
+        throw new Error('The selected task list no longer exists.')
+      }
+      if (targetId === activeTaskListId) {
+        renderTaskListOptions()
+        return
+      }
 
-    activeTaskListId = targetId
-    layoutPreference.taskListScope = targetId == null ? allTaskListsScope : String(targetId)
-    clearTaskTransitionReveal(false)
-    closeTaskActionMenu()
-    exitTaskSelectionMode()
-    renderTaskListOptions()
-    await saveLayoutPreference()
-    await loadTasks({ selectFirst: true })
+      activeTaskListId = targetId
+      layoutPreference.taskListScope = targetId == null ? allTaskListsScope : String(targetId)
+      clearTaskTransitionReveal(false)
+      closeTaskActionMenu()
+      exitTaskSelectionMode()
+      renderTaskListOptions()
+      await saveLayoutPreference()
+      await loadTasks({ selectFirst: true })
+    })
   }
 
   function renderTaskListManager() {
@@ -4959,6 +5054,7 @@
       layoutMode: layoutPreference.layoutMode,
       taskFilterLayout: layoutPreference.taskFilterLayout,
       unsavedChangesAction: layoutPreference.unsavedChangesAction,
+      upcomingDeadlineDays: normalizeUpcomingDeadlineDays(layoutPreference.upcomingDeadlineDays),
       showSourceFields: layoutPreference.showSourceFields,
       showOwner: layoutPreference.showOwner,
       showResponsible: layoutPreference.showResponsible,
@@ -5010,6 +5106,8 @@
     applyColorScheme(preference.colorScheme)
     applyUnsavedChangesAction(preference.unsavedChangesAction)
     applyTaskFilterLayout()
+    layoutPreference.upcomingDeadlineDays = normalizeUpcomingDeadlineDays(preference.upcomingDeadlineDays)
+    $('#upcoming-deadline-days').val(String(layoutPreference.upcomingDeadlineDays))
     applyStoredLayoutSplit(false)
     syncTaskSortControl()
     if (tasks.length > 0) {
@@ -5224,6 +5322,33 @@
     saveLayoutPreference().then(function (wasSaved) {
       if (wasSaved) {
         setStatus('Unsaved changes preference saved', 'saved')
+      }
+    })
+  }
+
+  function previewUpcomingDeadlineDays() {
+    const raw = String($('#upcoming-deadline-days').val() || '').trim()
+    if (!/^\d+$/.test(raw)) {
+      return
+    }
+
+    const parsed = Number(raw)
+    if (parsed < minimumUpcomingDeadlineDays || parsed > maximumUpcomingDeadlineDays) {
+      return
+    }
+
+    layoutPreference.upcomingDeadlineDays = parsed
+    renderTaskList()
+  }
+
+  function switchUpcomingDeadlineDays() {
+    const normalized = normalizeUpcomingDeadlineDays($('#upcoming-deadline-days').val())
+    layoutPreference.upcomingDeadlineDays = normalized
+    $('#upcoming-deadline-days').val(String(normalized))
+    renderTaskList()
+    saveLayoutPreference().then(function (wasSaved) {
+      if (wasSaved) {
+        setStatus('Upcoming deadline preference saved', 'saved')
       }
     })
   }
@@ -5687,8 +5812,13 @@
     const priority = task.taskPriorityName
       ? renderBadge(task.taskPriorityName, finished ? null : task.taskPriorityBackgroundColor, finished ? null : task.taskPriorityForegroundColor)
       : ''
+    const deadlineBadgeClass = !task.deletedAt && isTaskOverdue(task)
+      ? ' task-badge-overdue'
+      : isTaskDueSoon(task)
+        ? ' task-badge-due-soon'
+        : ''
     const deadline = task.deadline
-      ? `<span class="task-badge${isTaskOverdue(task) ? ' task-badge-overdue' : ''}">Due ${encodeText(formatShortDate(task.deadline))}</span>`
+      ? `<span class="task-badge${deadlineBadgeClass}">Due ${encodeText(formatShortDate(task.deadline))}</span>`
       : ''
     const waiting = task.activeWaitingForLabel
       ? `<span class="task-badge${finished ? '' : ' task-badge-waiting'}">Waiting: ${encodeText(task.activeWaitingForLabel)}</span>`
@@ -5701,6 +5831,7 @@
       : ''
     const starGlyph = task.isStarred ? '&#xE735;' : '&#xE734;'
     const starLabel = task.isStarred ? 'Unstar task' : 'Star task'
+    const starTitle = selectedClass ? `${starLabel} (F4)` : starLabel
     const passiveStarClass = task.deletedAt && task.isStarred ? ' has-passive-star' : ''
     const starControl = task.deletedAt
       ? (task.isStarred
@@ -5711,7 +5842,7 @@
           `
           : '')
       : `
-        <button class="task-row-star task-row-star-button${task.isStarred ? ' is-starred' : ''}" type="button" data-task-id="${task.id}" aria-label="${starLabel}" title="${starLabel}" aria-pressed="${String(!!task.isStarred)}">
+        <button class="task-row-star task-row-star-button${task.isStarred ? ' is-starred' : ''}" type="button" data-task-id="${task.id}" aria-label="${starLabel}" title="${starTitle}"${selectedClass ? ' aria-keyshortcuts="F4"' : ''} aria-pressed="${String(!!task.isStarred)}">
           <span class="fluent-icon" aria-hidden="true">${starGlyph}</span>
         </button>
       `
@@ -5738,7 +5869,7 @@
           </span>
         </button>
         ${starControl}
-        <button class="task-row-more" type="button" data-task-id="${task.id}" aria-label="More actions for ${encodeAttribute(task.title)}" title="More actions" aria-expanded="false">
+        <button class="task-row-more" type="button" data-task-id="${task.id}" aria-label="More actions for ${encodeAttribute(task.title)}" title="${selectedClass ? 'More actions (F7)' : 'More actions'}"${selectedClass ? ' aria-keyshortcuts="F7"' : ''} aria-haspopup="menu" aria-controls="task-action-menu" aria-expanded="false">
           <span aria-hidden="true">&hellip;</span>
         </button>
       </div>
@@ -5886,6 +6017,7 @@
       .toggleClass('is-selection-count', isTaskSelectionMode)
     $('#task-select-mode-button')
       .attr('aria-pressed', String(isTaskSelectionMode))
+      .attr('title', isTaskSelectionMode ? 'Done selecting (F6)' : 'Select tasks (F6)')
       .prop('hidden', !hasRenderedTasks)
       .find('.task-select-mode-label')
       .text(isTaskSelectionMode ? 'Done selecting' : 'Select tasks')
@@ -5986,37 +6118,118 @@
     syncTaskSelectionUi()
   }
 
-  function closeTaskActionMenu() {
-    activeTaskActionMenuId = null
-    $('#task-action-menu').prop('hidden', true)
-    $('.task-row-more, #task-detail-context-menu-button').attr('aria-expanded', 'false')
+  function getVisibleTaskActionMenuItems() {
+    return $('#task-action-menu .task-action-menu-item').filter(function () {
+      return !this.hidden && !this.disabled
+    }).toArray()
   }
 
-  function openTaskActionMenu(taskId, anchor) {
+  function closeTaskActionMenu(options) {
+    const shouldRestoreFocus = options && options.restoreFocus === true
+    const returnTarget = activeTaskActionMenuReturnFocus || activeTaskActionMenuAnchor
+    activeTaskActionMenuId = null
+    activeTaskActionMenuAnchor = null
+    activeTaskActionMenuReturnFocus = null
+    $('#task-action-menu').prop('hidden', true)
+    $('.task-row-more, #task-detail-context-menu-button').attr('aria-expanded', 'false')
+    if (shouldRestoreFocus) {
+      if (returnTarget === 'EDITOR'
+        && isEditorReady
+        && window.Editor
+        && typeof window.Editor.focus === 'function') {
+        window.Editor.focus()
+      } else if (returnTarget
+        && returnTarget.isConnected
+        && !returnTarget.closest('[hidden], [inert]')
+        && !returnTarget.disabled
+        && getComputedStyle(returnTarget).display !== 'none') {
+        returnTarget.focus()
+      }
+    }
+  }
+
+  function openTaskActionMenu(taskId, anchor, options) {
     const task = tasks.find(function (item) { return item.id === taskId })
       || (currentTask && currentTask.id === taskId ? currentTask : null)
     if (!task || !anchor) {
       return
     }
 
+    const editorHost = document.getElementById('editor-host')
+    const returnToEditor = Boolean(
+      options
+      && options.returnFocusToOrigin
+      && isEditorReady
+      && window.Editor
+      && editorHost
+      && document.activeElement
+      && editorHost.contains(document.activeElement))
     activeTaskActionMenuId = taskId
+    activeTaskActionMenuAnchor = anchor
+    activeTaskActionMenuReturnFocus = returnToEditor
+      ? 'EDITOR'
+      : ((options && options.returnFocusElement) || anchor)
     const isInTrash = !!task.deletedAt
-    const isDetailContext = $(anchor).is('#task-detail-context-menu-button')
+    const isCurrent = !!(currentTask && currentTask.id === taskId)
+    const isFinal = task.taskStatusCode === 'COMPLETED' || task.taskStatusCode === 'CANCELLED'
+    const isActive = !isInTrash && !isFinal
+    const canSaveCurrent = isCurrent && !isInTrash && isTaskEditable(currentTask) && hasUnsavedChanges()
+    const hasWaiting = isActive && (isCurrent
+      ? Boolean(getCurrentWaitingLabel())
+      : Boolean((task.activeWaitingForLabel || '').toString().trim()))
+    const canReopen = !isInTrash && isFinal
+    const canMoveList = !isInTrash && taskLists.length >= 2
+    const canSelect = !isTaskSelectionMode
+    const hasLifecycleGroup = canSaveCurrent || isActive || canReopen
+    const hasOrganizeGroup = !isInTrash || canSelect || isInTrash
+    const hasDangerGroup = true
+
     const menu = $('#task-action-menu')
+    menu.find('[data-task-action="save"]')
+      .prop('hidden', !canSaveCurrent)
+      .prop('disabled', !canSaveCurrent)
+    menu.find('[data-task-action="complete"]')
+      .prop('hidden', !isActive)
+      .prop('disabled', !isActive)
+    menu.find('[data-task-action="clear-waiting"]')
+      .prop('hidden', !hasWaiting)
+      .prop('disabled', !hasWaiting)
+    menu.find('[data-task-action="reopen"]')
+      .prop('hidden', !canReopen)
+      .prop('disabled', !canReopen)
+    menu.find('[data-task-action="cancel"]')
+      .prop('hidden', !isActive)
+      .prop('disabled', !isActive)
     const starAction = menu.find('[data-task-action="toggle-star"]')
     starAction
-      .prop('hidden', !isDetailContext || isInTrash)
+      .prop('hidden', isInTrash)
       .prop('disabled', isInTrash)
     starAction.find('.fluent-icon').html(task.isStarred ? '&#xE735;' : '&#xE734;')
-    starAction.find('span:last').text(task.isStarred ? 'Unstar task' : 'Star task')
+    starAction.find('.task-action-label').text(task.isStarred ? 'Unstar task' : 'Star task')
     menu.find('[data-task-action="move-list"]')
-      .prop('hidden', isInTrash || taskLists.length < 2)
-      .prop('disabled', isInTrash || taskLists.length < 2)
-    menu.find('[data-task-action="restore"]').prop('hidden', !isInTrash)
-    menu.find('[data-task-action="trash"]').prop('hidden', isInTrash)
-    menu.find('[data-task-action="delete-permanently"]').prop('hidden', !isInTrash)
+      .prop('hidden', !canMoveList)
+      .prop('disabled', !canMoveList)
+    menu.find('[data-task-action="select"]')
+      .prop('hidden', !canSelect)
+      .prop('disabled', !canSelect)
+    menu.find('[data-task-action="restore"]')
+      .prop('hidden', !isInTrash)
+      .prop('disabled', !isInTrash)
+    menu.find('[data-task-action="trash"]')
+      .prop('hidden', isInTrash)
+      .prop('disabled', isInTrash)
+    menu.find('[data-task-action="delete-permanently"]')
+      .prop('hidden', !isInTrash)
+      .prop('disabled', !isInTrash)
+    menu.find('[data-task-menu-divider="organize"]')
+      .prop('hidden', !(hasLifecycleGroup && hasOrganizeGroup))
+    menu.find('[data-task-menu-divider="danger"]')
+      .prop('hidden', !(hasOrganizeGroup && hasDangerGroup))
+
     $('.task-row-more, #task-detail-context-menu-button').attr('aria-expanded', 'false')
-    $(anchor).attr('aria-expanded', 'true')
+    if ($(anchor).is('.task-row-more, #task-detail-context-menu-button')) {
+      $(anchor).attr('aria-expanded', 'true')
+    }
     menu.prop('hidden', false)
 
     const anchorRect = anchor.getBoundingClientRect()
@@ -6024,9 +6237,123 @@
     const menuWidth = menuElement.offsetWidth
     const menuHeight = menuElement.offsetHeight
     const left = Math.max(12, Math.min(window.innerWidth - menuWidth - 12, anchorRect.right - menuWidth))
-    const top = Math.max(12, Math.min(window.innerHeight - menuHeight - 12, anchorRect.bottom + 6))
+    const spaceBelow = window.innerHeight - anchorRect.bottom - 12
+    const top = spaceBelow >= menuHeight || anchorRect.top < menuHeight + 12
+      ? Math.max(12, Math.min(window.innerHeight - menuHeight - 12, anchorRect.bottom + 6))
+      : Math.max(12, anchorRect.top - menuHeight - 6)
     menu.css({ left: `${left}px`, top: `${top}px` })
-    menu.find('.task-action-menu-item:not([hidden])').first().trigger('focus')
+    const items = getVisibleTaskActionMenuItems()
+    if (items.length > 0) {
+      items[0].focus()
+    }
+  }
+
+  async function runTaskLifecycleFromMenu(taskId, type) {
+    if (currentTask && currentTask.id === taskId) {
+      if (type === 'task.cancel') {
+        await runCancelButtonAction()
+      } else {
+        await runCompleteButtonAction()
+      }
+      return
+    }
+
+    if (!await allowContextSwitch()) {
+      return
+    }
+
+    if (type === 'task.complete') {
+      const rowTask = tasks.find(function (item) { return item.id === taskId })
+      const waitingLabel = String((rowTask && rowTask.activeWaitingForLabel) || '').trim()
+      if (waitingLabel) {
+        const choice = await showCompleteWaitDialog(waitingLabel)
+        closeCompleteWaitDialog()
+        if (choice !== 'clear') {
+          setStatus('Task remains active', 'ready')
+          return
+        }
+      }
+    }
+
+    await trackAppActivity(async function () {
+      const updatedTask = await sendBridgeMessage(type, { id: taskId })
+      selectViewForTask(updatedTask)
+      beginTaskTransitionReveal(updatedTask)
+      await renderTaskEditor(updatedTask)
+      await loadTasks({
+        keepSelection: true,
+        revealTaskId: updatedTask.id
+      })
+      scheduleTaskTransitionRevealClear()
+      setStatus(isTaskEditable(updatedTask) ? 'Loaded' : 'Read only', 'ready')
+    })
+  }
+
+  async function clearTaskWaitingFromMenu(taskId) {
+    const isCurrent = !!(currentTask && currentTask.id === taskId)
+    if (isCurrent) {
+      const hasSavedWaiting = Boolean(currentTask.activeWaitingFor && describeWaiting(currentTask.activeWaitingFor))
+      if (isTaskEditable(currentTask) && hasUnsavedChanges()) {
+        $('#waiting-text').val('')
+        syncWaitingClearButton()
+        if (!hasSavedWaiting && !hasUnsavedChanges()) {
+          isDirty = false
+          setStatus('Loaded', 'ready')
+          return
+        }
+        markDirty()
+        await saveTask()
+        return
+      }
+
+      if (!hasSavedWaiting) {
+        $('#waiting-text').val('')
+        syncWaitingClearButton()
+        return
+      }
+
+      await trackAppActivity(async function () {
+        const updatedTask = await sendBridgeMessage('task.waiting.clear', { id: taskId })
+        const switchedOperationalView = currentView === 'waiting'
+        if (switchedOperationalView) {
+          currentView = 'ready'
+        }
+        refreshCurrentTaskWithoutEditor(updatedTask, { skipTaskListRender: true })
+        await loadTimeline(updatedTask.id)
+        await loadTasks({
+          keepSelection: true,
+          revealTaskId: switchedOperationalView ? updatedTask.id : null,
+          focusRevealRow: false
+        })
+        setStatus('Waiting cleared', 'saved')
+      })
+      return
+    }
+
+    if (currentView === 'waiting') {
+      if (!await allowContextSwitch()) {
+        return
+      }
+
+      await trackAppActivity(async function () {
+        const updatedTask = await sendBridgeMessage('task.waiting.clear', { id: taskId })
+        currentView = 'ready'
+        await renderTaskEditor(updatedTask)
+        await loadTasks({
+          keepSelection: true,
+          revealTaskId: updatedTask.id
+        })
+        setStatus('Waiting cleared', 'saved')
+      })
+      return
+    }
+
+    await trackAppActivity(async function () {
+      const wasDirty = hasUnsavedChanges()
+      await sendBridgeMessage('task.waiting.clear', { id: taskId })
+      await loadTasks({ keepSelection: true })
+      setStatus(wasDirty ? 'Unsaved changes' : 'Waiting cleared', wasDirty ? 'dirty' : 'saved')
+    })
   }
 
   function dismissTrashUndo() {
@@ -7901,6 +8228,10 @@
     syncPreferenceChoiceGroup('layout-mode')
     syncPreferenceChoiceGroup('task-filter-layout')
     syncPreferenceChoiceGroup('auto-backup-retention')
+    const upcomingDeadlineInput = document.getElementById('upcoming-deadline-days')
+    if (upcomingDeadlineInput && document.activeElement !== upcomingDeadlineInput) {
+      upcomingDeadlineInput.value = String(normalizeUpcomingDeadlineDays(layoutPreference.upcomingDeadlineDays))
+    }
   }
 
   function setActivePreferenceSection(section) {
@@ -8189,13 +8520,124 @@
     }
   }
 
+  function resolveShortcutTargetTask() {
+    const focusedShell = document.activeElement && document.activeElement.closest
+      ? document.activeElement.closest('.task-row-shell[data-task-id]')
+      : null
+    if (focusedShell) {
+      const focusedId = Number(focusedShell.getAttribute('data-task-id'))
+      const focusedTask = tasks.find(function (item) { return item.id === focusedId })
+        || (currentTask && currentTask.id === focusedId ? currentTask : null)
+      if (focusedTask) {
+        return focusedTask
+      }
+    }
+
+    if (currentTask && currentTask.id) {
+      return tasks.find(function (item) { return item.id === currentTask.id }) || currentTask
+    }
+
+    return null
+  }
+
+  function triggerStarShortcut() {
+    const targetTask = resolveShortcutTargetTask()
+    if (!targetTask || !targetTask.id || targetTask.deletedAt || currentView === 'trash') {
+      return
+    }
+
+    setTaskStarred(targetTask.id, !targetTask.isStarred).catch(function (error) {
+      setStatus(getErrorMessage(error, 'Could not update star'), 'error')
+    })
+  }
+
+  function triggerSelectTaskShortcut() {
+    if (isTaskSelectionMode) {
+      exitTaskSelectionMode()
+      if (currentTask && currentTask.id) {
+        focusTaskRow(currentTask.id)
+      } else {
+        $('#task-select-mode-button').trigger('focus')
+      }
+      return
+    }
+
+    const renderedIds = getRenderedTaskIds()
+    if (!renderedIds.length) {
+      return
+    }
+
+    const targetTask = resolveShortcutTargetTask()
+    const preselectedId = targetTask && renderedIds.includes(targetTask.id)
+      ? targetTask.id
+      : null
+    enterTaskSelectionMode(preselectedId)
+    const focusCheckboxId = preselectedId || renderedIds[0]
+    $(`.task-row-shell[data-task-id="${focusCheckboxId}"] .task-row-select`).trigger('focus')
+  }
+
+  function triggerTaskActionMenuShortcut() {
+    if (!$('#task-action-menu').prop('hidden')) {
+      closeTaskActionMenu({ restoreFocus: true })
+      return
+    }
+
+    if (isTaskSelectionMode) {
+      return
+    }
+
+    const targetTask = resolveShortcutTargetTask()
+    if (!targetTask || !targetTask.id) {
+      return
+    }
+
+    const originElement = document.activeElement
+    const rowMore = document.querySelector(`.task-row-shell[data-task-id="${targetTask.id}"] .task-row-more`)
+    const detailButton = document.getElementById('task-detail-context-menu-button')
+    const isDetailButtonVisible = Boolean(
+      detailButton
+      && !detailButton.hidden
+      && !detailButton.disabled
+      && getComputedStyle(detailButton).display !== 'none')
+    const isRowMoreVisible = Boolean(
+      rowMore
+      && !rowMore.hidden
+      && !rowMore.disabled
+      && getComputedStyle(rowMore).display !== 'none')
+
+    let anchor = null
+    if (originElement
+      && originElement.closest
+      && originElement.closest('.task-row-shell[data-task-id]')
+      && isRowMoreVisible) {
+      rowMore.scrollIntoView({ block: 'nearest' })
+      anchor = rowMore
+    } else if (isDetailButtonVisible && currentTask && currentTask.id === targetTask.id) {
+      anchor = detailButton
+    } else if (isRowMoreVisible) {
+      rowMore.scrollIntoView({ block: 'nearest' })
+      anchor = rowMore
+    } else if (currentTask && currentTask.id === targetTask.id) {
+      anchor = document.querySelector('.task-title-rail')
+    }
+
+    if (!anchor) {
+      return
+    }
+
+    openTaskActionMenu(targetTask.id, anchor, {
+      returnFocusToOrigin: true,
+      returnFocusElement: originElement
+    })
+  }
+
   function handleApplicationShortcut(event) {
     if (!event || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       return false
     }
 
     const key = String(event.key || '').toUpperCase()
-    const supportedKeys = new Set(['F1', 'F2', 'F3', 'F8', 'F9'])
+    const supportedKeys = new Set(['F1', 'F2', 'F3', 'F4', 'F6', 'F7', 'F8', 'F9'])
     if (!supportedKeys.has(key)) {
       return false
     }
@@ -8209,6 +8651,41 @@
 
     if (event.repeat) {
       return true
+    }
+
+    if (!$('#task-action-menu').prop('hidden')) {
+      if (key === 'F7') {
+        closeTaskActionMenu({ restoreFocus: true })
+        return true
+      } else if (key === 'F4') {
+        const $menuStar = $('#task-action-menu [data-task-action="toggle-star"]:not([hidden]):not(:disabled)')
+        if ($menuStar.length) {
+          $menuStar.trigger('click')
+        }
+        return true
+      } else if (key === 'F6') {
+        const $menuSelect = $('#task-action-menu [data-task-action="select"]:not([hidden]):not(:disabled)')
+        if ($menuSelect.length) {
+          $menuSelect.trigger('click')
+        }
+        return true
+      } else if (key === 'F8') {
+        const $menuSave = $('#task-action-menu [data-task-action="save"]:not([hidden]):not(:disabled)')
+        if ($menuSave.length) {
+          $menuSave.trigger('click')
+          return true
+        }
+        closeTaskActionMenu()
+      } else if (key === 'F9') {
+        const $menuComplete = $('#task-action-menu [data-task-action="complete"]:not([hidden]):not(:disabled)')
+        if ($menuComplete.length) {
+          $menuComplete.trigger('click')
+          return true
+        }
+        return true
+      } else {
+        closeTaskActionMenu()
+      }
     }
 
     if (key === 'F8') {
@@ -8229,6 +8706,15 @@
         break
       case 'F3':
         $('#task-search').trigger('focus').trigger('select')
+        break
+      case 'F4':
+        triggerStarShortcut()
+        break
+      case 'F6':
+        triggerSelectTaskShortcut()
+        break
+      case 'F7':
+        triggerTaskActionMenuShortcut()
         break
       case 'F9':
         triggerShortcutButton('#complete-button')
@@ -8809,7 +9295,14 @@
       })
     })
     $('#task-list').on('click', '.task-row-more', function () {
-      openTaskActionMenu(Number($(this).attr('data-task-id')), this)
+      const taskId = Number($(this).attr('data-task-id'))
+      if (!$('#task-action-menu').prop('hidden')
+        && activeTaskActionMenuId === taskId
+        && activeTaskActionMenuAnchor === this) {
+        closeTaskActionMenu({ restoreFocus: true })
+        return
+      }
+      openTaskActionMenu(taskId, this)
     })
     $('#task-list').on('click', '#starred-finished-toggle', function () {
       starredFinishedExpanded = !starredFinishedExpanded
@@ -8817,6 +9310,14 @@
     })
 
     $('#task-list').on('keydown', function (event) {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        if (!isTaskSelectionMode) {
+          event.preventDefault()
+          triggerTaskActionMenuShortcut()
+        }
+        return
+      }
+
       if ($(event.target).is('input, textarea, select')) {
         return
       }
@@ -8920,7 +9421,37 @@
     })
     $('#task-detail-context-menu-button').on('click', function () {
       if (currentTask && currentTask.id) {
+        if (!$('#task-action-menu').prop('hidden')
+          && activeTaskActionMenuId === currentTask.id
+          && activeTaskActionMenuAnchor === this) {
+          closeTaskActionMenu({ restoreFocus: true })
+          return
+        }
         openTaskActionMenu(currentTask.id, this)
+      }
+    })
+    $('#task-action-menu').on('keydown', function (event) {
+      const items = getVisibleTaskActionMenuItems()
+      if (!items.length) {
+        return
+      }
+      const currentIndex = items.indexOf(document.activeElement)
+      if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        const nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length
+        items[nextIndex].focus()
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        const prevIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1
+        items[prevIndex].focus()
+      } else if (event.key === 'Home') {
+        event.preventDefault()
+        items[0].focus()
+      } else if (event.key === 'End') {
+        event.preventDefault()
+        items[items.length - 1].focus()
+      } else if (event.key === 'Tab') {
+        closeTaskActionMenu({ restoreFocus: false })
       }
     })
     $('#task-action-menu').on('click', '.task-action-menu-item', function () {
@@ -8933,13 +9464,27 @@
         || (currentTask && currentTask.id === taskId ? currentTask : null)
       closeTaskActionMenu()
       let promise
-      if (action === 'toggle-star') {
+      if (action === 'save') {
+        promise = saveTask()
+      } else if (action === 'complete') {
+        promise = runTaskLifecycleFromMenu(taskId, 'task.complete')
+      } else if (action === 'clear-waiting') {
+        promise = clearTaskWaitingFromMenu(taskId)
+      } else if (action === 'reopen') {
+        promise = runTaskLifecycleFromMenu(taskId, 'task.reopen')
+      } else if (action === 'cancel') {
+        promise = runTaskLifecycleFromMenu(taskId, 'task.cancel')
+      } else if (action === 'toggle-star') {
         if (!task || task.deletedAt) {
           return
         }
         promise = setTaskStarred(taskId, !task.isStarred)
       } else if (action === 'move-list') {
         openTaskListMoveDialog([taskId])
+        return
+      } else if (action === 'select') {
+        enterTaskSelectionMode(taskId)
+        $(`.task-row-shell[data-task-id="${taskId}"] .task-row-select`).trigger('focus')
         return
       } else if (action === 'restore') {
         promise = restoreTasks([taskId], { openRestoredTask: currentTask && currentTask.id === taskId })
@@ -9016,7 +9561,7 @@
 
       if (event.key === 'Escape' && !$('#task-action-menu').prop('hidden')) {
         event.preventDefault()
-        closeTaskActionMenu()
+        closeTaskActionMenu({ restoreFocus: true })
         return
       }
 
@@ -9157,6 +9702,15 @@
     $('#layout-mode').on('change', switchLayoutMode)
     $('#task-filter-layout').on('change', switchTaskFilterLayout)
     $('#unsaved-changes-action').on('change', switchUnsavedChangesAction)
+    $('#upcoming-deadline-days')
+      .on('input', previewUpcomingDeadlineDays)
+      .on('change', switchUpcomingDeadlineDays)
+      .on('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          $(this).trigger('change')
+        }
+      })
     $('#color-scheme').on('change', switchColorScheme)
     $('#font-size').on('change', switchFontSize)
     $('#show-source-fields, #show-owner, #show-responsible, #show-relationships, #allow-editing-completed-tasks, #allow-editing-cancelled-tasks')

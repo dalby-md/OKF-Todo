@@ -6815,7 +6815,7 @@ body.is-resizing-editor * {
 .task-action-menu {
   position: fixed;
   z-index: 160;
-  min-width: 190px;
+  min-width: 224px;
   padding: 6px;
   border: 1px solid #d1dbe0;
   border-radius: 10px;
@@ -6827,23 +6827,59 @@ body.is-resizing-editor * {
   display: none;
 }
 
+.task-action-menu-divider {
+  height: 1px;
+  margin: 5px 6px;
+  background: #e2e9ec;
+}
+
+.task-action-menu-divider[hidden] {
+  display: none;
+}
+
 .task-action-menu-item {
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: 9px;
   width: 100%;
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 10px;
   border: 0;
   border-radius: 7px;
   color: #283840;
   background: transparent;
   text-align: left;
+  white-space: nowrap;
 }
 
 .task-action-menu-item[hidden] {
   display: none;
+}
+
+.task-action-shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 21px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 1px solid #d1dbe0;
+  border-radius: 5px;
+  color: #5b6b76;
+  background: #f4f7f9;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.69rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.task-action-menu-item:hover:not(:disabled) .task-action-shortcut,
+.task-action-menu-item:focus-visible .task-action-shortcut {
+  border-color: #b7d6d2;
+  color: #13544e;
+  background: #ffffff;
 }
 
 .task-action-menu-item:hover:not(:disabled),
@@ -7692,3 +7728,24 @@ html.task-filter-layout-expanded .task-sort-field {
 @media (max-width: 480px) { .lookup-swatch-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 
 .lookup-text-swatches { flex-basis: 100%; }
+
+/* Upcoming deadline pill and numeric preference input. */
+.task-badge.task-badge-due-soon {
+  padding: 2px 6px;
+  border: 1px solid #d92d20;
+  color: #b42318;
+  background: var(--surface-panel, #ffffff);
+}
+
+.preference-number-input {
+  width: 84px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #cfd6dc;
+  border-radius: 6px;
+  color: #20262d;
+  background: #ffffff;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

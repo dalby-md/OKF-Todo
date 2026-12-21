@@ -183,6 +183,7 @@ public sealed class AppPreferenceServiceTests
             Assert.Equal(TaskListSortModes.DueDate, loaded.TaskSortModes["ready"]);
             Assert.Equal(TaskListSortDirections.Descending, loaded.TaskSortDirections["ready"]);
             Assert.Equal(UnsavedChangesActions.Ask, loaded.UnsavedChangesAction);
+            Assert.Equal(14, loaded.UpcomingDeadlineDays);
         }
         finally
         {
@@ -247,6 +248,114 @@ public sealed class AppPreferenceServiceTests
                         UnsavedChangesAction: "DISCARD"),
                     CancellationToken.None));
             Assert.Equal("unsavedChangesAction", exception.Field);
+        }
+        finally
+        {
+            if (Directory.Exists(preferencesDirectory))
+            {
+                Directory.Delete(preferencesDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LayoutPreference_PersistsUpcomingDeadlineDaysAndValidatesRange()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var preferencesDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "Okf-Todo.Tests",
+            Guid.NewGuid().ToString("N"));
+        var preferencesPath = Path.Combine(preferencesDirectory, "app-preferences.json");
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connection)
+                .Options;
+
+            await using var dbContext = new AppDbContext(options);
+            var service = new AppPreferenceService(
+                dbContext,
+                new TestAppPreferencePathProvider(preferencesPath),
+                NullLogger<AppPreferenceService>.Instance);
+
+            var initial = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(14, initial.UpcomingDeadlineDays);
+
+            var savedThirty = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(
+                    null,
+                    null,
+                    null,
+                    UpcomingDeadlineDays: 30),
+                CancellationToken.None);
+            Assert.Equal(30, savedThirty.UpcomingDeadlineDays);
+
+            // Partial save preserves existing UpcomingDeadlineDays.
+            var preservedThirty = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(420, null, null),
+                CancellationToken.None);
+            Assert.Equal(30, preservedThirty.UpcomingDeadlineDays);
+
+            var reloadedThirty = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(30, reloadedThirty.UpcomingDeadlineDays);
+
+            // Zero is a valid setting (disable upcoming highlight) and must not fall back to 14.
+            var savedZero = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(
+                    null,
+                    null,
+                    null,
+                    UpcomingDeadlineDays: 0),
+                CancellationToken.None);
+            Assert.Equal(0, savedZero.UpcomingDeadlineDays);
+
+            var preservedZero = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(430, null, null),
+                CancellationToken.None);
+            Assert.Equal(0, preservedZero.UpcomingDeadlineDays);
+
+            var reloadedZero = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(0, reloadedZero.UpcomingDeadlineDays);
+
+            var savedMax = await service.SaveLayoutPreferenceAsync(
+                new LayoutPreferenceSaveRequest(
+                    null,
+                    null,
+                    null,
+                    UpcomingDeadlineDays: 365),
+                CancellationToken.None);
+            Assert.Equal(365, savedMax.UpcomingDeadlineDays);
+
+            var negativeEx = await Assert.ThrowsAsync<ValidationException>(() =>
+                service.SaveLayoutPreferenceAsync(
+                    new LayoutPreferenceSaveRequest(
+                        null,
+                        null,
+                        null,
+                        UpcomingDeadlineDays: -1),
+                    CancellationToken.None));
+            Assert.Equal("upcomingDeadlineDays", negativeEx.Field);
+
+            var tooHighEx = await Assert.ThrowsAsync<ValidationException>(() =>
+                service.SaveLayoutPreferenceAsync(
+                    new LayoutPreferenceSaveRequest(
+                        null,
+                        null,
+                        null,
+                        UpcomingDeadlineDays: 366),
+                    CancellationToken.None));
+            Assert.Equal("upcomingDeadlineDays", tooHighEx.Field);
+
+            // Out-of-range stored JSON value falls back safely to default 14 on read.
+            await File.WriteAllTextAsync(
+                preferencesPath,
+                """{"upcomingDeadlineDays": 999}""");
+            var fallback = await service.GetLayoutPreferenceAsync(CancellationToken.None);
+            Assert.Equal(14, fallback.UpcomingDeadlineDays);
         }
         finally
         {
@@ -400,7 +509,8 @@ public sealed class AppPreferenceServiceTests
                         ShowOwner: true,
                         ColorScheme: ColorSchemes.Dark,
                         FontSize: FontSizeModes.Large,
-                        UnsavedChangesAction: UnsavedChangesActions.Save),
+                        UnsavedChangesAction: UnsavedChangesActions.Save,
+                        UpcomingDeadlineDays: 21),
                     CancellationToken.None))),
                 Task.Run(() => RunWithScopedServiceAsync(service => service.SaveWindowPreferenceAsync(
                     new WindowPreferenceSaveRequest(140, 90, 1440, 900, IsMaximized: false),
@@ -433,6 +543,7 @@ public sealed class AppPreferenceServiceTests
             Assert.Equal(ColorSchemes.Dark, layout.ColorScheme);
             Assert.Equal(FontSizeModes.Large, layout.FontSize);
             Assert.Equal(UnsavedChangesActions.Save, layout.UnsavedChangesAction);
+            Assert.Equal(21, layout.UpcomingDeadlineDays);
             Assert.True(layout.ShowSourceFields);
             Assert.True(layout.ShowOwner);
             Assert.Equal(1440, window.Width);

@@ -54,8 +54,11 @@ The primary workspace actions use function keys so they remain available without
 | **F1** | Main workspace and body editors | Open Help. |
 | **F2** | Main workspace and body editors | Open the New task dialog. |
 | **F3** | Main workspace and body editors | Focus and select task search. |
+| **F4** | Main workspace and body editors | Star or unstar the current task (or the menu's target task while a task's `…` menu is open), outside **Trash**. |
+| **F6** | Main workspace and body editors | Enter selection mode with the current task selected (or the menu's target task while a task's `…` menu is open). Press **F6** again (or **Escape**) to exit selection mode. |
+| **F7** | Main workspace and body editors | Open (or close) the selected task's `…` action menu. (**Shift+F10** or the Windows **Menu** key also opens it when a task row has focus.) |
 | **F8** | Everywhere a Save action is available | Activate the visible enabled **Save**, **Save changes**, or **Create task** button. This includes the current task, New task, unsaved-changes confirmation, lookup editor, tag editor, and task-list details. |
-| **F9** | Main workspace and body editors | Complete the current task when **Complete** is available. |
+| **F9** | Main workspace and body editors | Complete the current task when **Complete** is available (or the menu's target task while a task's `…` menu is open). |
 
 Except for **F8 Save**, function-key shortcuts do not run while an application dialog is open. Holding a key down does not repeat an action. **Ctrl+K** remains available to the editors and is not an OKF Todo shortcut.
 
@@ -298,15 +301,15 @@ Timeline filters also work when a task is read only. Reopen or restore the task 
 
 ## Star work that deserves attention
 
-Select the star on a task row to add or remove it from your focus set. Star state is independent of priority and lifecycle status, and starring does not add Timeline noise.
+Select the star on a task row, press **F4**, or open the task's `…` menu to add or remove a task from your focus set. Star state is independent of priority and lifecycle status, and starring does not add Timeline noise.
 
 Completed and cancelled starred tasks remain available in the **Starred** view under Finished. A trashed task keeps its star state but cannot be starred or unstarred until restored.
 
-On compact or stacked layouts, task-level Star and Trash actions are available from the task-details menu because the selected row may be outside the visible area.
+Every task row's `…` menu (and the task-details `…` menu shown on compact or stacked layouts) can be opened by clicking `…` or pressing **F7** while a task is selected. It offers all actions currently valid for that task, including **Save** (`F8`) when the open task has unsaved edits, **Complete** (`F9`), **Clear waiting**, **Reopen**, **Cancel task**, **Star task** / **Unstar task** (`F4`), **Move to list** (when multiple lists exist), **Select task** (`F6`), and **Move to Trash** (or **Restore**, **Select task** (`F6`), and **Delete permanently** in **Trash**). Use the arrow keys to move through the open menu and **F7** or **Escape** to close it.
 
 ## Work with several tasks at once
 
-Select **Select tasks** beside the result count to enter selection mode. You can then:
+Select **Select tasks** beside the result count (or press **F6** to enter selection mode with the current task selected). You can then:
 
 - select individual visible tasks or **Select all**;
 - star or unstar the selection;
@@ -367,7 +370,7 @@ Open **Settings** to adjust and maintain OKF Todo:
 | Page | What you can change |
 | --- | --- |
 | **General** | Default HTML or Markdown editor mode; Show warning dialog or Save automatically for unsaved changes. |
-| **Appearance** | Light or layered graphite dark color scheme; Smallest, Small, Standard, Large, or Largest interface font size; Auto, Side by side, or Stacked task layout; and Compact or Expanded task filter layout. In dark mode, warm gold-orange identifies primary interaction, while deeper amber is reserved for waiting and warning states. |
+| **Appearance** | Light or layered graphite dark color scheme; Smallest, Small, Standard, Large, or Largest interface font size; Auto, Side by side, or Stacked task layout; Compact or Expanded task filter layout; and **Upcoming deadline highlight (days)** (`0–365`, default `14`). In dark mode, warm gold-orange identifies primary interaction, while deeper amber is reserved for waiting and warning states. |
 | **Task details** | Visibility of source, owner, responsible, and relationship sections; editability of completed and cancelled tasks. |
 | **Data & values** | Task types, priorities, statuses, and tag administration. |
 | **Data & maintenance** | Configure automatic backups, back up or restore the database, or deliberately reset all data. |
@@ -387,7 +390,7 @@ Use the **Compact** task filter layout when you want more room for the task list
 
 ### Choose badge colors
 
-The standard palette uses soft blue for Request, purple for Idea, slate for Note, teal for Investigation, indigo for Improvement, dark red for Critical error, red for Error, orange for Urgent, green for Completed, and neutral gray for Cancelled. Waiting uses amber and overdue deadlines use red. Closed tasks keep their status color while showing neutral task-type and priority pills. Existing saved colors are preserved across updates.
+The standard palette uses soft blue for Request, purple for Idea, slate for Note, teal for Investigation, indigo for Improvement, dark red for Critical error, red for Error, orange for Urgent, green for Completed, and neutral gray for Cancelled. Waiting uses amber. For active tasks in local time, overdue deadlines (before today) use a red background with white text, upcoming deadlines less than **N** days ahead (today included; `14` days by default, configurable under **Settings → Appearance → Upcoming deadline highlight (days)**) use the default surface background with red text and a red border, and deadlines `N` or more days ahead (or when `N` is `0`) use neutral gray. Closed and trashed tasks keep their status color while showing neutral task-type, priority, and deadline pills. Existing saved colors are preserved across updates.
 
 Under **Settings → Data & values**, edit any lookup value to customize its **Background** and **Text** colors from 64 color samples plus pure **White** (`#FFFFFF`), or choose **Automatic** text for contrast (colors outside the palette appear as **Current color**). Use **Tab** and arrow keys or the mouse to pick colors, check the live preview, and select **Save** (or **Cancel** to keep saved colors).
 

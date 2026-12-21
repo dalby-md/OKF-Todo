@@ -200,7 +200,10 @@ public sealed partial class NewTaskDialogUiTests
             Assert.False(await page.Locator("#task-action-menu [data-task-action='toggle-star']").IsHiddenAsync());
             Assert.Equal(
                 "Unstar task",
-                await page.Locator("#task-action-menu [data-task-action='toggle-star'] span:last-child").TextContentAsync());
+                await page.Locator("#task-action-menu [data-task-action='toggle-star'] .task-action-label").TextContentAsync());
+            Assert.Equal(
+                "F4",
+                await page.Locator("#task-action-menu [data-task-action='toggle-star'] kbd.task-action-shortcut").TextContentAsync());
             Assert.False(await page.Locator("#task-action-menu [data-task-action='trash']").IsHiddenAsync());
             Assert.True(await page.Locator("#task-action-menu [data-task-action='delete-permanently']").IsHiddenAsync());
             await page.Locator("#task-action-menu [data-task-action='toggle-star']").ClickAsync();
@@ -212,7 +215,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-detail-context-menu-button").ClickAsync();
             Assert.Equal(
                 "Star task",
-                await page.Locator("#task-action-menu [data-task-action='toggle-star'] span:last-child").TextContentAsync());
+                await page.Locator("#task-action-menu [data-task-action='toggle-star'] .task-action-label").TextContentAsync());
             await page.Locator("#task-action-menu [data-task-action='toggle-star']").ClickAsync();
             await WaitForAppIdleAsync(page);
             await page.WaitForFunctionAsync(

@@ -20,6 +20,9 @@ public sealed class AppPreferenceService(
     private const string DefaultFontSize = FontSizeModes.Standard;
     private const bool DefaultAutoBackupEnabled = true;
     private const int DefaultAutoBackupRetentionCount = AutomaticBackupRetentionCounts.Default;
+    private const int DefaultUpcomingDeadlineDays = 14;
+    private const int MinimumUpcomingDeadlineDays = 0;
+    private const int MaximumUpcomingDeadlineDays = 365;
     private const bool DefaultShowSourceFields = false;
     private const bool DefaultShowOwner = false;
     private const bool DefaultShowResponsible = false;
@@ -134,7 +137,8 @@ public sealed class AppPreferenceService(
             NormalizeTaskListScope(preferences.TaskListScope),
             NormalizeOrDefaultTaskFilterLayout(preferences.TaskFilterLayout),
             fontSize,
-            NormalizeOrDefaultUnsavedChangesAction(preferences.UnsavedChangesAction));
+            NormalizeOrDefaultUnsavedChangesAction(preferences.UnsavedChangesAction),
+            NormalizeOrDefaultUpcomingDeadlineDays(preferences.UpcomingDeadlineDays));
     }
 
     public async Task<LayoutPreferenceDto> SaveLayoutPreferenceAsync(
@@ -205,6 +209,9 @@ public sealed class AppPreferenceService(
             var unsavedChangesAction = request.UnsavedChangesAction is null
                 ? NormalizeOrDefaultUnsavedChangesAction(preferences.UnsavedChangesAction)
                 : NormalizeUnsavedChangesAction(request.UnsavedChangesAction);
+            var upcomingDeadlineDays = request.UpcomingDeadlineDays is null
+                ? NormalizeOrDefaultUpcomingDeadlineDays(preferences.UpcomingDeadlineDays)
+                : NormalizeUpcomingDeadlineDays(request.UpcomingDeadlineDays);
 
             preferences = preferences with
             {
@@ -224,17 +231,19 @@ public sealed class AppPreferenceService(
                 TaskListScope = taskListScope,
                 TaskFilterLayout = taskFilterLayout,
                 FontSize = fontSize,
-                UnsavedChangesAction = unsavedChangesAction
+                UnsavedChangesAction = unsavedChangesAction,
+                UpcomingDeadlineDays = upcomingDeadlineDays
             };
             await WritePreferencesCoreAsync(preferences, cancellationToken);
 
             logger.LogInformation(
-                "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, unsaved changes action {UnsavedChangesAction}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
+                "Saved layout preference with task list width {TaskListWidth}, height {TaskListHeight}, mode {LayoutMode}, task filter layout {TaskFilterLayout}, unsaved changes action {UnsavedChangesAction}, upcoming deadline days {UpcomingDeadlineDays}, font size {FontSize}, source fields {ShowSourceFields}, owner {ShowOwner}, responsible {ShowResponsible}, relationships {ShowRelationships}, completed editing {AllowEditingCompletedTasks}, cancelled editing {AllowEditingCancelledTasks}, task selection coach mark seen {TaskSelectionCoachmarkSeen}, color scheme {ColorScheme}, task sort modes {TaskSortModes}, task sort directions {TaskSortDirections}, and task list scope {TaskListScope}.",
                 taskListWidth,
                 taskListHeight,
                 layoutMode,
                 taskFilterLayout,
                 unsavedChangesAction,
+                upcomingDeadlineDays,
                 fontSize,
                 showSourceFields,
                 showOwner,
@@ -265,7 +274,8 @@ public sealed class AppPreferenceService(
                 taskListScope,
                 taskFilterLayout,
                 fontSize,
-                unsavedChangesAction);
+                unsavedChangesAction,
+                upcomingDeadlineDays);
         }
         finally
         {
@@ -841,7 +851,8 @@ public sealed class AppPreferenceService(
             DefaultColorScheme,
             TaskFilterLayout: DefaultTaskFilterLayout,
             FontSize: DefaultFontSize,
-            UnsavedChangesAction: DefaultUnsavedChangesAction);
+            UnsavedChangesAction: DefaultUnsavedChangesAction,
+            UpcomingDeadlineDays: DefaultUpcomingDeadlineDays);
     }
 
     private static string? NormalizeTaskListScope(string? value)
@@ -884,6 +895,32 @@ public sealed class AppPreferenceService(
         {
             return DefaultTaskFilterLayout;
         }
+    }
+
+    private static int NormalizeOrDefaultUpcomingDeadlineDays(int? upcomingDeadlineDays)
+    {
+        try
+        {
+            return NormalizeUpcomingDeadlineDays(upcomingDeadlineDays);
+        }
+        catch (ValidationException)
+        {
+            return DefaultUpcomingDeadlineDays;
+        }
+    }
+
+    private static int NormalizeUpcomingDeadlineDays(int? upcomingDeadlineDays)
+    {
+        if (upcomingDeadlineDays is null
+            || upcomingDeadlineDays < MinimumUpcomingDeadlineDays
+            || upcomingDeadlineDays > MaximumUpcomingDeadlineDays)
+        {
+            throw new ValidationException(
+                "Upcoming deadline highlight days must be between 0 and 365.",
+                "upcomingDeadlineDays");
+        }
+
+        return upcomingDeadlineDays.Value;
     }
 
     private static string NormalizeOrDefaultUnsavedChangesAction(string? unsavedChangesAction)
@@ -1390,7 +1427,8 @@ public sealed record LayoutPreferenceDto(
     string? TaskListScope,
     string TaskFilterLayout,
     string FontSize,
-    string UnsavedChangesAction = UnsavedChangesActions.Ask);
+    string UnsavedChangesAction = UnsavedChangesActions.Ask,
+    int UpcomingDeadlineDays = 14);
 
 public sealed record LayoutPreferenceSaveRequest(
     double? TaskListWidth,
@@ -1409,7 +1447,8 @@ public sealed record LayoutPreferenceSaveRequest(
     string? TaskListScope = null,
     string? TaskFilterLayout = null,
     string? FontSize = null,
-    string? UnsavedChangesAction = null);
+    string? UnsavedChangesAction = null,
+    int? UpcomingDeadlineDays = null);
 
 public sealed record WindowPreferenceDto(int? Left, int? Top, int? Width, int? Height, bool IsMaximized);
 
@@ -1486,4 +1525,5 @@ internal sealed record StoredPreferences(
     DateTimeOffset? LastAutoBackupAtUtc = null,
     string? LastAutoBackupFileName = null,
     string? LastAutoBackupFingerprint = null,
-    string? LastAutoBackupError = null);
+    string? LastAutoBackupError = null,
+    int? UpcomingDeadlineDays = null);

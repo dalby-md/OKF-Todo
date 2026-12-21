@@ -271,11 +271,22 @@ public sealed partial class NewTaskDialogUiTests
             Assert.Contains("Typed inside real Photino WebView2", persistedBody);
             Assert.Contains("app://image/1", persistedBody);
 
-            // 7. Re-open Photino live task, complete via F9, and verify app://image/1 renders in read-only review.
+            // 7. Re-open Photino live task, verify F4 (Star), F6 (Select), and F7 (... menu) in real WebView2, then complete via F9.
             await page.Locator("#task-list .task-row")
                 .Filter(new LocatorFilterOptions { HasText = "Photino live task" })
                 .ClickAsync();
             await WaitForAppIdleAsync(page);
+            await page.Keyboard.PressAsync("F4");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Task starred", await page.Locator("#save-status").TextContentAsync());
+            await page.Keyboard.PressAsync("F6");
+            Assert.Equal("1 selected", await page.Locator("#task-list-header-count").TextContentAsync());
+            await page.Keyboard.PressAsync("F6");
+            Assert.True(await page.Locator("#task-selection-bar").IsHiddenAsync());
+            await page.Keyboard.PressAsync("F7");
+            Assert.False(await page.Locator("#task-action-menu").IsHiddenAsync());
+            await page.Keyboard.PressAsync("F7");
+            Assert.True(await page.Locator("#task-action-menu").IsHiddenAsync());
             await page.Keyboard.PressAsync("F9");
             await WaitForAppIdleAsync(page);
             Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());

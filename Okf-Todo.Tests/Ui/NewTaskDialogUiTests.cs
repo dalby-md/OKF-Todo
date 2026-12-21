@@ -570,6 +570,8 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal("F1", await page.Locator("#help-button").GetAttributeAsync("aria-keyshortcuts"));
         Assert.Equal("F2", await page.Locator("#new-task-button").GetAttributeAsync("aria-keyshortcuts"));
         Assert.Equal("F3", await page.Locator("#task-search").GetAttributeAsync("aria-keyshortcuts"));
+        Assert.Equal("F6", await page.Locator("#task-select-mode-button").GetAttributeAsync("aria-keyshortcuts"));
+        Assert.Equal("F7", await page.Locator("#task-detail-context-menu-button").GetAttributeAsync("aria-keyshortcuts"));
         Assert.Equal("F8", await page.Locator("#save-button").GetAttributeAsync("aria-keyshortcuts"));
         Assert.Equal("Save task (F8)", await page.Locator("#save-button").GetAttributeAsync("aria-label"));
         Assert.Equal("Save task (F8)", await page.Locator("#save-shortcut-tooltip").GetAttributeAsync("title"));
@@ -620,6 +622,29 @@ public sealed partial class NewTaskDialogUiTests
         await WaitForAppIdleAsync(page);
         Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
         Assert.Contains("task.update", fixture.BridgeMessageTypes);
+
+        await FocusEditorAsync(page);
+        await page.Keyboard.PressAsync("F4");
+        await WaitForAppIdleAsync(page);
+        Assert.Equal(
+            "true",
+            await page.Locator(".task-row-star-button").First.GetAttributeAsync("aria-pressed"));
+        Assert.Contains("task.star.set", fixture.BridgeMessageTypes);
+
+        await FocusEditorAsync(page);
+        await page.Keyboard.PressAsync("F6");
+        Assert.Equal("1 selected", await page.Locator("#task-list-header-count").TextContentAsync());
+        Assert.True(await page.Locator(".task-row-select").First.IsCheckedAsync());
+        await page.Keyboard.PressAsync("F6");
+        Assert.True(await page.Locator("#task-selection-bar").IsHiddenAsync());
+
+        await FocusEditorAsync(page);
+        await page.Keyboard.PressAsync("F7");
+        await page.Locator("#task-action-menu:not([hidden])").WaitForAsync();
+        Assert.Equal("complete", await page.EvaluateAsync<string>("() => document.activeElement?.getAttribute('data-task-action') || ''"));
+        await page.Keyboard.PressAsync("F7");
+        Assert.True(await page.Locator("#task-action-menu").IsHiddenAsync());
+        Assert.True(await IsEditorFocusedAsync(page));
 
         await FocusEditorAsync(page);
         await page.Keyboard.PressAsync("F9");

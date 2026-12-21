@@ -2352,6 +2352,35 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgb(237 178 73 / 12%);
 }
 
+.task-action-menu-divider {
+  background: #2b3c47;
+}
+
+.task-action-shortcut {
+  border-color: #364754;
+  color: #a9b8c2;
+  background: #1b2732;
+}
+
+.task-action-menu-item:hover:not(:disabled) .task-action-shortcut,
+.task-action-menu-item:focus-visible .task-action-shortcut {
+  border-color: #8f5c24;
+  color: #fff3da;
+  background: #2a1c15;
+}
+
+.task-action-menu-item.is-danger {
+  color: #f1aaa1;
+}
+
+.task-action-menu-item.is-danger:hover:not(:disabled),
+.task-action-menu-item.is-danger:focus-visible {
+  border-color: #8b3b34;
+  color: #ffd7d1;
+  background: #3b201e;
+  box-shadow: 0 0 0 3px rgb(214 90 77 / 14%);
+}
+
 .task-export-header {
   background:
     radial-gradient(circle at 4% 0%, rgb(237 178 73 / 13%), transparent 36%),
@@ -2502,4 +2531,16 @@ textarea:focus {
 .task-title-rail .title-input:focus {
   border-bottom-color: var(--theme-accent);
   box-shadow: 0 1px 0 var(--theme-accent);
+}
+
+.task-badge.task-badge-due-soon {
+  border-color: var(--theme-danger, #ef675e);
+  color: #ff8d82;
+  background: var(--surface-panel, #111922);
+}
+
+.preference-number-input {
+  border-color: var(--theme-border-strong);
+  color: var(--theme-text);
+  background: var(--theme-surface);
 }

@@ -258,6 +258,7 @@ public sealed partial class NewTaskDialogUiTests
     private static async Task SelectAllListsScopeAsync(IPage page)
     {
         await page.Locator("#task-list-switcher").SelectOptionAsync("ALL");
+        await WaitForAppIdleAsync(page);
         await page.WaitForFunctionAsync(
             "() => document.querySelector('#task-list-switcher')?.value === 'ALL' && !document.querySelector('#task-list').hasAttribute('aria-busy')");
     }

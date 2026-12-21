@@ -986,6 +986,12 @@ public sealed class InstalledDesktopShowcaseCases
                     TaskRowShell(page, ReleaseTaskTitle).Locator(".task-row-more"),
                     "Opening row menu to move task to Trash",
                     waitForIdle: false);
+                if (await page.Locator("#task-action-menu [data-task-action='complete']").CountAsync() > 0)
+                {
+                    Assert.Equal(
+                        "F9",
+                        await page.Locator("#task-action-menu [data-task-action='complete'] kbd").TextContentAsync());
+                }
                 await pacer.ClickAsync(page.Locator("#task-action-menu [data-task-action='trash']"), "Moving task to Trash");
                 await page.Locator("#task-undo-toast:not([hidden])").WaitForAsync();
                 await pacer.ClickAsync(page.Locator("#task-undo-button"), "Restoring task immediately from Undo toast", force: true);
