@@ -9,7 +9,7 @@ tags:
   - commands
 generated:
   by: "process:compile-okf-context"
-  at: "2026-09-28T00:00:00Z"
+  at: "2026-12-21T00:00:00Z"
 ---
 
 # Task Application Command Interface
@@ -44,7 +44,7 @@ $request | dotnet run -c Release --no-build --project .\Okf-Todo\Okf-Todo.csproj
   --okf-database-path C:\Temp\okf-command-test.db
 ```
 
-`--okf-database-path` is accepted only together with `--okf-command`. The application creates the parent directory when necessary, applies pending migrations, and seeds empty lookup tables before executing the command.
+`--okf-database-path` is accepted only together with `--okf-command`. The application creates the parent directory when necessary, applies any staged restore or reset, runs pending migrations, seeds empty lookup tables, and ensures at least one concrete task list exists before executing the command.
 
 Exit codes:
 
@@ -64,47 +64,26 @@ Exit codes:
 
 Use a unique `messageId` per call. Responses preserve the identifier and use `<command-type>.result` as their response type.
 
-## Task Mutation Workflow
+## Task Discovery and Mutation Workflow
+
+Discover valid lookup codes and existing tags with `task.lookups.get` (`{"messageId":"lookups-1","type":"task.lookups.get","payload":{}}`), concrete lists with `taskList.list`, and filtered task queues with `task.list` (`{"messageId":"list-1","type":"task.list","payload":{"view":"active","taskListId":null,"search":null}}`).
 
 For updates, read the task first with `task.get`, preserve fields that are not changing, and then submit the complete `task.update` payload. The update path records every changed field in [TaskLogEntries](../tables/task-log-entries.md).
 
 Supported task mutation commands include:
 
-- `task.create`
-- `task.update`
-- `taskList.moveTasks`
-- `taskList.undoMove`
-- `task.start`
-- `task.undoStart`
-- `task.complete`
-- `task.reopen`
-- `task.cancel`
-- `task.waiting.add`
-- `task.waiting.clear`
-- `task.star.set`
-- `task.star.setMany`
-- `task.trash`
-- `task.trash.restore`
-- `task.trash.delete`
-- `task.comment.create`
-- `task.comment.delete`
-- `task.checklist.create`, `task.checklist.update`, `task.checklist.complete`, `task.checklist.reorder`, and `task.checklist.delete`
-- `task.relation.create` and `task.relation.delete`
-- `task.attachment.create` and `task.attachment.delete`
+- `task.create` and `task.update`
+- `task.complete`, `task.reopen`, `task.cancel`, `task.start`, and `task.undoStart`
+- `task.waiting.add` and `task.waiting.clear`
+- `task.star.set` and `task.star.setMany`
+- `task.trash`, `task.trash.restore`, and `task.trash.delete`
+- `task.comment.create` and `task.comment.delete`
+- `task.checklist.list`, `task.checklist.create`, `task.checklist.update`, `task.checklist.complete`, `task.checklist.reorder`, and `task.checklist.delete`
+- `task.relation.options`, `task.relation.list`, `task.relation.create`, and `task.relation.delete`
+- `task.attachment.list`, `task.attachment.get`, `task.attachment.create`, and `task.attachment.delete`
+- `taskList.list`, `taskList.create`, `taskList.rename`, `taskList.reorder`, `taskList.delete`, `taskList.moveTasks`, and `taskList.undoMove`
 
-Use `task.timeline.get` to verify the resulting automatic history entries.
-
-List discovery and administration commands are:
-
-- `taskList.list`
-- `taskList.create`
-- `taskList.rename`
-- `taskList.reorder`
-- `taskList.delete`
-- `taskList.moveTasks`
-- `taskList.undoMove`
-
-MCP also exposes list discovery, creation, renaming, reordering, safe deletion, task moves, and move undo. Deleting a populated list requires a destination for its tasks; the final list cannot be deleted. The in-app MCP Help contains the complete tool reference.
+Use `task.timeline.get` to verify the resulting automatic history entries. MCP also exposes task and list operations over stdio; deleting a populated list requires a destination for its tasks, and the final list cannot be deleted.
 
 ## Required list ownership and resolution
 
@@ -286,7 +265,7 @@ Direct SQL is not equivalent to an application command. It bypasses filename nor
 
 ## Sources
 
-- `Okf-Todo/Program.cs`
-- `Okf-Todo/Services/ApplicationCommandService.cs`
-- `Okf-Todo/Services/OkfCommandRunner.cs`
-- `Okf-Todo/Bridge/BridgeMessageHandler.cs`
+- [Okf-Todo/Program.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Program.cs)
+- [Okf-Todo/Services/ApplicationCommandService.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Services/ApplicationCommandService.cs)
+- [Okf-Todo/Services/OkfCommandRunner.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Services/OkfCommandRunner.cs)
+- [Okf-Todo/Bridge/BridgeMessageHandler.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Bridge/BridgeMessageHandler.cs)

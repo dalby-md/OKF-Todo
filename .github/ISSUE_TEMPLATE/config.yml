@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/dalby-md/OKF-Todo/security/advisories/new
+    about: Do not open a public issue for undisclosed security vulnerabilities; see SECURITY.md.
+  - name: Project direction discussion
+    url: https://github.com/dalby-md/OKF-Todo/discussions/12
+    about: Discuss whether OKF Todo should stay local-only or add optional multi-user/server features.

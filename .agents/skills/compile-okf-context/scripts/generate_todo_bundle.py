@@ -45,6 +45,9 @@ DESCRIPTIONS = {
 }
 
 APPLICATION_SEMANTICS = {
+    "Issues": [
+        "Unused legacy v1 prototype table retained for `InitialCreate` migration and `CK_Images_OneOwner` compatibility. Application workflows and AI harnesses must read and write [TaskItems](task-items.md) instead.",
+    ],
     "TaskLists": [
         "Every task belongs to exactly one concrete task list; the UI's `All lists` scope is synthetic and is not stored here.",
         "Names are trimmed and case-insensitively unique, and at least one list must exist.",
@@ -234,7 +237,7 @@ The database currently contains {len(tables)} physical application tables. Brows
 
 ## Integrity
 
-SQLite foreign-key enforcement is enabled in every application connection. See [Database Integrity Rules](../references/integrity-rules.md) and [Database Relationships](../references/relationships.md).
+Every writable file connection configures `ForeignKeys = true`, `PRAGMA journal_mode = WAL;`, and `PRAGMA busy_timeout = 5000;` through `SqliteConnectionSetupInterceptor`. See [Database Integrity Rules](../references/integrity-rules.md) and [Database Relationships](../references/relationships.md).
 
 ## Lifecycle
 
@@ -245,7 +248,7 @@ See [Database Schema Lifecycle](../references/schema-lifecycle.md).
         ("Task Application Command Interface", "application-command-interface.md", "Defines the supported command path for agents that consume the OKF bundle and need to read or mutate tasks."),
         ("Database Integrity Rules", "integrity-rules.md", "Summarizes database-enforced and service-level integrity rules."),
         ("Database Relationships", "relationships.md", "Summarizes the foreign-key graph and delete behavior."),
-        ("Database Schema Lifecycle", "schema-lifecycle.md", "Explains fresh-database creation and development reset behavior."),
+        ("Database Schema Lifecycle", "schema-lifecycle.md", "Explains startup migrations, staged restore and reset, and CLI database-path overrides."),
     ]
     write(root / "references" / "index.md", index("Database References", reference_entries))
     relationships = []
@@ -258,11 +261,11 @@ See [Database Schema Lifecycle](../references/schema-lifecycle.md).
     write(root / "references" / "relationships.md", frontmatter("Database Relationships", "Database Relationships", reference_entries[2][2], "Okf-Todo/Data/AppDbContext.cs", args.timestamp) + "# Database Relationships\n\n" + "\n".join(sorted(relationships)) + "\n")
     write(root / "references" / "integrity-rules.md", frontmatter("Database Integrity Rules", "Database Integrity Rules", reference_entries[1][2], "docs/DATA_MODEL.md", args.timestamp) + """# Database Integrity Rules
 
-- Every application connection enables SQLite foreign-key enforcement.
+- Every application connection enables SQLite foreign-key enforcement, and writable file connections enable WAL journaling and a 5-second busy timeout.
 - Required relationships use non-null foreign keys.
 - Task-owned rows cascade when the owning task is deleted.
 - Lookup and retained-history references use restricted deletion where configured.
-- Lookup `Code` values are unique per lookup table.
+- Lookup `Code` values are unique per lookup table, and `AppDbContext` normalizes lookup saves so at most one row per lookup table has `IsSelected = 1`.
 - Every task has one required `TaskListId`; deleting a referenced list is restricted until application services move its tasks.
 - `TaskLists.Name` is unique with SQLite `NOCASE` collation.
 - Tag `Value` is unique with SQLite `NOCASE` collation.
@@ -279,7 +282,7 @@ At startup, the application first applies any validated restore or reset operati
 
 Restore and reset never overwrite an open database. They validate and migrate a private staging database, create a dated safety backup, record a pending operation, and require the desktop application to close. The next startup atomically installs the staged file as the managed `okf-todo.db` before opening EF Core connections.
 
-Normal desktop startup uses the personal database resolved by `DatabasePathProvider`. The [Task Application Command Interface](application-command-interface.md) may instead receive an absolute database file through `--okf-database-path`. This override is restricted to `--okf-command`; the selected database follows the same migration-before-seeding startup sequence as the personal database.
+Normal desktop and MCP startup use the personal database resolved by `DatabasePathProvider`, or an explicit absolute file passed via `--database-path`. The [Task Application Command Interface](application-command-interface.md) accepts an absolute database file through `--okf-database-path`. Every startup mode runs the same staged-operation check, `Database.Migrate()`, lookup seeding, and `Default list` recovery sequence before accessing task data.
 
 `InitialCreate` is the earliest supported database version. Every future physical schema change must include a reviewed migration. Builds and normal startup must not delete the database automatically.
 

@@ -2397,12 +2397,14 @@ public sealed partial class NewTaskDialogUiTests
         private readonly string testDirectory;
         private readonly string databasePath;
         private readonly ConcurrentQueue<string> bridgeMessageTypes;
+        private readonly TestAutomaticBackupDirectoryPicker autoBackupDirectoryPicker;
 
         private UiAppFixture(
             WebApplication application,
             string testDirectory,
             string databasePath,
             ConcurrentQueue<string> bridgeMessageTypes,
+            TestAutomaticBackupDirectoryPicker autoBackupDirectoryPicker,
             string baseUrl,
             string wwwrootPath)
         {
@@ -2410,6 +2412,7 @@ public sealed partial class NewTaskDialogUiTests
             this.testDirectory = testDirectory;
             this.databasePath = databasePath;
             this.bridgeMessageTypes = bridgeMessageTypes;
+            this.autoBackupDirectoryPicker = autoBackupDirectoryPicker;
             BaseUrl = baseUrl;
             WwwrootPath = wwwrootPath;
         }
@@ -2419,6 +2422,11 @@ public sealed partial class NewTaskDialogUiTests
         public string WwwrootPath { get; }
 
         public string DatabasePath => databasePath;
+
+        public string TestDirectory => testDirectory;
+
+        public void SetNextPickedAutoBackupDirectory(string? directoryPath) =>
+            autoBackupDirectoryPicker.NextDirectory = directoryPath;
 
         public IReadOnlyCollection<string> BridgeMessageTypes => bridgeMessageTypes.ToArray();
 
@@ -2458,6 +2466,7 @@ public sealed partial class NewTaskDialogUiTests
             Directory.CreateDirectory(testDirectory);
             var databasePath = Path.Combine(testDirectory, "okf-todo-ui-test.db");
             var bridgeMessageTypes = new ConcurrentQueue<string>();
+            var autoBackupDirectoryPicker = new TestAutomaticBackupDirectoryPicker();
 
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
@@ -2468,6 +2477,7 @@ public sealed partial class NewTaskDialogUiTests
             builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath, pooling: false)));
+            builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton<HtmlSanitizerService>();
             builder.Services.AddSingleton(new McpClientConfigurationService(testDirectory));
             builder.Services.AddSingleton(serviceProvider => new HelpRuntimeContextService(
@@ -2477,6 +2487,7 @@ public sealed partial class NewTaskDialogUiTests
             builder.Services.AddSingleton<IAppPreferencePathProvider>(
                 new TestPreferencePathProvider(Path.Combine(testDirectory, "app-preferences.json")));
             builder.Services.AddSingleton<IBackupDestinationPicker, CancelledBackupDestinationPicker>();
+            builder.Services.AddSingleton<IAutomaticBackupDirectoryPicker>(autoBackupDirectoryPicker);
             builder.Services.AddSingleton<ITaskMarkdownExportDestinationPicker>(
                 new TestMarkdownExportDestinationPicker(Path.Combine(testDirectory, "task-export.md")));
             builder.Services.AddSingleton<IExternalLinkLauncher, NoOpExternalLinkLauncher>();
@@ -2492,6 +2503,7 @@ public sealed partial class NewTaskDialogUiTests
             builder.Services.AddScoped<IssueService>();
             builder.Services.AddScoped<ImageService>();
             builder.Services.AddScoped<DatabaseBackupService>();
+            builder.Services.AddScoped<AutomaticBackupService>();
             builder.Services.AddScoped<TaskMarkdownExportService>();
             builder.Services.AddScoped<SampleDataSeeder>();
             builder.Services.AddScoped<SampleDataService>();
@@ -2547,7 +2559,14 @@ public sealed partial class NewTaskDialogUiTests
                 ?? throw new InvalidOperationException("The UI test server did not expose an address.");
             var baseUrl = addresses.Single(address => address.StartsWith("http://127.0.0.1", StringComparison.Ordinal));
 
-            return new UiAppFixture(application, testDirectory, databasePath, bridgeMessageTypes, baseUrl, wwwrootPath);
+            return new UiAppFixture(
+                application,
+                testDirectory,
+                databasePath,
+                bridgeMessageTypes,
+                autoBackupDirectoryPicker,
+                baseUrl,
+                wwwrootPath);
         }
 
         internal static string FindBuiltWwwroot(string? workspaceRoot = null)
@@ -2672,6 +2691,15 @@ public sealed partial class NewTaskDialogUiTests
             string suggestedFileName,
             string? initialDirectory,
             CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    }
+
+    private sealed class TestAutomaticBackupDirectoryPicker : IAutomaticBackupDirectoryPicker
+    {
+        public string? NextDirectory { get; set; }
+
+        public Task<string?> PickDirectoryAsync(
+            string? initialDirectory,
+            CancellationToken cancellationToken) => Task.FromResult(NextDirectory);
     }
 
     private sealed class TestMarkdownExportDestinationPicker(string exportPath)

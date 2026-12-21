@@ -18,6 +18,8 @@ public sealed class AppPreferenceService(
     private const string DefaultUnsavedChangesAction = UnsavedChangesActions.Ask;
     private const string DefaultColorScheme = ColorSchemes.Light;
     private const string DefaultFontSize = FontSizeModes.Standard;
+    private const bool DefaultAutoBackupEnabled = true;
+    private const int DefaultAutoBackupRetentionCount = AutomaticBackupRetentionCounts.Default;
     private const bool DefaultShowSourceFields = false;
     private const bool DefaultShowOwner = false;
     private const bool DefaultShowResponsible = false;
@@ -373,6 +375,192 @@ public sealed class AppPreferenceService(
         }
 
         logger.LogInformation("Saved backup directory preference {BackupDirectory}.", normalizedDirectory);
+    }
+
+    public async Task<AutomaticBackupPreferenceDto> GetAutomaticBackupPreferenceAsync(
+        CancellationToken cancellationToken)
+    {
+        var preferences = await ReadPreferencesAsync(cancellationToken);
+        return ToAutomaticBackupPreferenceDto(preferences);
+    }
+
+    public async Task<AutomaticBackupPreferenceDto> SaveAutomaticBackupSettingsAsync(
+        AutomaticBackupSettingsSaveRequest request,
+        CancellationToken cancellationToken)
+    {
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            var enabled = request.Enabled ?? (preferences.AutoBackupEnabled ?? DefaultAutoBackupEnabled);
+            var retentionCount = request.RetentionCount is null
+                ? NormalizeOrDefaultAutoBackupRetentionCount(preferences.AutoBackupRetentionCount)
+                : NormalizeAutoBackupRetentionCount(request.RetentionCount, "retentionCount");
+            var customDirectory = request.ResetToDefaultDirectory == true
+                ? null
+                : NormalizeStoredDirectoryOrNull(preferences.AutoBackupDirectory);
+            var lastError = request.ResetToDefaultDirectory == true || !enabled
+                ? null
+                : preferences.LastAutoBackupError;
+
+            preferences = preferences with
+            {
+                AutoBackupEnabled = enabled,
+                AutoBackupDirectory = customDirectory,
+                AutoBackupRetentionCount = retentionCount,
+                LastAutoBackupError = lastError
+            };
+            await WritePreferencesCoreAsync(preferences, cancellationToken);
+
+            logger.LogInformation(
+                "Saved automatic backup settings: enabled {AutoBackupEnabled}, retention {AutoBackupRetentionCount}, custom directory {AutoBackupDirectory}.",
+                enabled,
+                retentionCount,
+                customDirectory ?? "(default)");
+
+            return ToAutomaticBackupPreferenceDto(preferences);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
+    }
+
+    public async Task<AutomaticBackupPreferenceDto> SaveAutomaticBackupDirectoryAsync(
+        string directory,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(directory)
+            || !Path.IsPathFullyQualified(directory.Trim())
+            || !Directory.Exists(directory.Trim()))
+        {
+            throw new ValidationException("Automatic backup directory is invalid.", "directory");
+        }
+
+        var normalizedDirectory = NormalizeDirectoryPath(directory.Trim());
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            preferences = preferences with
+            {
+                AutoBackupDirectory = normalizedDirectory,
+                LastAutoBackupError = null
+            };
+            await WritePreferencesCoreAsync(preferences, cancellationToken);
+
+            logger.LogInformation(
+                "Saved automatic backup directory preference {AutoBackupDirectory}.",
+                normalizedDirectory);
+
+            return ToAutomaticBackupPreferenceDto(preferences);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
+    }
+
+    public async Task RecordAutomaticBackupSuccessAsync(
+        DateTimeOffset completedAtUtc,
+        string fileName,
+        string fingerprint,
+        CancellationToken cancellationToken)
+    {
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            preferences = preferences with
+            {
+                LastAutoBackupAtUtc = completedAtUtc,
+                LastAutoBackupFileName = fileName,
+                LastAutoBackupFingerprint = fingerprint,
+                LastAutoBackupError = null
+            };
+            await WritePreferencesCoreAsync(preferences, cancellationToken);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
+    }
+
+    public async Task RecordAutomaticBackupFailureAsync(
+        string errorMessage,
+        CancellationToken cancellationToken)
+    {
+        var fileLock = GetFileLock();
+        await fileLock.WaitAsync(cancellationToken);
+        try
+        {
+            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
+            preferences = preferences with
+            {
+                LastAutoBackupError = string.IsNullOrWhiteSpace(errorMessage)
+                    ? "Could not create automatic backup."
+                    : errorMessage.Trim()
+            };
+            await WritePreferencesCoreAsync(preferences, cancellationToken);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
+    }
+
+    private static AutomaticBackupPreferenceDto ToAutomaticBackupPreferenceDto(StoredPreferences preferences)
+    {
+        return new AutomaticBackupPreferenceDto(
+            preferences.AutoBackupEnabled ?? DefaultAutoBackupEnabled,
+            NormalizeStoredDirectoryOrNull(preferences.AutoBackupDirectory),
+            NormalizeOrDefaultAutoBackupRetentionCount(preferences.AutoBackupRetentionCount),
+            preferences.LastAutoBackupAtUtc,
+            string.IsNullOrWhiteSpace(preferences.LastAutoBackupFileName) ? null : preferences.LastAutoBackupFileName.Trim(),
+            string.IsNullOrWhiteSpace(preferences.LastAutoBackupFingerprint) ? null : preferences.LastAutoBackupFingerprint.Trim(),
+            string.IsNullOrWhiteSpace(preferences.LastAutoBackupError) ? null : preferences.LastAutoBackupError.Trim());
+    }
+
+    private static string? NormalizeStoredDirectoryOrNull(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            return null;
+        }
+
+        var trimmed = directory.Trim();
+        return Path.IsPathFullyQualified(trimmed)
+            ? NormalizeDirectoryPath(trimmed)
+            : null;
+    }
+
+    internal static string NormalizeDirectoryPath(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(fullPath);
+        return !string.IsNullOrEmpty(root) && string.Equals(fullPath, root, StringComparison.OrdinalIgnoreCase)
+            ? fullPath
+            : Path.TrimEndingDirectorySeparator(fullPath);
+    }
+
+    private static int NormalizeOrDefaultAutoBackupRetentionCount(int? count)
+    {
+        return count is not null && AutomaticBackupRetentionCounts.All.Contains(count.Value)
+            ? count.Value
+            : DefaultAutoBackupRetentionCount;
+    }
+
+    private static int NormalizeAutoBackupRetentionCount(int? count, string field)
+    {
+        if (count is null || !AutomaticBackupRetentionCounts.All.Contains(count.Value))
+        {
+            throw new ValidationException("Automatic backup retention count is invalid.", field);
+        }
+
+        return count.Value;
     }
 
     public async Task<string?> GetTaskExportDirectoryAsync(CancellationToken cancellationToken)
@@ -1237,6 +1425,30 @@ public sealed record TaskExportColumnPreferenceSaveRequest(
     string? SortMode = null,
     IReadOnlyDictionary<string, string>? SortDirections = null);
 
+public static class AutomaticBackupRetentionCounts
+{
+    public const int Seven = 7;
+    public const int Fourteen = 14;
+    public const int Thirty = 30;
+    public const int Default = Fourteen;
+
+    public static readonly int[] All = [Seven, Fourteen, Thirty];
+}
+
+public sealed record AutomaticBackupPreferenceDto(
+    bool Enabled,
+    string? CustomDirectory,
+    int RetentionCount,
+    DateTimeOffset? LastBackupAtUtc,
+    string? LastBackupFileName,
+    string? LastBackupFingerprint,
+    string? LastError);
+
+public sealed record AutomaticBackupSettingsSaveRequest(
+    bool? Enabled = null,
+    int? RetentionCount = null,
+    bool? ResetToDefaultDirectory = null);
+
 internal sealed record StoredPreferences(
     string? EditorBodyFormatCode,
     string? MarkdownEditType,
@@ -1267,4 +1479,11 @@ internal sealed record StoredPreferences(
     string? FontSize = null,
     string? TaskExportSortMode = null,
     IReadOnlyDictionary<string, string>? TaskExportSortDirections = null,
-    string? UnsavedChangesAction = null);
+    string? UnsavedChangesAction = null,
+    bool? AutoBackupEnabled = null,
+    string? AutoBackupDirectory = null,
+    int? AutoBackupRetentionCount = null,
+    DateTimeOffset? LastAutoBackupAtUtc = null,
+    string? LastAutoBackupFileName = null,
+    string? LastAutoBackupFingerprint = null,
+    string? LastAutoBackupError = null);

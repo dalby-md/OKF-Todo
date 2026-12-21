@@ -24,7 +24,7 @@ OKF Todo bundles and depends on open-source software components that retain thei
 - Copyright (c) 2012-2017 Kevin Brown, Igor Vaynberg, and Select2 contributors
 - License: MIT
 
-### CodeMirror 5
+### CodeMirror 5.65.16
 
 - Location: `Okf-Todo/wwwroot/codemirror/`
 - Copyright (C) 2017 by Marijn Haverbeke <marijn@haverbeke.nl> and others
@@ -35,6 +35,12 @@ OKF Todo bundles and depends on open-source software components that retain thei
 - Location: `Okf-Todo/wwwroot/toastui/`
 - Copyright (c) NHN Corp. <dl_javascript@nhn.com>
 - License: MIT
+- Bundled third-party modules inside `toastui-editor.js`:
+  - `@toast-ui/toastmark` and `to-mark` 1.0.1 — Copyright (c) NHN Corp. — MIT License
+  - `Squire` — Copyright (c) FastMail Pty Ltd / Neil Jenkins — MIT License
+  - `DOMPurify` — Copyright (c) Dr.-Ing. Mario Heiderich, Cure53 — Apache License 2.0
+  - `fromcodepoint` 0.2.1 — Copyright Mathias Bynens — MIT License
+  - `tslib` — Copyright (c) Microsoft Corporation — BSD Zero Clause License (`0BSD`)
 
 ### DOMPurify 3.5.1
 
@@ -46,11 +52,12 @@ OKF Todo bundles and depends on open-source software components that retain thei
 
 ## .NET Runtime Dependencies (NuGet)
 
-- **Photino.NET** and **Photino.NET.Server** — Copyright (c) TryPhotino — Apache License 2.0
-- **HtmlSanitizer (`Ganss.Xss`)** — Copyright (c) Michael Ganss and contributors — MIT License
-- **ModelContextProtocol** — Copyright (c) Model Context Protocol contributors — MIT License
-- **Microsoft.EntityFrameworkCore.Sqlite** and **Microsoft.Extensions.\*** — Copyright (c) .NET Foundation and Contributors — MIT License
-- **SQLitePCLRaw.bundle_e_sqlite3** — Copyright (c) Eric Sink — Apache License 2.0 (bundles public-domain SQLite)
+- **Photino.NET 3.2.3**, **Photino.Native 3.2.3**, and **Photino.NET.Server 3.0.11** — Copyright (c) TryPhotino — Apache License 2.0
+- **HtmlSanitizer (`Ganss.Xss`) 9.2.1039** — Copyright (c) Michael Ganss and contributors — MIT License
+- **AngleSharp 1.7.2** and **AngleSharp.Css 1.0.2** (transitive runtime dependencies of `HtmlSanitizer`) — Copyright (c) AngleSharp — MIT License
+- **ModelContextProtocol 1.3.0** and **ModelContextProtocol.Core 1.3.0** — Copyright (c) Model Context Protocol contributors — MIT License
+- **Microsoft.EntityFrameworkCore.Sqlite 10.0.16** and **Microsoft.Extensions.\* 10.0.16** — Copyright (c) .NET Foundation and Contributors — MIT License
+- **SQLitePCLRaw.bundle_e_sqlite3 2.1.14** — Copyright (c) Eric Sink — Apache License 2.0 (bundles public-domain SQLite)
 
 ---
 
@@ -75,6 +82,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+### BSD Zero Clause License (0BSD)
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 
 ---
 

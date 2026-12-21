@@ -12,6 +12,8 @@ public sealed class DatabaseBackupService(
     AppPreferenceService preferenceService,
     ILogger<DatabaseBackupService> logger)
 {
+    private static readonly SemaphoreSlim BackupOperationGate = new(1, 1);
+
     public async Task<DatabaseBackupResult> CreateAsync(CancellationToken cancellationToken)
     {
         var suggestedFileName = $"okf-todo-backup-{DateTime.Now:yyyyMMdd-HHmm}.db";
@@ -41,7 +43,33 @@ public sealed class DatabaseBackupService(
             cancellationToken);
     }
 
+    public Task<DatabaseBackupResult> CreateAutomaticSnapshotAsync(
+        string destinationPath,
+        CancellationToken cancellationToken)
+    {
+        return CreateAtPathAsync(
+            destinationPath,
+            rememberDirectory: false,
+            cancellationToken);
+    }
+
     private async Task<DatabaseBackupResult> CreateAtPathAsync(
+        string selectedPath,
+        bool rememberDirectory,
+        CancellationToken cancellationToken)
+    {
+        await BackupOperationGate.WaitAsync(cancellationToken);
+        try
+        {
+            return await CreateAtPathCoreAsync(selectedPath, rememberDirectory, cancellationToken);
+        }
+        finally
+        {
+            BackupOperationGate.Release();
+        }
+    }
+
+    private async Task<DatabaseBackupResult> CreateAtPathCoreAsync(
         string selectedPath,
         bool rememberDirectory,
         CancellationToken cancellationToken)

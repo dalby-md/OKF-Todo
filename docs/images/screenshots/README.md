@@ -25,11 +25,11 @@ Use [preview.html](preview.html) to review the gallery and captions. The preview
 Requires the .NET SDK, restored solution dependencies and the Edge browser. From the repository root in PowerShell:
 
 ```powershell
-dotnet restore .\Okf-Todo.UiTests\Okf-Todo.UiTests.csproj
+dotnet restore .\Okf-Todo.Tests\Okf-Todo.Tests.csproj
 .\docs\images\screenshots\capture.ps1
 ```
 
-The opt-in capture uses the existing UI-test fixture, real frontend, bridge, services, migrations and sample-data seeder. It creates and removes a temporary SQLite database and isolated preferences. It never opens the user's task database. The capture code is compiled only with `ScreenshotCapture=true`; normal test builds do not include it. No application behavior is changed. MCP applicability: none, because this change only creates listing artwork and an opt-in capture utility.
+The opt-in capture uses the existing UI-test fixture, real frontend, bridge, services, migrations and sample-data seeder. It creates and removes a temporary SQLite database and isolated preferences. It never opens the user's task database. The capture code is compiled only with `ScreenshotCapture=true`; normal test builds do not include it.
 
 The same run also captures `docs/images/okf-path.png`, the **Copy prompt** box from **Help → OKF layer** used in [AI assistants](../../ai-assistants.md). The temporary fixture's real paths include the capturing user's name, so the capture replaces the two path lines with the standard direct-installation paths for a user named `you`. The rest of the prompt is the application's own text.
 
@@ -37,7 +37,7 @@ Two further pictures for the OKF Todo page on dalby.md are captured separately, 
 
 ```powershell
 $env:OKF_SCREENSHOT_OUTPUT = $out
-dotnet test .\Okf-Todo.UiTests\Okf-Todo.UiTests.csproj -c Release -p:ScreenshotCapture=true --filter 'FullyQualifiedName~CaptureDalbyProjectPageImages'
+dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release -p:ScreenshotCapture=true --filter 'FullyQualifiedName~CaptureDalbyProjectPageImages'
 ```
 
 Copy `task-workspace.png` and `ready-to-use-prompt-light.png` to `wwwroot/images/okf-todo/` in the dalby.md repository.

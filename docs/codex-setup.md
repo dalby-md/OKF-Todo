@@ -1,9 +1,12 @@
 # Codex setup for OKF Todo
 
-How to set up Codex, with its skills and MCP servers, for work on this repository
-on Windows. This guide is for maintainers. To connect an AI assistant to OKF Todo
-itself, see [AI assistants](ai-assistants.md) and the
-[MCP server](help/mcp-server.md) guide.
+How to set up Codex, with its skills and MCP servers, for maintainer work on
+this repository on Windows.
+
+First complete the shared build, test, signing, and release checklist in
+[Maintainer workstation setup](workstation-setup.md). To connect an AI assistant
+to OKF Todo as an end user, see [AI assistants](ai-assistants.md) and
+[MCP server](help/mcp-server.md).
 
 ## 1. Where things live
 
@@ -12,74 +15,44 @@ itself, see [AI assistants](ai-assistants.md) and the
 | Repository instructions | `AGENTS.md` at the repository root |
 | Repository skills | `.agents/skills/<skill-name>/SKILL.md` |
 | Personal instructions | `%USERPROFILE%\.codex\AGENTS.md` |
-| Personal skills | `%USERPROFILE%\.agents\skills` (current location) or `%USERPROFILE%\.codex\skills` (older location, still read) |
-| MCP servers, plugins and trusted projects | `%USERPROFILE%\.codex\config.toml` |
+| Personal skills | `%USERPROFILE%\.agents\skills` (current location) and `%USERPROFILE%\.codex\skills` (legacy location, still read) |
+| MCP servers, plugins, and trusted projects | `%USERPROFILE%\.codex\config.toml` |
 
 ## 2. Repository instructions and skills
 
-Codex reads `AGENTS.md` and `.agents/skills` from the repository without any
-setup. The repository skills are:
+Codex reads `AGENTS.md` and `.agents/skills` directly from the repository; see
+[Maintainer workstation setup](workstation-setup.md#2-repository-instructions-and-skills)
+for the seven repository skills. Whenever you edit `.agents/skills`, run
+`.\tools\sync-claude-skills.ps1` so `.claude/skills` stays synchronized.
 
-| Skill | Use it for |
-| --- | --- |
-| `compile-okf-context` | Regenerating the OKF database bundle after a database design change |
-| `photino-diagnostics` | Build, startup, asset or messaging failures in the Photino app |
-| `photino-feature` | Adding or changing a desktop feature |
-| `photino-packaging` | Publishing and packaging release output |
-| `proofread` | Writing and proofreading Help, README files, release notes, and other prose in the house style |
-| `release-follow-up` | Taking a built version through every public place that shows it: the GitHub release, the Microsoft Store, dalby.md, the MCP Registry, Glama and the listings in `docs/listings.md`. The maintainer does each publishing step |
-| `skill-gap-review` | After another skill has run, comparing the run with what the skill says and proposing changes to the skill |
-
-Mark the repository as trusted, so that Codex loads its project settings. Add
-this to `config.toml`, or accept the trust prompt the first time you open the
-folder:
+Mark the repository folder as trusted in `%USERPROFILE%\.codex\config.toml`
+(matching your local directory casing), or accept the trust prompt on first
+open:
 
 ```toml
-[projects.'C:\git\OKF-Todo']
+[projects.'C:\git\Okf-Todo']
 trust_level = "trusted"
 ```
 
-## 3. Personal skills
+## 3. Personal skills and new-machine restore
 
-These skills live in the maintainer's profile, not in the repository. To move
-them to another machine, copy both skill folders:
+Personal instructions, rules, memories, and user-level skills in
+`%USERPROFILE%\.agents\skills` and `%USERPROFILE%\.codex\skills` (such as
+`domain-modeling`, `grilling`, `excalidraw-skill`, `drawio-skill`, `find-skills`,
+`silent-breakage-audit`, and `skill-trigger-test`) are backed up in the
+maintainer's private `C:\git\claude-config` repository. Put new personal skills
+in `%USERPROFILE%\.agents\skills` rather than deprecated `.codex\skills`.
 
-```powershell
-Copy-Item -Recurse <backup>\.codex\skills "$env:USERPROFILE\.codex\skills"
-```
-
-```powershell
-Copy-Item -Recurse <backup>\.agents\skills "$env:USERPROFILE\.agents\skills"
-```
-
-Codex calls `.codex\skills` the deprecated location. It still reads skills
-from it, but put new skills in `.agents\skills`.
-
-In `%USERPROFILE%\.codex\skills`:
-
-| Skill | What it does | Needs |
-| --- | --- | --- |
-| `domain-modeling` | Keeps the glossary (`GLOSSARY.md`) and ADRs in `docs` up to date | Nothing |
-| `grilling` | Stress-tests a plan or design | Nothing |
-| `grill-with-docs` | Grills you and writes ADRs and glossary entries as it goes. It only runs when you ask for it by name | Nothing |
-| `excalidraw-skill` | Draws diagrams on a live Excalidraw canvas | Node.js and the `excalidraw` MCP server (section 4) |
-| `civica-referat` | Board minutes PDF. Not related to this repository | Python 3 with `reportlab` |
-| `proofread` | A copy of the repository's `proofread` skill, for work in folders outside the repositories. The maintainer copies it by hand from the master in DalbyWeb | Nothing |
-| `silent-breakage-audit` | Read-only audit of the maintainer's setup: broken links and paths, copies that have drifted apart, gaps in the configuration backup and leftover files. It reports and changes nothing | This repository and DalbyWeb, cloned to `C:\git` |
-| `skill-trigger-test` | Read-only test of whether each skill's description makes it start on the right requests | Nothing |
-
-In `%USERPROFILE%\.agents\skills`:
-
-| Skill | What it does |
-| --- | --- |
-| `drawio-skill` | draw.io diagrams. It only runs when you ask for it by name |
-| `find-skills` | Finds and installs more skills |
+On a new machine, start Codex once so it writes its own app-managed entries in
+`config.toml`, then follow `C:\git\claude-config\README.md` to restore the skill
+and memory folders and merge the desired sections from
+`codex\config.sanitized.toml` (never overwrite app-managed `node_repl` or
+versioned desktop plugin entries from another PC).
 
 ## 4. MCP servers
 
-All three servers start through `npx`, so Node.js must be installed. Add them
-to `%USERPROFILE%\.codex\config.toml`. This is the configuration in use on
-15 December 2026:
+These MCP servers run via `npx` (requires Node.js) in
+`%USERPROFILE%\.codex\config.toml`:
 
 ```toml
 [mcp_servers.excalidraw]
@@ -99,56 +72,19 @@ command = "npx"
 args = ["@playwright/mcp@latest"]
 ```
 
-`EXPRESS_SERVER_URL` is the address of the Excalidraw canvas server described
-below.
+If first-run `npx` package download times out, add `startup_timeout_sec = 60`
+to that server. If plain `npx` fails under the Windows Codex sandbox, invoke
+Node directly (`command = "C:/Program Files/nodejs/node.exe"` with
+`"C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js"` first in `args`).
 
-If `npx` is slow the first time it runs and a server times out, add
-`startup_timeout_sec = 60` to that server. If a server does not start with
-plain `npx` under the Codex sandbox, call Node by its full path instead: set
-`command = "C:/Program Files/nodejs/node.exe"` and put
-`"C:/Program Files/nodejs/node_modules/npm/bin/npx-cli.js"` first in `args`.
-
-| Server | Use it for |
-| --- | --- |
-| `excalidraw` | Diagrams through `excalidraw-skill` |
-| `context7` | Current documentation for libraries such as Photino.NET, EF Core and SQLite |
-| `playwright` | Driving a browser for [UI tests](testing/ui-tests.md) and checking the UI |
-
-### Excalidraw canvas server
-
-The `excalidraw` MCP server only talks to a canvas server, which you start
-yourself before drawing. It listens on `http://127.0.0.1:3000`, which is the
-address the server expects by default.
-
-```powershell
-git clone https://github.com/yctimlin/mcp_excalidraw; cd mcp_excalidraw; npm ci; npm run build
-```
-
-```powershell
-$env:PORT=3000; npm run canvas
-```
-
-Then open http://127.0.0.1:3000 in a browser.
-
-### OKF Todo's own MCP server
-
-OKF Todo ships its own MCP server for reading and saving tasks. Setup and the
-full tool list are in [MCP server](help/mcp-server.md).
-
-### Built into the Codex desktop app
-
-The Codex desktop app adds its own plugins and a `node_repl` MCP server
-automatically: browser, Chrome, computer use, visualize, documents, PDF,
-spreadsheets and presentations. Don't copy these entries from one machine's
-`config.toml` to another, because their paths include the app's version
-number. Installing the app sets them up, and you can turn them on or off under
-`[plugins."<name>"]`.
+For `excalidraw`, start its local canvas server on `http://127.0.0.1:3000`
+before drawing (`git clone https://github.com/yctimlin/mcp_excalidraw; cd mcp_excalidraw; npm ci; npm run build`, then `$env:PORT=3000; npm run canvas`).
+For OKF Todo's own MCP server, follow [MCP server](help/mcp-server.md) or run
+the [`okf-todo-connect` skill](../skills/okf-todo-connect/SKILL.md).
 
 ## 5. Check the setup
 
-```powershell
-codex mcp list
-```
-
-Then start a Codex session in the repository and ask it to list its skills and
-MCP servers. You should see every repository skill from the table above in that list.
+Run `codex mcp list`, then start a Codex session in the repository and ask it to
+list its active skills and MCP servers. Confirm all seven repository skills
+appear and complete the build/test checks in
+[Maintainer workstation setup](workstation-setup.md#1-build-test-and-release-tools).

@@ -188,50 +188,21 @@ The shipped OKF graph describes OKF Todo and its task database. It does not cont
 
 Direct SQLite writes do not pass through OKF Todo's application services. The harness must follow the constraints described by the OKF context and use current database values rather than guessing identifiers or lookup codes. Direct writes can still bypass application validation, automatic timestamps, and task-history creation unless the harness explicitly performs the corresponding database changes. That is why the default workflow is always draft, review, explicit approval, transactional write, and read-back verification.
 
-Every task must reference one concrete task list. When a harness creates or moves a task through SQLite, require it to resolve `TaskItems.TaskListId` using this exact order:
+Every task must reference one concrete task list (`TaskItems.TaskListId`) using the resolution order documented in the installed OKF bundle (`integrity-rules.md` and `application-command-interface.md`): explicit list first, then contextual task list, `Default list`, first manually ordered list, or transactional creation of `Default list` when zero lists exist. `All lists` is a synthetic UI view and is never stored in `TaskLists`. Ask the harness to show the resolved list name and ID in its proposal and read them back after saving.
 
-1. Use the list you explicitly named or identified.
-2. Otherwise copy the list from available task context, such as an existing, source, related, or parent task.
-3. Otherwise use the list currently named `Default list`, when it exists.
-4. Otherwise use the first `TaskLists` row ordered by `SortOrder`, then `Id`.
-5. If there are no lists, insert `Default list` with `SortOrder` 10 and current UTC `CreatedAt` and `UpdatedAt` values, then use its generated ID.
-
-The list lookup or creation and the task write belong in the same transaction. `All lists` is only an application view and is never a database list. Ask the harness to show the resolved list name and ID in its preview and read them back after saving.
-
-The installed-product tests deliberately verify this boundary: the directly inserted task and attachment are present, and the directly updated task is readable, but no automatic `TASK_CREATED`, `ATTACHMENT_ADDED`, or `TASK_UPDATED` history entry is produced by those SQLite writes. Do not ask the harness to fabricate history unless the OKF context explicitly documents every required record and you have reviewed that additional change.
-
-Use direct database access only with a harness you trust to make controlled file changes. For a more restricted tool-based interface that exposes selected task operations without general database access, the optional [MCP server](mcp-server.md) remains available as an alternative.
-
-## Advanced reference: how the direct-database method is tested
-
-The automated installed-product tests use the same pairing described in this guide: the installed OKF table documentation plus an isolated SQLite database. The task and attachment writes themselves do **not** use MCP.
-
-For a task and attachment insert, the tested method:
-
-1. Reads the installed `TaskLists`, `TaskItems`, `TaskAttachments`, `TaskTypes`, and `TaskStatuses` table descriptions and confirms that every required column is documented.
-2. Opens SQLite for reading and writing with foreign-key enforcement enabled.
-3. Reads active task-type and task-status IDs from the database instead of inventing IDs or assuming that display names are stored in the task.
-4. Resolves a concrete task-list ID using the same explicit, task-context, named-default, manual-order, and zero-list precedence used by the application.
-5. Inserts the task with its required `TaskListId` and the attachment in one transaction using parameterized SQL.
-6. Sets the task's `CreatedAt`, `UpdatedAt`, and `ActivatedAt` values to the current ISO-8601 UTC time.
-7. Stores the attachment bytes in `ContentBlob` together with its file name, content type, byte length, lowercase SHA-256 hash, description, and UTC creation time.
-8. Reads the list, task, and attachment records back from SQLite and compares the stored values with the approved input.
-
-For a task update, the tested method first confirms the documented `TaskItems` columns, updates the selected task by ID using parameterized SQL, updates `UpdatedAt` with an ISO-8601 UTC value, requires exactly one affected row, and then reads the record back from SQLite.
-
-The test uses OKF Todo's installed command adapter only to initialize its empty disposable database and to confirm afterward that the application can read the directly written record. That setup and extra confirmation are test scaffolding; the insert and update under test are performed from OKF knowledge through SQLite, without MCP.
+Direct SQLite inserts and updates do not create automatic `TASK_CREATED`, `ATTACHMENT_ADDED`, or `TASK_UPDATED` history rows. Do not ask the harness to fabricate history entries unless the OKF context explicitly documents every required column and you have reviewed that change. For a tool-based interface that applies validation and history automatically without general database access, use the [MCP server](mcp-server.md).
 
 ## Reference file locations
 
-These are file locations, not links inside the desktop Help window. Open them through your harness, File Explorer, or source checkout.
+In the desktop **Help** window, copy the exact resolved paths at the top of this page (especially for Microsoft Store installations, whose package directory is managed under `WindowsApps`). Standard default locations on Windows and in a source checkout are:
 
-Installed OKF entry point:
+Default Windows installer OKF entry point:
 
 ```text
 %LOCALAPPDATA%\Programs\Okf-Todo\okf\todo-database\index.md
 ```
 
-Installed task database:
+Default Windows task database:
 
 ```text
 %LOCALAPPDATA%\Okf-Todo\okf-todo.db
@@ -243,4 +214,4 @@ Source-checkout OKF entry point:
 docs/okf/todo-database/index.md
 ```
 
-The OKF entry file links to the table descriptions and other references the harness needs. Start at `index.md`; do not guess which individual schema files to use.
+The OKF entry file links to the table descriptions and references the harness needs. Start at `index.md`; do not guess individual schema files.

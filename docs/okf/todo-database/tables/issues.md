@@ -8,7 +8,7 @@ tags:
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-07-25T00:00:00Z"
+  at: "2026-12-21T00:00:00Z"
 ---
 
 
@@ -48,6 +48,7 @@ See [Database Integrity Rules](../references/integrity-rules.md) for cross-table
 ## Application Semantics
 
 Structural facts are generated from the inspected SQLite database. Application behavior is governed by the product data model and services.
+- Unused legacy v1 prototype table retained for `InitialCreate` migration and `CK_Images_OneOwner` compatibility. Application workflows and AI harnesses must read and write [TaskItems](task-items.md) instead.
 
 ## Sources
 

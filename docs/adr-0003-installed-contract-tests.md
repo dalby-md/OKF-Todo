@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The `Okf-Todo.InstalledContractTests` project implements this decision; Milestone 15 in the implementation plan records which cases exist.
+Accepted and implemented in `Okf-Todo.InstalledContractTests` (including `Adr0003CrossLayerAndParityCases`, `InstalledDesktopSmokeCases` for installed Photino desktop window/mutex verification, and opt-in `InstalledDesktopShowcaseCases`).
 
 ## Context
 

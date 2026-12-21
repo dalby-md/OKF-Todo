@@ -1,7 +1,7 @@
 ---
 name: Bug report
 about: Report unexpected behavior in the OKF Todo desktop app, MCP server, or CLI
-labels: bug
+labels: bug, needs-triage
 ---
 
 ## Environment

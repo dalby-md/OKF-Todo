@@ -38,6 +38,12 @@ public sealed class ApplicationCommandService(IServiceProvider services)
                 .Open(GetPayload<ExternalLinkOpenRequest>(command)),
             "database.backup.create" => await scopedServices.GetRequiredService<DatabaseBackupService>()
                 .CreateAsync(cancellationToken),
+            "database.autoBackup.get" => await scopedServices.GetRequiredService<AutomaticBackupService>()
+                .GetStatusAsync(cancellationToken),
+            "database.autoBackup.save" => await scopedServices.GetRequiredService<AutomaticBackupService>()
+                .UpdateSettingsAsync(GetPayload<AutomaticBackupSettingsSaveRequest>(command), cancellationToken),
+            "database.autoBackup.chooseDirectory" => await scopedServices.GetRequiredService<AutomaticBackupService>()
+                .ChooseDirectoryAsync(cancellationToken),
             "database.status.get" => await scopedServices.GetRequiredService<SampleDataService>()
                 .GetStatusAsync(cancellationToken),
             "database.sample.create" => await scopedServices.GetRequiredService<SampleDataService>()

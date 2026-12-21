@@ -51,6 +51,8 @@ Files changed: `Okf-Todo/wwwroot/js/app.js`, `Okf-Todo/wwwroot/css/app.css`, `Ok
 
 ## Milestone 1 — Documentation
 
+Status: implemented.
+
 Add:
 
 ```text
@@ -93,6 +95,8 @@ launch description, and JSON at runtime and provides a one-click copy action.
 
 ## Milestone 2 — Data foundation
 
+Status: implemented.
+
 Scope:
 
 - Add EF Core entities.
@@ -117,30 +121,9 @@ Acceptance criteria:
 - Unused non-system lookup rows can be hard-deleted.
 - System lookup codes are stable.
 
-Suggested agent prompt:
-
-```text
-Read /docs/PRD.md and /docs/DATA_MODEL.md.
-
-Implement the initial SQLite/EF Core data model for the local task system.
-
-Scope:
-- Add lookup tables with common fields: Id, Code, Name, Description, SortOrder, IsActive, IsSystem, CreatedAt, UpdatedAt.
-- Add TaskItem, TaskWaitingFor, TaskComment, TaskLogEntry, TaskChecklistItem, TaskAttachment, TaskTag, TaskTaskTag, TaskRelation, TaskRelationType.
-- Add startup seeding from configuration: only seed a lookup table if it is empty.
-- Add the initial EF Core migration, apply pending migrations at startup, and enforce SQLite foreign keys explicitly.
-- Add integration tests for foreign keys, restrict behavior, cascade behavior, unique indexes, and check constraints.
-- Do not hard-delete used lookup rows. Use deactivation for values that have existing references.
-- Allow hard deletion only for unused non-system lookup rows.
-- Do not build UI in this step except what is necessary to compile.
-
-After implementation:
-- Show changed files.
-- Explain how to create and apply EF Core migrations.
-- Add or update tests where appropriate.
-```
-
 ## Milestone 3 — Lifecycle and logging service
+
+Status: implemented.
 
 Scope:
 
@@ -154,36 +137,14 @@ Acceptance criteria:
 - Creating a task logs `Task created`.
 - Starting a task changes status to `ACTIVE` and logs the transition.
 - Adding a wait target keeps status `ACTIVE`, sets `WaitingSince`, and logs the waiting target change.
-- Clearing a wait target changes status to `ACTIVE`, clears `WaitingSince`, resolves the wait target, and logs both events.
+- Clearing a wait target keeps status `ACTIVE`, clears `WaitingSince`, resolves the wait target, and logs the event.
 - Completing a task sets `CompletedAt` and logs completion.
 - Reopening a task changes status to `ACTIVE` and logs reopening.
 - Cancelling a task sets `CancelledAt` and logs cancellation.
 
-Suggested agent prompt:
-
-```text
-Read /docs/PRD.md and /docs/DATA_MODEL.md.
-
-Implement a lifecycle service for TaskItem.
-
-Rules:
-- Create task => ACTIVE
-- Add wait target => ACTIVE with waiting target
-- Clear wait target => ACTIVE
-- Complete task => COMPLETED
-- Reopen task => ACTIVE
-- Cancel task => CANCELLED
-
-For every state-changing operation:
-- Update timestamps.
-- Add TaskLogEntry rows.
-- Use stable lookup Code values, not display Name values.
-
-Add tests for the lifecycle rules.
-Do not build unrelated UI.
-```
-
 ## Milestone 4 — Basic task UI
+
+Status: implemented.
 
 Scope:
 
@@ -225,28 +186,9 @@ Acceptance criteria:
 - Changes update `UpdatedAt`.
 - Meaningful changes create log entries where appropriate.
 
-Suggested agent prompt:
-
-```text
-Add a minimal task list and task create/edit screen using the existing Photino application style.
-
-Required fields:
-- Title
-- Task type
-
-Optional fields:
-- Body
-- Priority
-- Deadline
-- Source
-- Source reference
-- Source URL
-
-Do not implement attachments, checklist items, tags, or relationships in this step.
-Use the existing lifecycle/logging service.
-```
-
 ## Milestone 5 — Editor integration
+
+Status: implemented.
 
 Scope:
 
@@ -262,20 +204,9 @@ Acceptance criteria:
 - Existing task body loads correctly when editing.
 - Switching tasks or views with unsaved HTML or Markdown changes requires Save, Discard, or Cancel; Save persists before navigation and Cancel retains the current task.
 
-Suggested agent prompt:
-
-```text
-Integrate the existing HTML/Markdown editor prototype into the task edit screen.
-
-Persist:
-- TaskItem.Body
-- TaskItem.BodyFormatId
-
-The editor should decide whether content is Markdown or HTML.
-Do not add attachments or image upload in this step unless already part of the editor and trivial to keep.
-```
-
 ## Milestone 6 — Waiting target UI
+
+Status: implemented.
 
 Scope:
 
@@ -291,24 +222,9 @@ Acceptance criteria:
 - Only one active wait target is allowed per task.
 - Do not add waiting type, URL, follow-up date, or other structured waiting fields.
 
-Suggested agent prompt:
-
-```text
-Add waiting target UI to the task edit screen.
-
-Rules:
-- A task can have only one active wait target.
-- User can enter direct text/reference such as INC123456.
-- Adding a wait target keeps the task ACTIVE and sets the active waiting target.
-- Clearing a wait target keeps the task ACTIVE and clears the active waiting target.
-- Set/clear WaitingSince.
-- Create automatic log entries.
-- Do not add waiting type, URL, follow-up date, stakeholder link, or other structured waiting fields.
-
-Use the lifecycle service. Do not duplicate lifecycle logic in UI code.
-```
-
 ## Milestone 7 — Comments and timeline
+
+Status: implemented.
 
 Scope:
 
@@ -321,19 +237,6 @@ Acceptance criteria:
 - Automatic logs appear in the same timeline.
 - Timeline clearly distinguishes comments from automatic logs.
 - Logs are append-only in normal UI.
-
-Suggested agent prompt:
-
-```text
-Add a task timeline showing both TaskComment and TaskLogEntry.
-
-Requirements:
-- Comments are human-written.
-- Logs are automatic.
-- Timeline must visually distinguish Comment vs Auto.
-- User can add comments.
-- Adding a comment creates a COMMENT_ADDED log entry if that log type exists.
-```
 
 ## Milestone 8 — Checklist items
 
@@ -351,23 +254,6 @@ Acceptance criteria:
 - Completed items get `CompletedAt`.
 - Reopened items clear `CompletedAt`.
 - Task list can show `3/5 done`.
-
-Suggested agent prompt:
-
-```text
-Add checklist items to tasks.
-
-Checklist items are lightweight:
-- Text
-- SortOrder
-- IsCompleted
-- CompletedAt
-- CreatedAt
-- UpdatedAt
-
-Do not make checklist items into full tasks.
-Add log entries for checklist item added/completed/reopened.
-```
 
 ## Milestone 9 — Tags
 
@@ -388,14 +274,6 @@ Acceptance criteria:
 - Unused tags can be hard-deleted.
 - Used tags can be merged into another tag, moving all task associations without duplicates and deleting the source tag.
 
-Suggested agent prompt:
-
-```text
-Add string-only multi-value tags using TaskTag and TaskTaskTag.
-
-Use a Select2 multi-select with `tags: true`. Put it on the same row as Waiting for. Creating text adds a tag association; removing a chip removes that association. Do not add colors, sort order, activation state, or other tag metadata.
-```
-
 ## Milestone 10 — Attachments
 
 Status: implemented.
@@ -415,25 +293,6 @@ Acceptance criteria:
 - Add log entries for attachment added/removed.
 - No filesystem path dependency.
 
-Suggested agent prompt:
-
-```text
-Add task attachments stored in SQLite as BLOBs.
-
-Fields:
-- FileName
-- ContentType
-- FileSize
-- Sha256Hash
-- ContentBlob
-- Description
-- CreatedAt
-
-Do not store only a file path.
-Add log entries for attachment added/removed.
-Consider a configurable soft file size warning.
-```
-
 ## Milestone 11 — Task relationships
 
 Status: implemented.
@@ -450,21 +309,6 @@ Acceptance criteria:
 - Relation type controls display name and reverse display name.
 - Add log entries for relation added/removed.
 - Relationships are hidden by default and can be shown through a persisted user preference.
-
-Suggested agent prompt:
-
-```text
-Add task relationships.
-
-Use:
-- TaskRelation
-- TaskRelationType
-
-Support relation types with Name and ReverseName.
-Prevent a task from being related to itself.
-Show related tasks on the task detail screen.
-Add log entries for relation added/removed.
-```
 
 ## Milestone 12 — Lookup management UI
 
@@ -487,21 +331,6 @@ Acceptance criteria:
 - System values required by lifecycle cannot be deactivated.
 - Inactive values are not offered for new selections.
 - Source, relationship type, body format, and log type values are not exposed as editable preference groups.
-
-Suggested agent prompt:
-
-```text
-Add lookup management UI.
-
-Requirements:
-- Lookup rows are editable.
-- Do not allow hard delete for used or system lookup rows.
-- Allow hard deletion only for unused non-system lookup rows.
-- Allow deactivation for used non-system lookup rows.
-- Protect Code and IsSystem for system rows.
-- Prevent deactivation of system values required by application logic.
-- Inactive values remain visible on existing tasks.
-```
 
 ## Milestone 13 — Views and sorting
 
@@ -587,17 +416,6 @@ Acceptance criteria:
 - Sample attachments are deterministic, sanitized, harmless, stored as SQLite BLOBs, and collectively small. Worked histories include attachment removal, checklist reopening, waiting resolution, field changes, and task reopen/completion behavior.
 - Sample removal deletes internally marked sample tasks and related content while preserving every personal task.
 
-## Recommended first real agent task
-
-Start with:
-
-```text
-Implement the database model, lookup seeding from configuration, and lifecycle/logging service.
-Do not build the full UI yet.
-```
-
-This creates the foundation before the UI grows.
-
 ## General implementation guidance
 
 - Implemented the semantic pill palette and Data & values **Reset all colors** action through `lookup.settings.colors.reset`. Require confirmation through the application HTML dialog before sending the reset command; Cancel preserves saved colors. Reset only colors for known shipped types, priorities, and statuses in one SaveChanges transaction; preserve custom values and non-color fields; avoid timestamp changes on repeated resets; refresh lookup-dependent UI immediately. Closed rows mute their type badges as well as priority. MCP applicability: this is desktop lookup appearance administration, already excluded from MCP; no MCP tool or contract change. Validate reset persistence, preservation, and idempotence with service coverage.
@@ -629,15 +447,7 @@ The command appends the curated dataset without changing existing tasks, wraps t
 
 ## Milestone 15 — Installed MCP and OKF contract tests
 
-Status: partially implemented. The separate project exists with seven business
-cases covering MCP initialization, task insertion and replacement updates,
-command-based attachments, and direct SQLite/history boundaries. See the
-[installed test guide](../Okf-Todo.InstalledContractTests/README.md).
-
-The acceptance criteria below remain the target scope. Dedicated restart,
-invalid-input, not-found, and cross-interface equivalence coverage still needs
-reconciliation or expansion before this milestone is marked complete. Running
-the source tests does not validate an installed release.
+Status: implemented (`Okf-Todo.InstalledContractTests`, including `InstalledDesktopSmokeCases`, `McpTaskBusinessCases`, `OkfCommandBusinessCases`, `OkfSqliteKnowledgeCases`, `Adr0003CrossLayerAndParityCases`, and opt-in `InstalledDesktopShowcaseCases`). See the [installed test guide](../Okf-Todo.InstalledContractTests/README.md). Running source tests does not validate an installed release.
 
 Scope:
 

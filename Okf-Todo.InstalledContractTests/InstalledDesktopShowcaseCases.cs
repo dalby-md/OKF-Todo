@@ -213,6 +213,11 @@ public sealed class InstalledDesktopShowcaseCases
                     page.Locator("[data-preference-section='database']"),
                     "Opening Data & maintenance");
                 await page.Locator("#remove-sample-data-button:not([hidden])").WaitForAsync();
+                if (await page.Locator("#auto-backup-directory").CountAsync() > 0)
+                {
+                    await page.WaitForFunctionAsync(
+                        "() => (document.querySelector('#auto-backup-directory')?.textContent?.trim()?.length ?? 0) > 0");
+                }
 
                 await pacer.ClickAsync(
                     page.Locator("#reset-empty-database-button"),

@@ -4,9 +4,7 @@
 
 Build a personal local task handling system tilted toward developer/internal support work.
 
-The system is not intended to become a full Jira/TFS/ServiceDesk clone. It should be fast, local, practical, and optimized for capturing and tracking the kind of messy work that comes from development, support, deployment, debugging software, ServiceDesk cases, emails, and similar sources.
-
-The app already has a Photino prototype demonstrating usage of an HTML/Markdown editor. The editor should be reused or evolved rather than replaced unnecessarily.
+The system is not intended to become a full Jira/TFS/ServiceDesk clone. It is fast, local, practical, and optimized for capturing and tracking the messy work that comes from development, support, deployment, debugging software, ServiceDesk cases, emails, and similar sources, using HTML (TinyMCE) and Markdown (TOAST UI) body editors in a Photino desktop window.
 
 ## Product principles
 
@@ -46,12 +44,8 @@ The app already has a Photino prototype demonstrating usage of an HTML/Markdown 
 
 ## Target platform
 
-- Personal local desktop application.
-- Existing prototype is based on Photino.
-- Modern .NET / C#.
-- SQLite database.
-- HTML/Markdown-capable editor.
-- Local database file should be easy to back up.
+- Personal local Photino desktop application on modern .NET / C# and SQLite.
+- HTML and Markdown body editors with local database backup and restore.
 
 ## Core task attributes
 
@@ -347,6 +341,9 @@ Initial sources:
 - ServiceDesk
 - Email
 - Teams
+- TFS / Azure DevOps
+- Oracle APEX
+- Power Platform
 - Deployment
 - Monitoring/logs
 - User report
@@ -461,9 +458,7 @@ Recommended attachment fields:
 - Description
 - CreatedAt
 
-A soft size limit should be considered, for example 25–50 MB per attachment.
-
-The initial UI supports adding, downloading, and removing attachments. Attachments are limited to 25 MB and appear above the task timeline.
+The UI supports adding, downloading, and removing attachments up to 25 MB per file, displayed above the task timeline.
 
 ## Database management
 
@@ -602,7 +597,7 @@ Add a settings/admin area for editable lookup values:
 - Statuses
 - Priorities
 
-The **Settings** button opens a Preferences dialog starting on General, with isolated pages for General, Appearance, Task details, Data & values, and Data & maintenance. Selecting a navigation item shows only that page's settings. Preference changes apply immediately. General contains the default editor mode and the Unsaved changes preference (Show warning dialog by default, or Save automatically). Appearance contains the color scheme, interface font size, task layout, and task filter layout controls. Font size offers Smallest at 12px, Small at 14px, Standard at 16px, Large at 18px, and Largest at 20px; Standard is the default, and the selection persists in the application preferences file. The selected size also controls the inherited base text size in both HTML and Markdown body editors without replacing explicit font sizes stored in rich content. The task filter layout defaults to Compact and can switch between the anchored Filters panel and an Expanded presentation that keeps tags, type, status, and priority visible inline. Task details contains visibility controls for optional task-detail fields and sections plus independent editability switches for completed and cancelled tasks. Data & values contains lookup and tag management; backup, restore, sample data, and reset are available only on Data & maintenance.
+The **Settings** button opens a Preferences dialog starting on General, with isolated pages for General, Appearance, Task details, Data & values, and Data & maintenance. Selecting a navigation item shows only that page's settings. Preference changes apply immediately. General contains the default editor mode and the Unsaved changes preference (Show warning dialog by default, or Save automatically). Appearance contains the color scheme, interface font size, task layout, and task filter layout controls. Font size offers Smallest at 12px, Small at 14px, Standard at 16px, Large at 18px, and Largest at 20px; Standard is the default, and the selection persists in the application preferences file. The selected size also controls the inherited base text size in both HTML and Markdown body editors without replacing explicit font sizes stored in rich content. The task filter layout defaults to Compact and can switch between the anchored Filters panel and an Expanded presentation that keeps tags, type, status, and priority visible inline. Task details contains visibility controls for optional task-detail fields and sections plus independent editability switches for completed and cancelled tasks. Data & values contains lookup and tag management; automatic backups, manual backup, restore, sample data, and reset are available only on Data & maintenance. Automatic backups default to on in a `Backups` folder beside the active database, keep 14 immutable daily snapshots (`okf-todo-daily-YYYY-MM-DD.db`, configurable to 7, 14, or 30) plus a single rolling `okf-todo-latest.db` written on window close when database content has changed, allow choosing any writable folder (including cloud-synced or network folders) or returning to the default folder, and fail non-blockingly if the destination is temporarily unavailable.
 
 Task sources, relationship types, body formats, and log types are system-managed in the first version and are not editable in the preferences UI.
 

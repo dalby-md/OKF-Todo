@@ -25,7 +25,7 @@ Fresh-database integration tests must verify that foreign keys are enabled, orph
 
 ## Common lookup columns
 
-Most lookup tables should share these columns:
+Most lookup tables share these columns (`LookupEntity`):
 
 ```text
 Id
@@ -35,6 +35,9 @@ Description nullable
 SortOrder
 IsActive
 IsSystem
+IsSelected
+BackgroundColor nullable
+ForegroundColor nullable
 CreatedAt
 UpdatedAt
 ```
@@ -47,6 +50,8 @@ Rules:
 - `SortOrder` is editable.
 - `IsActive` controls whether the value can be selected for new data.
 - `IsSystem` protects application-critical values.
+- `IsSelected` marks at most one default row per lookup table (`AppDbContext` clears sibling `IsSelected` flags on save).
+- `BackgroundColor` and `ForegroundColor` store optional badge hex colors (up to 32 chars).
 - Lookup values that have been used are not hard-deleted.
 - Non-system lookup values that have not been used may be hard-deleted.
 - Inactive values remain valid for existing tasks and history.
@@ -397,6 +402,26 @@ Rules:
 - Relationships are mainly navigational in the first version.
 - `BLOCKS` and `DEPENDS_ON` may later affect sorting.
 
+## ImageAsset (`Images`)
+
+Inline body images referenced via `app://image/<id>` in HTML or Markdown task bodies.
+
+```text
+Id
+IssueId nullable
+TaskId nullable
+FileName nullable
+MimeType
+ImageData
+CreatedUtc
+```
+
+Rules:
+
+- `CK_Images_OneOwner` enforces that exactly one of `TaskId` or legacy `IssueId` is non-null.
+- Deleting a `TaskItem` cascades to its owned `Images` rows.
+- *(Legacy note)*: The `Issues` table from the initial v1 rich-text prototype remains in `AppDbContext` and SQLite solely for `InitialCreate` migration and `CK_Images_OneOwner` compatibility; all application and MCP workflows use `TaskItems`.
+
 ## Suggested EF Core entity names
 
 ```text
@@ -468,7 +493,6 @@ ClearWaitingFor:
 - Task.WaitingSince = null
 - UpdatedAt = now
 - Log: Waiting for ... was cleared
-- Log: Status changed from Waiting to Active
 
 CompleteTask:
 - Status = COMPLETED
@@ -513,45 +537,18 @@ Reason:
 - User customizations are protected.
 - Config updates do not unexpectedly overwrite local changes.
 
-## Example lookup seed configuration shape
+## Example lookup seed configuration shape (`Okf-Todo/lookup-seed.json`)
 
 ```json
 {
-  "LookupSeed": {
-    "TaskTypes": [
-      {
-        "code": "CRITICAL_ERROR",
-        "name": "Critical error",
-        "sortOrder": 10,
-        "isSystem": false
-      },
-      {
-        "code": "ERROR",
-        "name": "Error",
-        "sortOrder": 20,
-        "isSystem": false
-      }
-    ],
-    "TaskStatuses": [
-      {
-        "code": "ACTIVE",
-        "name": "Active",
-        "sortOrder": 10,
-        "isSystem": true
-      },
-      {
-        "code": "COMPLETED",
-        "name": "Completed",
-        "sortOrder": 20,
-        "isSystem": true
-      },
-      {
-        "code": "CANCELLED",
-        "name": "Cancelled",
-        "sortOrder": 30,
-        "isSystem": true
-      }
-    ]
-  }
+  "taskTypes": [
+    { "code": "CRITICAL_ERROR", "name": "Critical error", "sortOrder": 10, "backgroundColor": "#7f1d1d", "foregroundColor": "#ffffff" },
+    { "code": "REQUEST", "name": "Request", "sortOrder": 30, "backgroundColor": "#dbeafe", "foregroundColor": "#1e40af", "isSelected": true }
+  ],
+  "taskStatuses": [
+    { "code": "ACTIVE", "name": "Active", "sortOrder": 10, "isSystem": true, "backgroundColor": "#e5e7eb", "foregroundColor": "#374151" },
+    { "code": "COMPLETED", "name": "Completed", "sortOrder": 20, "isSystem": true, "backgroundColor": "#22754b", "foregroundColor": "#ffffff" },
+    { "code": "CANCELLED", "name": "Cancelled", "sortOrder": 30, "isSystem": true, "backgroundColor": "#e5e7eb", "foregroundColor": "#4b5563" }
+  ]
 }
 ```

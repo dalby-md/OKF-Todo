@@ -8,7 +8,7 @@ tags:
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-07-25T00:00:00Z"
+  at: "2026-12-21T00:00:00Z"
 ---
 
 # OKF Todo SQLite Database
@@ -29,7 +29,7 @@ The database currently contains 19 physical application tables. Browse them thro
 
 ## Integrity
 
-SQLite foreign-key enforcement is enabled in every application connection. See [Database Integrity Rules](../references/integrity-rules.md) and [Database Relationships](../references/relationships.md).
+Every writable file connection configures `ForeignKeys = true`, `PRAGMA journal_mode = WAL;`, and `PRAGMA busy_timeout = 5000;` through `SqliteConnectionSetupInterceptor`. See [Database Integrity Rules](../references/integrity-rules.md) and [Database Relationships](../references/relationships.md).
 
 ## Lifecycle
 

@@ -1,14 +1,14 @@
 ---
 type: Database Schema Lifecycle
 title: Database Schema Lifecycle
-description: Explains fresh-database creation and development reset behavior.
+description: Explains startup migrations, staged restore and reset, and CLI database-path overrides.
 resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Program.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-07-30T00:00:00Z"
+  at: "2026-12-21T00:00:00Z"
 ---
 
 # Database Schema Lifecycle
@@ -17,7 +17,7 @@ At startup, the application first applies any validated restore or reset operati
 
 Restore and reset never overwrite an open database. They validate and migrate a private staging database, create a dated safety backup, record a pending operation, and require the desktop application to close. The next startup atomically installs the staged file as the managed `okf-todo.db` before opening EF Core connections.
 
-Normal desktop startup uses the personal database resolved by `DatabasePathProvider`. The [Task Application Command Interface](application-command-interface.md) may instead receive an absolute database file through `--okf-database-path`. This override is restricted to `--okf-command`; the selected database follows the same migration-before-seeding startup sequence as the personal database.
+Normal desktop and MCP startup use the personal database resolved by `DatabasePathProvider`, or an explicit absolute file passed via `--database-path`. The [Task Application Command Interface](application-command-interface.md) accepts an absolute database file through `--okf-database-path`. Every startup mode runs the same staged-operation check, `Database.Migrate()`, lookup seeding, and `Default list` recovery sequence before accessing task data.
 
 `InitialCreate` is the earliest supported database version. Every future physical schema change must include a reviewed migration. Builds and normal startup must not delete the database automatically.
 

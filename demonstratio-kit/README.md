@@ -1,56 +1,49 @@
 # From Excel notes to an OKF Todo plan
 
-This demonstration uses fictional work notes. It is a new example of the workflow, not a reconstruction of a customer case. All people, references, and work items are invented.
+This demonstration uses fictional work notes (`work-notes.xlsx`) to practice turning messy notes into reviewed OKF Todo tasks. All people, case numbers, and work items are invented.
 
-For a short explanation before running the example, read [From Excel notes to a task plan](../docs/source-to-plan.md). This page is the detailed reproduction guide.
-
-A first video of this demonstration was retired on 2026-11-22: it replayed planning and approval and showed the frontend in a browser test host instead of a native run. A replacement should record a real run in the installed desktop application with a live assistant session.
+For a short overview first, read [From Excel notes to a task plan](../docs/source-to-plan.md).
 
 ## Files
 
-- [work-notes.xlsx](work-notes.xlsx): six source notes on one worksheet. This is the only sample file to give the planning assistant.
-- [expected-outcome.md](expected-outcome.md): the presenter's review checklist. Keep this separate from the assistant's input so the demonstration tests interpretation of the notes.
-- [proposed-plan.md](proposed-plan.md): the exact two-task proposal, approved, saved, and verified during the technical rehearsal.
-- [rehearsal-2026-09-27.md](rehearsal-2026-09-27.md): completed checks, evidence locations, and remaining steps.
+- [work-notes.xlsx](work-notes.xlsx): six source notes on one worksheet. Give only this file (plus the in-app Help prompt) to the assistant.
+- [expected-outcome.md](expected-outcome.md): presenter review rubric. Keep this out of the assistant's input so the trial tests real interpretation.
+- [evidence/saved-result.json](evidence/saved-result.json): example read-back JSON from a completed two-task run.
 
-The sample includes related actions, a repeated report, an unanswered request, and separate release work. There are deliberately no supplied deadlines or owners. The aim is to show how an assistant proposes useful tasks and identifies questions instead of turning every row into a task.
+The worksheet combines related actions, a repeated report, an unanswered request, and separate release preparation, with no supplied deadlines or owners.
 
 ## 1. Open a separate demonstration database
 
-Save your current work and close OKF Todo normally. The application allows one desktop instance; a second launch can exit without opening the demonstration.
+Passing an explicit `--database-path` (and `--preferences-path`) isolates task data, settings, and the single-instance lock, so you do not need to close your personal OKF Todo window.
 
-For a standard direct Windows installation, run this in PowerShell:
+For a Microsoft Store installation (using the `okf-todo.exe` execution alias) or a direct Windows installation:
 
 ```powershell
-$demoApp = Join-Path $env:LOCALAPPDATA 'Programs\Okf-Todo\Okf-Todo.exe'
-if (-not (Test-Path -LiteralPath $demoApp -PathType Leaf)) {
-    throw 'Set $demoApp to the actual installed Okf-Todo.exe path before continuing.'
-}
+$storeAlias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\okf-todo.exe'
+$installerExe = Join-Path $env:LOCALAPPDATA 'Programs\Okf-Todo\Okf-Todo.exe'
+$demoApp = if (Test-Path -LiteralPath $storeAlias) { $storeAlias } elseif (Test-Path -LiteralPath $installerExe) { $installerExe } else { throw 'Set $demoApp to your Okf-Todo.exe path.' }
+
 $demoDirectory = Join-Path $env:TEMP ('OkfTodoPromotionDemo-' + [guid]::NewGuid().ToString('N'))
 $demoDatabase = Join-Path $demoDirectory 'promotion-demo.db'
+$demoPrefs = Join-Path $demoDirectory 'promotion-prefs.json'
 Write-Host "Demonstration database: $demoDatabase"
-& $demoApp --database-path $demoDatabase
+& $demoApp --database-path $demoDatabase --preferences-path $demoPrefs
 ```
 
-For a custom installation, set `$demoApp` to its executable. Do not guess a Microsoft Store executable path. The source-checkout alternative, from the repository root, is:
+Or from a source checkout at the repository root:
 
 ```powershell
 $demoDirectory = Join-Path $env:TEMP ('OkfTodoPromotionDemo-' + [guid]::NewGuid().ToString('N'))
 $demoDatabase = Join-Path $demoDirectory 'promotion-demo.db'
-dotnet run --project .\Okf-Todo\Okf-Todo.csproj -c Release -- --database-path $demoDatabase
+$demoPrefs = Join-Path $demoDirectory 'promotion-prefs.json'
+dotnet run --project .\Okf-Todo\Okf-Todo.csproj -c Release -- --database-path $demoDatabase --preferences-path $demoPrefs
 ```
 
-Choose one launch method. Each example chooses a new database name; the application creates its parent directory and initializes the database. Do not use Reset or Restore, and do not copy your personal database. The custom database isolates task data; desktop appearance preferences are still shared, so leave them unchanged for this walkthrough.
-
-If the first-run offer to create sample tasks appears, select **Skip**. In the demonstration window, open **Help → OKF layer**. Confirm **Task database** exactly matches the `promotion-demo.db` path printed above and that the task list is empty. If it does not match, stop and reopen the correct instance. Leave sample-data generation unused.
+When the first-run dialog appears, select **Skip**. Open **Help → OKF layer** and confirm **Task database** matches the `promotion-demo.db` path printed above and that the task list is empty.
 
 ## 2. Give the assistant the actual instructions
 
-Use a fresh assistant conversation with only the source workbook and the Help instructions. Do not give it this walkthrough or the expected-outcome document as source material.
-
-In **Help → OKF layer**, select **Copy prompt** and paste it into Codex. The prompt includes the actual OKF entry-file and database paths for this running instance. Give Codex access to those paths and the workbook when needed. Do not substitute paths from an old screenshot.
-
-Use this read-only starting message after the copied prompt:
+Start a fresh assistant conversation without this guide or `expected-outcome.md`. In **Help → OKF layer**, select **Copy prompt**, paste it into the assistant, grant access to the shown OKF folder and demo database directory, and send this read-only check first:
 
 ```text
 This session is a demonstration using fictional data.
@@ -61,7 +54,7 @@ values, and confirm that it contains no tasks. Stop if the path differs or
 there are existing tasks. Do not create, update, or delete anything yet.
 ```
 
-If using MCP instead, obtain the configuration through **Help → MCP server → Copy configuration** and verify that its process arguments explicitly select the same demonstration database. An already connected MCP server may still point at your normal database. Do not use a write tool until the destination is established. The OKF Help route is sufficient for this first example; MCP is not a prerequisite.
+*(If testing MCP instead, copy the configuration from **Help → MCP server → Copy configuration** in the demo window and confirm its arguments include `--database-path <your-promotion-demo.db>` rather than your personal database.)*
 
 ## 3. Ask for a plan
 
@@ -87,13 +80,11 @@ Show the complete proposed changes. Do not save anything until I explicitly
 approve the final proposal.
 ```
 
-Inspect the actual answer using [expected-outcome.md](expected-outcome.md). Exact wording may vary. Record the assistant's first proposal before making corrections.
+Compare the proposal against [expected-outcome.md](expected-outcome.md).
 
-## 4. Review and make a meaningful decision
+## 4. Review and make an explicit decision
 
-Use a correction only if the answer needs one. Do not manufacture a mistake for the recording. For example, if Maria is assigned as the task owner, point out that the source only identifies her as the person asked for an example.
-
-For a correct first proposal, make this explicit organizational decision:
+Correct any invented owners, dates, or root causes. Even if the initial draft is solid, confirm your organizational choice explicitly before saving:
 
 ```text
 Keep the invoice investigation as one task, with its actions in the checklist.
@@ -104,11 +95,9 @@ Show me the final proposal, including how you will represent the outstanding
 response. Do not save yet.
 ```
 
-This is a presenter's decision, not another fact from the spreadsheet. Check the final proposal before proceeding. A waiting target may place the investigation in Waiting while log inspection is still possible; explain the chosen representation rather than silently claiming that all work is blocked.
-
 ## 5. Approve, save, and verify
 
-Only after reviewing the complete final proposal, send:
+After reviewing the final proposal, approve it explicitly:
 
 ```text
 I approve the final two-task proposal just shown, including the displayed
@@ -124,23 +113,4 @@ IDs, list, status, priority, owner/responsible values, and deadlines. Compare
 the saved result with the approved proposal and report any discrepancy.
 ```
 
-The approval applies to the reviewed proposal, not to a generic example. If the final proposal contains a different number of tasks, resolve that with the assistant first rather than approving text that does not match.
-
-In OKF Todo, inspect the two tasks. If external changes are not yet visible, close and reopen the app using the same executable and `$demoDatabase` path, rather than running the fresh-database setup again. Check the body, checklist, waiting information, and Timeline as applicable to the chosen access route.
-
-To demonstrate progress, add the comment `Demo review: source notes checked against the saved plan.` through the interface. Verify it appears in the task's Timeline and ask the assistant to read it back without making changes. Do not mark an investigation step complete unless that fictional step has actually been performed during the demonstration.
-
-Close the demo normally afterward. Your usual shortcut opens your normal database again. Temporary demo files may remain for recording or follow-up; no deletion or reset is part of this walkthrough.
-
-## Run record
-
-The [2026-09-27 technical rehearsal](rehearsal-2026-09-27.md) passed source reading, Help **Copy prompt**, approved saving, complete read-back, and a review comment. Codex saved the [approved plan](proposed-plan.md) as tasks 1 and 2 in an isolated, initially empty database, and the [saved-result evidence](evidence/saved-result.json) matches the proposal.
-
-Limitations: the frontend ran in a browser test host instead of the native desktop application, the installed and frontend revisions differed, the expected outcome was already known, and the test frontend showed Markdown as literal text. The report has the full revisions and evidence.
-
-Still open:
-
-- Repeat the inspection in the released desktop application, and resolve or explain the Markdown display.
-- Record the real workflow and review it before publication.
-
-The workbook was rendered and visually inspected, and all six exported source records were compared with the authored records. This example adds no application or MCP behavior; it uses the existing Help and access routes.
+Inspect the saved tasks in the demo OKF Todo window (relaunching with the same `$demoDatabase` and `$demoPrefs` if you used direct SQLite writes while the window was open), add a review comment such as `Demo review: source notes checked against the saved plan.`, and confirm it appears in Timeline. Close the demo window normally when finished; your regular OKF Todo shortcut continues using your personal database.

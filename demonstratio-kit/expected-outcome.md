@@ -64,18 +64,15 @@ These are planning actions. No rollback has happened, no release is scheduled, a
 
 ## Saved-result acceptance checklist
 
-Completed checks below refer to the 2026-09-27 technical rehearsal, with [saved data](evidence/saved-result.json) and limitations in the [run record](README.md#run-record):
+Use this checklist to verify a completed demonstration run (compare with [sample saved data](evidence/saved-result.json) for structure):
 
-- [x] The selected database is the isolated demonstration database.
-- [x] The final approved proposal contains two tasks covering all six source notes.
-- [x] Both tasks exist once in the reviewed existing list, with recorded IDs.
-- [x] Saved titles, bodies, types, priorities, and statuses match the proposal.
-- [x] Checklists exist as actual checklist items where approved, not only body text.
-- [x] Any approved wait target exists with the expected unresolved state; otherwise the agreed body/checklist representation is present.
-- [x] No invented owner/responsible person, deadline, root cause, or completed work was saved.
-- [x] Source references are retained and the repeated report caused no duplicate task.
-- [x] Read-back confirms the saved data and both tasks appear in the real frontend browser harness.
-- [ ] Native released-app display verified, including readable body formatting.
-- [x] The presenter-added review comment is visible in Timeline and can be read back.
-
-No application-run item is complete merely because this expected answer has been written.
+- [ ] The selected database is the isolated demonstration database.
+- [ ] The final approved proposal contains two tasks covering all six source notes.
+- [ ] Both tasks exist once in the reviewed existing list, with recorded IDs.
+- [ ] Saved titles, bodies, types, priorities, and statuses match the proposal.
+- [ ] Checklists exist as actual checklist items where approved, not only body text.
+- [ ] Any approved wait target exists with the expected unresolved state; otherwise the agreed body/checklist representation is present.
+- [ ] No invented owner/responsible person, deadline, root cause, or completed work was saved.
+- [ ] Source references are retained and the repeated report caused no duplicate task.
+- [ ] Read-back confirms the saved data and both tasks render cleanly in the desktop application.
+- [ ] The presenter-added review comment is visible in Timeline and can be read back.

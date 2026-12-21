@@ -32,6 +32,6 @@ Application logs are written to standard error and the JSON response is written 
 
 ## MCP server
 
-`mcp-config.json` in this directory contains a ready-to-copy MCP client configuration using `..\Okf-Todo.exe --mcp`. The MCP server is a headless stdio mode started on demand by the MCP client; it does not open the desktop window and is not a Windows service.
+`mcp-config.json` in this directory contains a ready-to-copy MCP client configuration for this installation (you can also copy it from **Help → MCP server → Copy configuration** inside the app). The MCP server is a headless stdio mode started on demand by the MCP client; it does not open the desktop window and is not a Windows service.
 
 Open **Help** in the desktop application for step-by-step OKF and MCP setup, usage, safety, and troubleshooting guidance.

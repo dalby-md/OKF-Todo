@@ -23,7 +23,7 @@ public sealed class DatabaseMaintenanceService(
     public async Task<DatabaseMaintenanceResult> PrepareRestoreAsync(
         CancellationToken cancellationToken = default)
     {
-        var initialDirectory = await preferenceService.GetBackupDirectoryAsync(cancellationToken);
+        var initialDirectory = await ResolveRestoreInitialDirectoryAsync(cancellationToken);
         var selectedPath = await restoreSourcePicker.PickAsync(initialDirectory, cancellationToken);
         if (string.IsNullOrWhiteSpace(selectedPath))
         {
@@ -325,6 +325,40 @@ public sealed class DatabaseMaintenanceService(
         }
 
         return Path.GetFullPath(connection.DataSource);
+    }
+
+    private async Task<string?> ResolveRestoreInitialDirectoryAsync(CancellationToken cancellationToken)
+    {
+        var manualDirectory = await preferenceService.GetBackupDirectoryAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(manualDirectory))
+        {
+            return manualDirectory;
+        }
+
+        var autoPreference = await preferenceService.GetAutomaticBackupPreferenceAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(autoPreference.CustomDirectory)
+            && Directory.Exists(autoPreference.CustomDirectory))
+        {
+            return autoPreference.CustomDirectory;
+        }
+
+        var connection = dbContext.Database.GetDbConnection() as SqliteConnection;
+        if (connection is not null
+            && !string.IsNullOrWhiteSpace(connection.DataSource)
+            && !string.Equals(connection.DataSource, ":memory:", StringComparison.OrdinalIgnoreCase))
+        {
+            var activeDir = Path.GetDirectoryName(Path.GetFullPath(connection.DataSource));
+            if (!string.IsNullOrWhiteSpace(activeDir))
+            {
+                var defaultAutoDir = Path.Combine(activeDir, "Backups");
+                if (Directory.Exists(defaultAutoDir))
+                {
+                    return defaultAutoDir;
+                }
+            }
+        }
+
+        return null;
     }
 
     private static AppDbContext CreateContext(string databasePath)

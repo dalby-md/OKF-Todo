@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for v1, partly superseded. Sanitized HTML storage, image BLOBs, the JSON bridge envelope and migrations at startup still apply. Later milestones added Markdown task bodies (Milestone 5, `TaskItem.BodyFormatId`) and exports (Milestone 18), replacing the v1 limits on Markdown and export below.
+Accepted for v1, partly superseded. Sanitized HTML storage, image BLOBs in `Images`, the JSON bridge envelope, and migrations at startup still apply. Later milestones replaced the v1 `Issue` model (`Issues`, `issue.save`) with `TaskItem` (`TaskItems`, `task.create`/`task.update`), replaced bridge-fetched `blob:`/`data:` image URL rewriting with Photino's custom `app://` scheme handler (`PhotinoWindow.RegisterCustomSchemeHandler`), and added Markdown task bodies (Milestone 5, `TaskItem.BodyFormatId`) and inventory exports (Milestone 18).
 
 ## Context
 

@@ -26,94 +26,44 @@ The same approach works with support transcripts, meeting notes, diagnostic
 logs, deployment output, ideas, and handover notes. The assistant does the
 reading and drafting. You decide what is correct and what should be saved.
 
-## What does the assistant need?
+## SQLite, MCP, CLI, or chat only?
 
-An assistant that can only chat can still write a useful summary or task draft.
-You must then copy the result into OKF Todo yourself.
-
-An assistant working directly with OKF Todo first reads the installed
-[OKF instructions](what-is-okf.md), then uses the active SQLite database. OKF
-Todo also provides an MCP server and terminal commands as alternative ways to
-save work.
-
-## Set up access
-
-For direct SQLite access, follow the [OKF setup guide](help/okf-layer.md).
-For application tools, follow the [MCP setup guide](help/mcp-server.md#connect-it-once).
-Both guides use values supplied by the running application, including its active
-database, so you do not need to guess installation paths.
-
-Choose and approve the access method as well as the exact proposed change.
-An assistant using MCP or the command adapter should not switch to raw SQL
-without your explicit approval.
+Choose the access method that fits your assistant, and approve both the access
+route and each proposed change (an assistant using MCP or commands should not
+switch to raw SQL without your explicit approval):
 
 [![Example of the OKF prompt and Copy prompt button](images/okf-path.png)](images/okf-path.png)
 
-The screenshot is an example; the running app fills in paths for your installation.
+*The running app fills in exact paths for your installation.*
 
-## Direct SQLite access can be a major advantage
+### MCP server (recommended when supported)
 
-OKF Todo keeps its data in one local SQLite database. The assistant can read
-your real task data instead of relying on text that you copy into the
-conversation.
+Gives the assistant structured OKF Todo tools for searching, reading, creating,
+and updating tasks through the application's validation and automatic Timeline
+history, without direct database file access. Open **Help → MCP server → Copy
+configuration** (or give Claude Code, Codex, or Cursor the free
+[`okf-todo-connect` skill](../skills/okf-todo-connect/SKILL.md) to configure and
+verify it for you). See the [MCP setup guide](help/mcp-server.md#connect-it-once).
 
-With access to the database, the assistant can:
+### Direct SQLite + OKF
 
-- search existing tasks before proposing a duplicate;
-- use the actual task types, priorities, lists, and other values in your
-  database;
-- create or update tasks without manual copying;
-- make several related changes together;
-- read the records back immediately and show you exactly what was saved.
+Gives a tool-capable assistant direct SQLite read/write access guided by the
+installed [OKF context](what-is-okf.md). Useful for broad queries or multi-record
+analysis; because raw SQL bypasses application services, the assistant must
+follow the documented schema, transactions, and integrity rules itself. Open
+**Help → OKF layer → Copy prompt**; see the [OKF layer guide](help/okf-layer.md).
 
-This is especially useful when turning a large amount of source material into
-several related tasks or when the assistant needs to understand existing work
-before suggesting a change.
+### OKF Todo CLI commands
 
-Before working with the database, the assistant should first read the installed
-[OKF files](what-is-okf.md), which explain the database structure and OKF
-Todo's rules.
-
-Direct SQLite writes do not pass through the OKF Todo application services. The
-assistant must therefore follow the documented database rules, use a
-transaction, preserve relationships, and add required Timeline history. If you
-prefer a more controlled interface, use the MCP server instead.
-
-## SQLite, MCP, CLI, or chat only?
-
-There are four practical ways to use an AI assistant with OKF Todo:
-
-### Direct SQLite
-
-Choose this for the most direct and flexible access to your local data. In the
-in-app **Help**, open the [**OKF layer**](help/okf-layer.md), select **Copy prompt**,
-and paste it into
-the assistant. The copied prompt already contains the exact installed
-[OKF](what-is-okf.md) and active database paths. Always require a proposal
-before a write.
-
-### MCP server
-
-Choose this when the assistant supports MCP. MCP gives the assistant named
-OKF Todo tools for finding, reading, creating, and updating tasks. These tools
-use the application's rules and automatically handle supported Timeline
-history. The assistant does not need direct database access. In the in-app
-**Help**, open **MCP server** and select **Copy configuration** to get the exact
-launch configuration for this installed application or source checkout.
-
-### OKF Todo commands
-
-Choose this when the assistant can run terminal commands. The assistant can use
-OKF Todo's command interface and read the structured result returned by the
-application. Start with **Help** → [**OKF layer**](help/okf-layer.md) so the
-assistant receives the correct [OKF entry point](what-is-okf.md); that context
-links to the application command interface and its supported command contract.
+Lets a terminal-capable assistant run `--okf-command` envelopes through the same
+application services and history rules as the desktop UI. Start from **Help →
+OKF layer**, which links to the
+[application command interface](okf/todo-database/references/application-command-interface.md).
 
 ### Chat only
 
-Choose this when the assistant cannot use local tools. It can still analyze your
-material and prepare drafts, but you copy the approved result into OKF Todo
-yourself.
+Works with any chat assistant that has no local tools: it analyzes your material
+and drafts tasks or replies, and you paste the approved result into OKF Todo.
 
 ## Does the AI have to run locally?
 

@@ -2483,6 +2483,37 @@ body.is-resizing-editor * {
   grid-auto-columns: minmax(72px, auto);
 }
 
+.preferences-retention-control {
+  grid-auto-columns: minmax(58px, auto);
+}
+
+.auto-backup-folder-row {
+  align-items: flex-start;
+}
+
+.auto-backup-directory-path {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.auto-backup-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.auto-backup-folder-actions button[hidden] {
+  display: none;
+}
+
+.preference-status.is-warning {
+  color: #9a3412;
+  font-weight: 500;
+}
+
 .preferences-font-size-control .preference-choice,
 .preferences-font-size-control .preference-choice:hover:not(:disabled) {
   padding-inline: 10px;

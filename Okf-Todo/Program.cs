@@ -171,6 +171,7 @@ namespace Photino.Okf_Todo
 
             services.GetRequiredService<PhotinoFileSavePicker>().Attach(window);
             services.GetRequiredService<ApplicationLifetimeService>().Attach(window);
+            var automaticBackupCoordinator = services.GetRequiredService<AutomaticBackupCoordinator>();
 
             ApplyStartupWindowPlacement(window, windowPreference);
             window.RegisterWindowCreatedHandler((_, _) =>
@@ -178,9 +179,11 @@ namespace Photino.Okf_Todo
             window.WindowClosing += (_, _) =>
             {
                 SaveWindowPreference(services, startupLogger, window);
+                automaticBackupCoordinator.RunWindowClosingBackup();
                 return false;
             };
             window.Load(appUrl);
+            automaticBackupCoordinator.Start();
 
             window.WaitForClose();
         }
@@ -551,6 +554,8 @@ namespace Photino.Okf_Todo
                 serviceProvider.GetRequiredService<PhotinoFileSavePicker>());
             services.AddSingleton<ITaskMarkdownExportDestinationPicker>(serviceProvider =>
                 serviceProvider.GetRequiredService<PhotinoFileSavePicker>());
+            services.AddSingleton<IAutomaticBackupDirectoryPicker>(serviceProvider =>
+                serviceProvider.GetRequiredService<PhotinoFileSavePicker>());
             services.AddSingleton<ApplicationLifetimeService>();
             services.AddSingleton<IExternalLinkLauncher, SystemExternalLinkLauncher>();
             services.AddSingleton<ExternalLinkService>();
@@ -570,6 +575,8 @@ namespace Photino.Okf_Todo
             services.AddScoped<IssueService>();
             services.AddScoped<ImageService>();
             services.AddScoped<DatabaseBackupService>();
+            services.AddScoped<AutomaticBackupService>();
+            services.AddSingleton<AutomaticBackupCoordinator>();
             services.AddScoped<DatabaseMaintenanceService>();
             services.AddScoped<TaskMarkdownExportService>();
             services.AddScoped<SampleDataSeeder>();

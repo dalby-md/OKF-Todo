@@ -14,31 +14,19 @@ OKF Todo is a free, open-source desktop task manager for developers and support 
 
 ## From source material to saved tasks
 
-If you use an AI assistant, you can ask it to draft an investigation checklist from incident notes, then review and approve what it saves in OKF Todo. You can also start with an email, a screenshot, a spreadsheet, or meeting notes.
+Open **Help → OKF layer → Copy prompt** (or connect MCP under **Help → MCP server → Copy configuration**) to let Codex, Claude Code, or another tool-capable assistant turn customer emails, incident notes, logs, or spreadsheets into reviewed tasks and checklists using the **draft, review, save, verify** workflow: analyze first without writing, review and approve the exact proposal, save, and read back the stored result. [See the AI setup guide](docs/ai-assistants.md) and [What is OKF?](docs/what-is-okf.md).
 
-Open **Help → OKF layer → Copy prompt** in the running app. The prompt includes the actual instruction-file and active database paths for your installation, including a custom database. Give your assistant access to those locations, then provide the source material. [See the setup guide](docs/ai-assistants.md).
+[![OKF bundle](https://github.com/dalby-md/OKF-Todo/actions/workflows/okf-bundle.yml/badge.svg?branch=main)](https://github.com/dalby-md/OKF-Todo/actions/workflows/okf-bundle.yml) Every change to the [OKF database bundle](docs/okf/todo-database/index.md) is checked for valid structure, working links, and live SQLite schema parity.
 
-The [Open Knowledge Format (OKF)](docs/what-is-okf.md) instructions describe how to work with the task data. The optional MCP server and CLI commands let the assistant act through application services.
+Five ways to work with OKF Todo:
 
-[![OKF bundle](https://github.com/dalby-md/OKF-Todo/actions/workflows/okf-bundle.yml/badge.svg?branch=main)](https://github.com/dalby-md/OKF-Todo/actions/workflows/okf-bundle.yml) Every change to the [OKF database bundle](docs/okf/todo-database/index.md) is checked for valid structure and working links.
+- **[Desktop interface](docs/help/using-okf-todo.md):** use every task-management feature offline without an AI assistant or online account.
+- **[MCP server](docs/help/mcp-server.md):** let an MCP client search, read, create, and update tasks, checklists, comments, attachments, relationships, lists, and Timeline history through application services.
+- **[OKF knowledge layer](docs/help/okf-layer.md):** give an assistant navigable context about OKF Todo's concepts, schema, integrity rules, and lifecycle conventions.
+- **[CLI commands](docs/okf/todo-database/references/application-command-interface.md):** execute structured `--okf-command` envelopes from scripts or terminals through the same application services.
+- **Direct SQLite access:** query or update the local database directly when explicitly approved (raw SQL bypasses application validation and automatic history).
 
-OKF Todo is designed to help an [AI assistant with access to local tools](docs/ai-assistants.md) turn unstructured work into practical artifacts. Give Codex, Claude Code, or another compatible assistant a customer email thread, support transcript, meeting notes, diagnostic output, or similar source material and ask it to prepare an internal task, investigation plan, customer reply, handover, status update, or another useful artifact.
-
-The application is not dependent on AI. It also works as a traditional desktop To-Do application where you can create, organize, update, and complete tasks entirely through the user interface. No hosted account is required, and your data remains local. See [Using OKF Todo day to day](docs/help/using-okf-todo.md) for the complete end-user workflow.
-
-For AI-assisted work, the recommended workflow is **draft, review, save, verify**: ask the assistant to analyze the source without changing anything, review its proposal, explicitly approve any task creation or update, and then read the saved result back. The [OKF user guide](docs/help/okf-layer.md) and [MCP user guide](docs/help/mcp-server.md) provide complete examples and reusable prompts.
-
-An AI assistant can work with OKF Todo in several ways:
-
-- **[OKF knowledge layer](docs/help/okf-layer.md):** give the assistant structured context about OKF Todo's concepts, schema, relationships, integrity rules, and lifecycle conventions. OKF provides knowledge and navigation; it does not itself grant access to task data or perform updates.
-- **[MCP server](docs/help/mcp-server.md):** let an MCP-compatible client list, read, create, and update tasks and inspect their timelines through structured tools.
-- **[CLI commands](docs/okf/todo-database/references/application-command-interface.md):** let people, scripts, and agents execute application commands from a terminal.
-- **Direct SQLite access:** let a user, script, or assistant read or write the local database directly when it has permission to access the file and a SQLite-capable tool.
-- **Desktop interface:** use every task-management feature manually without an AI assistant.
-
-The desktop interface, CLI, and MCP server use the same application services, so their changes consistently apply validation, lifecycle rules, and automatic task history. Direct SQLite writes are also possible, but they bypass those services; the caller is therefore responsible for preserving data integrity and recording any required history.
-
-The [desktop application](docs/help/using-okf-todo.md), [OKF](docs/help/okf-layer.md), and [MCP](docs/help/mcp-server.md) Markdown guides are also the source for the offline in-app Help. The desktop build copies and renders them locally so repository and application guidance stay synchronized.
+The [desktop](docs/help/using-okf-todo.md), [OKF](docs/help/okf-layer.md), and [MCP](docs/help/mcp-server.md) guides also render inside the application as offline Help.
 
 ### Optional AI walkthrough
 
@@ -217,6 +205,12 @@ dotnet tool run dotnet-ef migrations add <MigrationName> --project .\Okf-Todo\Ok
 ```
 
 Commit the generated migration and model snapshot with the model change. The application applies pending migrations automatically at startup.
+
+To seed the representative 50-task sample dataset into a database from the command line without opening the desktop window:
+
+```powershell
+dotnet run --project .\Okf-Todo\Okf-Todo.csproj -- --seed-sample-tasks
+```
 
 Product and architecture documentation is listed in the [documentation index](docs/README.md).
 

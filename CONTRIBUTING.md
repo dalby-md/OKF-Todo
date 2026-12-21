@@ -31,9 +31,11 @@ dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 dotnet run --project .\Okf-Todo\Okf-Todo.csproj
 ```
 
-Close OKF Todo before running the tests: `Okf-Todo.Tests` runs the service, MCP,
-Playwright browser, and real Photino desktop GUI tests, and on Windows a second
-copy of the desktop app exits at once while another copy is open.
+`Okf-Todo.Tests` runs the service, MCP, Playwright browser, and Photino desktop
+GUI tests against disposable temporary databases, preferences, and per-database
+single-instance mutexes, so your own OKF Todo window can stay open while tests
+run. Add `--filter "Category!=DesktopSmoke"` to skip opening the desktop test
+window.
 
 The [development section of the README](README.md#development) covers browser
 tests, installed-product tests and EF Core migrations.
@@ -44,17 +46,19 @@ Keep each pull request to one change, and include in it everything that change
 affects:
 
 - **Tests** for the new or changed behavior.
-- **Help:** a change to anything users see updates
-  [docs/help/using-okf-todo.md](docs/help/using-okf-todo.md). The in-app Help
-  is built from that file.
+- **Help:** changes to user-visible desktop, OKF, or MCP behavior update the
+  matching guide under `docs/help/` ([using-okf-todo.md](docs/help/using-okf-todo.md),
+  [okf-layer.md](docs/help/okf-layer.md), or [mcp-server.md](docs/help/mcp-server.md)),
+  followed by building `Okf-Todo` so `wwwroot/help` output stays synchronized.
 - **MCP:** for a new or changed feature, either expose it through the MCP
   server or say in the pull request why it stays desktop-only.
 - **Database changes:** include a reviewed EF Core migration and regenerate
   the OKF bundle in [docs/okf/todo-database](docs/okf/todo-database/index.md).
-  When a pull request changes the bundle, the
-  [OKF bundle workflow](.github/workflows/okf-bundle.yml) checks its structure
-  and links. It cannot tell whether the bundle still matches the database, so
-  regenerating it is part of the change.
+  Both `Okf-Todo.Tests` and the [OKF bundle workflow](.github/workflows/okf-bundle.yml)
+  validate OKF structure, links, and SQLite schema drift against the migrated
+  database.
+- **Repository skills:** if you edit `.agents/skills`, run
+  `.\tools\sync-claude-skills.ps1` so `.claude/skills` stays identical.
 - **User data:** installing, updating or removing the app must never replace
   or delete a user's database.
 

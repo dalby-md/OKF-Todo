@@ -28,10 +28,18 @@ public interface IDatabaseRestoreSourcePicker
         CancellationToken cancellationToken);
 }
 
+public interface IAutomaticBackupDirectoryPicker
+{
+    Task<string?> PickDirectoryAsync(
+        string? initialDirectory,
+        CancellationToken cancellationToken);
+}
+
 public sealed class PhotinoFileSavePicker :
     IBackupDestinationPicker,
     ITaskMarkdownExportDestinationPicker,
-    IDatabaseRestoreSourcePicker
+    IDatabaseRestoreSourcePicker,
+    IAutomaticBackupDirectoryPicker
 {
     private PhotinoWindow? window;
 
@@ -97,6 +105,29 @@ public sealed class PhotinoFileSavePicker :
 
         cancellationToken.ThrowIfCancellationRequested();
         return string.IsNullOrWhiteSpace(selectedPath) ? null : selectedPath;
+    }
+
+    async Task<string?> IAutomaticBackupDirectoryPicker.PickDirectoryAsync(
+        string? initialDirectory,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var activeWindow = window
+            ?? throw new InvalidOperationException("The native folder dialog is not ready.");
+        var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var defaultDirectory = !string.IsNullOrWhiteSpace(initialDirectory)
+            && Directory.Exists(initialDirectory)
+                ? initialDirectory
+                : documentsPath;
+        var selectedFolders = await activeWindow.ShowOpenFolderAsync(
+            "Choose OKF Todo automatic backup folder",
+            defaultDirectory,
+            multiSelect: false);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var selectedFolder = selectedFolders?.FirstOrDefault();
+        return string.IsNullOrWhiteSpace(selectedFolder) ? null : selectedFolder;
     }
 
     internal static (string Name, string[] Extensions)[] GetNonWindowsRestoreFileFilters() =>

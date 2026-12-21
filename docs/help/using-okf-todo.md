@@ -15,7 +15,7 @@ You only need these steps to begin using OKF Todo:
 3. Add any useful details, such as priority, deadline, tags, or a description, then select the main **Save** button.
 4. Find work again by choosing a view such as **Active**, **Ready**, or **Waiting**, or by entering text in **Search tasks**.
 5. Select **Complete** when the work is finished. The task remains available in the **Completed** view.
-6. Protect your work by opening **Settings → Data & maintenance**, selecting **Create backup**, and choosing where to save the database copy.
+6. Check or change your backup folder under **Settings → Data & maintenance**. Automatic backups are on by default, and **Create backup** lets you save an extra copy anywhere at any time.
 
 If you prefer to learn with examples, choose **Explore with sample data** in the first-run dialog. You can later remove only the sample tasks from **Settings → Data & maintenance** without removing tasks you created yourself.
 
@@ -63,15 +63,9 @@ In an application dialog, Tab and Shift+Tab stay inside the topmost dialog. Esca
 
 ## Start with one task
 
-1. Choose a list in the **List** switcher at the top of the window.
-2. Select **New task**.
-3. Enter a clear title and select **Create task** in the New task dialog.
-4. Add the details you need: task type, priority, deadline, waiting target, tags, and body.
-5. Select the main **Save** button when you have changed those details.
+Selecting **Create task** in the **New task** dialog saves the task immediately and moves focus into the body editor. The checklist, attachments, comments, relationships, **Complete**, and **Cancel task** controls become available as soon as the dialog closes; you do not need to press the main **Save** button a second time to finish creating the task.
 
-Selecting Create task creates the task immediately. The checklist, attachments, comments, relationships, Complete, and Cancel task controls become available as soon as the dialog closes. You do not need to press the main Save button a second time to finish creating the task.
-
-Use the main Save button for changes you make after creation. By default, if you try to leave a task with unsaved changes, OKF Todo opens a warning dialog asking whether to **Save**, **Discard**, or **Cancel**:
+Use the main **Save** button (or **F8**) for changes you make after creation. By default, if you try to leave or transition a task that has unsaved changes, OKF Todo opens a warning dialog asking whether to **Save**, **Discard**, or **Cancel**:
 
 - **Save** keeps the changes and continues.
 - **Discard** abandons the changes and continues.
@@ -208,7 +202,7 @@ When several tags are selected, a task matches if it has any selected tag. Activ
 
 The task count beside the view name always shows the number of results after the current search and filters.
 
-To isolate cancelled tasks without adding another view, select **All**, then select **Cancelled** under **Status**. Choose **All lists** first when the result should span every list.
+To isolate cancelled tasks without adding another view, select **All**, then select **Cancelled** under **Status** (or choose **More → Move all cancelled to Trash** in **All** to clear cancelled tasks across the view, with immediate **Undo**). Choose **All lists** first when the result should span every list.
 
 Filters affect only the current on-screen result. They do not change or delete tasks.
 
@@ -232,10 +226,6 @@ Within those groups, earlier deadlines rise first. Other sort choices help you f
 Use **Sort ascending** or **Sort descending** to reverse the selected order. For Triage order, ascending uses the sequence shown above.
 
 ## Add the right amount of task detail
-
-When hidden Source, Owner, Responsible, or Relationships contain information, an **Additional details** notice identifies that context. Select **Show additional details** to inspect it for the current task, including navigating its relationships. **Hide additional details** folds it away again. Your saved visibility preferences stay unchanged, and selecting another task returns to those preferences. Empty optional fields stay hidden.
-
-Tags wrap within the field, including long tag names. Each tag remains removable at smaller window widths and larger text sizes.
 
 Only the title, task type, and list are required. Add other information when it helps you decide, act, or hand work over.
 
@@ -269,15 +259,15 @@ Use the body for context that does not fit in fields: the problem statement, evi
 
 OKF Todo supports HTML and Markdown editing. Choose your preferred default under **Settings → General → Editor mode**. The mode selector below the editor lets you work with the active task in Markdown or WYSIWYG form.
 
-Both HTML and Markdown editors expand to fill the available task-details width. On a large screen, maximize the window to use the extra space. You can drag the divider beside the task queue to give the editor more room.
-
-Drag the horizontal resize bar below the editor to change its height. The minimum is 200 pixels, and OKF Todo remembers the chosen height.
+Drag the divider beside the task queue to give the editor more width, or drag the horizontal resize bar below the editor to change its height (minimum 200 pixels; OKF Todo remembers the chosen height).
 
 ### Relationships
 
 Enable **Show relationships** under **Settings → Task details** to connect tasks that block, depend on, duplicate, follow, or otherwise relate to each other.
 
 Following a relationship opens the related task. If it belongs to another list, OKF Todo changes the concrete list scope as needed. **All lists** remains global.
+
+When hidden Source, Owner, Responsible, or Relationships fields contain data on the selected task, an **Additional details** notice identifies that context. Select **Show additional details** to inspect it (and follow relationships) without changing your saved visibility preferences; **Hide additional details** or selecting another task folds it away again.
 
 ### Checklist
 
@@ -320,42 +310,25 @@ Select **Select tasks** beside the result count to enter selection mode. You can
 
 - select individual visible tasks or **Select all**;
 - star or unstar the selection;
-- move the selection to another list; or
-- move the selection to Trash.
+- move the selection to another list (**Move selected to list**); or
+- move the selection to Trash (**Move all selected to Trash**, or **Restore** / **Delete all selected permanently** when working in **Trash**).
 
 Selection applies only to tasks currently shown by the active list, view, search, filters, and expanded groups. On a smaller window, the available actions move to a bottom action bar.
 
-Select **Done selecting** when finished.
+Select **Done selecting** (or **Done** on the selection bar) when finished.
 
 ## Export or copy a work inventory
 
-Select **Export** beside the task count when you need a task overview for a handover, incident review, planning note, customer-status preparation, or another document.
+Select **Export** beside the task count when you need a task overview for a handover, incident review, planning note, or status update. Export is unavailable in **Trash**, and trashed tasks are never included.
 
-The dialog opens with your **Saved recipe** and a readable list of included fields. Under **Start with**, choose **Brief list** for Title, Status, and Deadline; **Support handover** adds IDs, priority, waiting, ownership, checklist progress, and updated time; **Full inventory** includes every available inventory field, including detailed checklist items. List is included only for All lists. These presets select columns in the existing export; none includes task bodies, comments, or attachments.
+The export contains every task matching the current results (selected list or **All lists**, active view, search text, and tag/type/status/priority filters), including matching tasks inside collapsed groups such as **Finished** in **Starred**. The dialog displays the scope and matching task count up front.
 
-Select **Customize** to open the full field library, ordered recipe, sorting controls, and table preview. You can still build any custom recipe. Choosing Saved recipe restores the recipe you opened this dialog with. Selected fields and sorting are remembered for the next export.
+- **Column presets (`Start with`):** open with your **Saved recipe**, or pick **Brief list** (Title, Status, Deadline), **Support handover** (adds ID, priority, waiting, ownership, checklist progress, and updated time), or **Full inventory** (every inventory field, including detailed checklist items). **List** is included automatically only when **All lists** is selected.
+- **Customize columns (`Customize`):** add, remove, or reorder ID, Title, List, Type, Status, Priority, Deadline, Waiting for, Owner, Responsible, Source, Tags, **Checklist progress** (compact `2/6`), **Checklist items** (every step labeled **Open** or **Done**), and Updated. Selecting **Saved recipe** restores the recipe loaded when the dialog opened, and OKF Todo remembers your ordered fields for future exports.
+- **Row order and preview:** choose **Keep task queue order** or **Sort by recipe** (sorting by each recipe field in order, with empty values last). The **Preview** shows up to 50 tasks (and up to three checklist items per task with **Show all N**; exported output always includes every item).
+- **Output actions:** **Export Markdown** saves unsaved edits on the current task first and writes a UTF-8 `.md` table through the Windows save dialog (remembering the last export folder). **Copy as HTML** copies a styled HTML table plus a plain-text Markdown fallback to the clipboard for pasting into Outlook, Word, Teams, or Markdown editors without creating a file.
 
-The export contains exactly the tasks in the current results: the selected list or **All lists**, the current lifecycle view, search text, tag, type, status, and priority filters. The dialog shows the scope, ordering, and resulting task count before you continue.
-
-Collapsing a group does not remove its matching tasks from the export. For example, completed and cancelled Starred tasks remain included when the Finished group is collapsed.
-
-When **All lists** is selected, the export includes a List column so readers can see where each task belongs. A concrete-list export omits that redundant column. Export is not available in the Trash view, and trashed tasks are never included.
-
-Use the **Fields** library to add ID, Title, List, Type, Status, Priority, Deadline, Waiting for, Owner, Responsible, Source, Tags, Checklist progress, Checklist items, or Updated to the **Export recipe**. The recipe order is the exported table's left-to-right column order. Drag a recipe field to reorder it, or use its move buttons from the keyboard. Remove a field to return it to the library. Select at least one field available in the current list scope. **List** applies only when **All lists** is selected, but its selection and position are retained when you return to a concrete list. OKF Todo saves the ordered recipe in your user preferences and restores it the next time you open Export.
-
-**Checklist progress** is the compact completed/total value such as `2/6`. Add the separate **Checklist items** field when readers need the actual steps. It preserves checklist order and labels every item **Open** or **Done**. Detailed items are opt-in, so existing saved recipes remain compact. The preview initially shows three items per task and offers **Show all N** when more exist; the exported Markdown or copied HTML always includes every item.
-
-Under **Row order**, choose **Keep task queue order** to export tasks in the current view order. Choose **Sort by recipe** to sort by the first recipe field, then use each following field to break ties. Use the direction control on a recipe field to reverse that part of the sort. Empty values remain last. OKF Todo remembers this mode and the field directions with the recipe.
-
-The larger **Preview** area shows up to the first 50 matching tasks. Scroll the preview vertically to inspect more rows or horizontally when the recipe contains more columns; the field library and ordered recipe remain in place.
-
-Choose **Export Markdown** to create a `.md` file. If the open task has unsaved changes, OKF Todo saves them first. Then choose the destination in the Windows save dialog. The application remembers the directory used by the last successful task export.
-
-Choose **Copy as HTML** to place the same selected tasks and columns on the clipboard as a formatted table. OKF Todo also places a plain-text Markdown fallback on the clipboard. Paste into an application that accepts rich text, such as Outlook, Word, Teams, or a rich-text editor, to retain the HTML table. Copying does not open a file dialog or create a file.
-
-The table includes only the columns you selected. It does not include the task body, attachment contents, comments, relationships, or Timeline. Checklist item text and current Open/Done state appear only when **Checklist items** is selected.
-
-Treat the Markdown file as a readable snapshot for communication and analysis. It is not a backup and cannot restore your tasks. Use **Settings → Data & maintenance** when you need a complete portable copy of the database.
+Inventory exports include only the selected table columns—never task bodies, attachments, comments, relationships, or Timeline entries. Use **Settings → Data & maintenance** when you need a complete restorable database backup.
 
 ## Complete, cancel, reopen, and delete safely
 
@@ -383,7 +356,7 @@ When there are no tasks in Trash, **Trash is empty** explains how recovery works
 
 Open **Trash**, enter selection mode, and select the tasks you want to restore or permanently delete.
 
-Permanent deletion is available only in Trash and always requires confirmation. It removes the complete task and its owned content. **Empty Trash** deletes every trashed task, including tasks hidden by the current search or filters.
+Permanent deletion is available only in Trash and always requires confirmation. It removes the complete task and its owned content. Choose **More → Empty Trash…** in the Trash header to permanently delete every trashed task, including tasks hidden by the current search or filters.
 
 Use permanent deletion only when you are certain the information is no longer needed.
 
@@ -413,19 +386,14 @@ Use the **Compact** task filter layout when you want more room for the task list
 
 ### Choose badge colors
 
-The standard palette uses soft blue for Request, purple for Idea, slate for Note, teal for Investigation, and indigo for Improvement. Critical error is dark red, Error is red, Urgent is orange, Completed is green, and Cancelled is neutral gray. Waiting uses amber and overdue deadlines use red. Closed tasks keep their status color but show neutral task-type and priority pills so they no longer look like work needing attention.
+The standard palette uses soft blue for Request, purple for Idea, slate for Note, teal for Investigation, indigo for Improvement, dark red for Critical error, red for Error, orange for Urgent, green for Completed, and neutral gray for Cancelled. Waiting uses amber and overdue deadlines use red. Closed tasks keep their status color while showing neutral task-type and priority pills. Existing saved colors are preserved across updates.
 
-Under **Settings → Data & values**, select **Reset all colors** to apply the current standard palette to every shipped task type, priority, and status at once. A confirmation dialog explains which colors will be replaced. Select **Reset all colors** in that dialog to save and refresh the queue without restarting, or **Cancel** to keep your current colors. It replaces customized colors on those standard values, but preserves custom values, names, descriptions, ordering, and other settings. A status message confirms completion. To change just one value, use its individual **Reset colors** action instead.
+Under **Settings → Data & values**, edit any lookup value to customize its **Background** and **Text** colors from 64 color samples plus pure **White** (`#FFFFFF`), or choose **Automatic** text for contrast (colors outside the palette appear as **Current color**). Use **Tab** and arrow keys or the mouse to pick colors, check the live preview, and select **Save** (or **Cancel** to keep saved colors).
 
-The standard **Error** badge is red with white text, and **Completed** is green with white text. Existing saved colors are preserved when you update the application. To apply these defaults to an existing value, open it under **Settings → Data & values**, select **Reset colors**, then **Save**.
+To restore shipped defaults:
 
-Under **Settings → Data & values**, edit a lookup value to choose its badge colors. **Background** and **Text** each have their own palette: 64 compact color samples plus a clearly labeled pure **White** (`#FFFFFF`) sample. Choose a color in each palette independently. The checkmark and outline identify your selection. Hover over a sample to see its color name. Use Tab to reach each color group and arrow keys to change its selection.
-
-For **Text**, you can also choose **Automatic**, which picks readable text for the selected background and is the default for new values. A manually selected text color stays unchanged when you change the background. The live preview shows the result before you select **Save**. **Cancel** keeps the saved colors.
-
-For a shipped lookup value with standard colors, select **Reset colors** to restore its original background and text colors in the preview. Select **Save** to apply them, or **Cancel** to keep the saved colors. Reset colors does not change the name, description, or other settings. It is unavailable for custom values, read-only values, and shipped values without defined standard colors.
-
-Existing background or text colors outside the palette appear as **Current color** samples and are preserved until you choose replacements and save. Automatic calculates a text color for this edit; it does not create a persistent automatic-color rule. Read-only values show their colors without allowing changes.
+- For one shipped value, open it, select **Reset colors**, and select **Save** (custom and read-only values do not have standard colors to reset).
+- For all shipped task types, priorities, and statuses at once, select **Reset all colors** on **Data & values** and confirm in the dialog. Custom values, names, descriptions, and ordering stay unchanged.
 
 ## Protect and maintain your data
 
@@ -435,9 +403,18 @@ Installing, upgrading, repairing, or uninstalling OKF Todo never replaces or rem
 
 ### Back up your work
 
-Select **Create backup**, then choose a destination in the Windows save dialog.
+**Automatic backups** are turned on by default under **Settings → Data & maintenance**. Once your database contains tasks, OKF Todo keeps two kinds of validated snapshots in the backup folder:
 
-The backup contains the complete SQLite database, including:
+- **Daily snapshots** (`okf-todo-daily-YYYY-MM-DD.db`): saved in the background on the first active run of each day (and across midnight while the window stays open). OKF Todo keeps today's file unchanged for the rest of the day so you have a clean rollback point from before later edits.
+- **Latest close snapshot** (`okf-todo-latest.db`): updated when you close OKF Todo after data has changed since the last automatic backup.
+
+Choose **7**, **14** (the default), or **30** under **Daily snapshots to keep** to control how many daily files OKF Todo retains before deleting older `okf-todo-daily-*.db` files. Retention cleanup leaves `okf-todo-latest.db` and manual backups alone.
+
+By default, automatic backups are stored in a `Backups` folder beside your local database (`%LOCALAPPDATA%\Okf-Todo\Backups` on a standard Windows installation). Select **Change folder** to store automatic backups in another local folder, a cloud-synced folder such as OneDrive, or a network folder. Each backup is written as a closed, standalone file, so cloud sync and network folders are safe destinations for backups even though the live `okf-todo.db` stays on your local disk. Select **Use default folder** to return to the standard location, or switch **Automatic backups** off if you manage backups yourself. If a network or external drive is temporarily unavailable, OKF Todo records the warning on **Data & maintenance** and continues normally without blocking startup or window close.
+
+To save an extra copy on demand, select **Create backup** under **Manual backup and restore** and choose a file in the Windows save dialog.
+
+Every automatic and manual backup contains the complete SQLite database, including:
 
 - lists and tasks;
 - body content and embedded images;
@@ -448,9 +425,9 @@ The backup contains the complete SQLite database, including:
 - comments; and
 - automatic history.
 
-The application validates the backup before replacing the selected destination and remembers the directory from the last successful backup. Custom lookup values and badge colors live in the database and are included in the backup; window, layout, and appearance preferences stay with your local application settings.
+OKF Todo validates each backup before putting it in place and remembers the folder from your last manual backup. Custom lookup values and badge colors live in the database and are included in backups; window, layout, and appearance preferences stay with your local application settings.
 
-Create a backup before large reorganizations, bulk automation, or direct database work.
+Create a manual backup before large reorganizations, bulk automation, or direct database work.
 
 ### Restore from a database file
 
@@ -479,7 +456,7 @@ Sample data is easy to remove:
 
 OKF Todo removes only tasks that it marked internally as sample data, together with their related attachments, comments, checklists, relationships, and Timeline entries. Tasks you create yourself are preserved, even if you manually give one the `sample-data` tag. Changes made directly to a sample task are removed with that task.
 
-Sample data can be added only when the database has no tasks. If you want examples in a database that already contains work, create a backup first and use a separate database rather than resetting your current work.
+Sample data can be added only when the database has no tasks (either from the first-run dialog or by selecting **Add sample data** under **Settings → Data & maintenance** after choosing **Skip**). If you want examples alongside an existing personal database, back up first or launch OKF Todo against a separate demonstration database rather than resetting your work.
 
 ### Reset the entire database
 

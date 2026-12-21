@@ -18,19 +18,20 @@ Read `references/okf/SPEC.md` completely before generating. Read `references/ups
 3. Locate the configured SQLite database without modifying it. If it exists, extract its structural schema with:
 
    ```text
-   python scripts/extract_sqlite_schema.py --database <database-path> --out <temporary-json-path>
+   python .agents/skills/compile-okf-context/scripts/extract_sqlite_schema.py --database <database-path> --out <temporary-json-path>
    ```
 
 4. Treat EF Core mappings, the model snapshot, committed migrations, and current source as authoritative for intended schema and upgrade history. Treat extracted SQLite structure as evidence of deployed state. Explicitly document mismatches; never make a stale database authoritative merely because it exists.
 5. Generate the structural bundle, then review and preserve accurate hand-authored application semantics:
 
    ```text
-   python scripts/generate_todo_bundle.py --schema <temporary-json-path> --out docs/okf/todo-database
+   python .agents/skills/compile-okf-context/scripts/generate_todo_bundle.py --schema <temporary-json-path> --out docs/okf/todo-database
    ```
-6. Validate with:
+6. Validate OKF structure and verify zero live SQLite schema drift with:
 
    ```text
-   python scripts/validate_okf_bundle.py docs/okf/todo-database
+   python .agents/skills/compile-okf-context/scripts/validate_okf_bundle.py docs/okf/todo-database
+   python .agents/skills/compile-okf-context/scripts/check_okf_schema_drift.py --database <migrated-database-path> --bundle docs/okf/todo-database
    ```
 
 7. Include bundle changes in the same change as the database design. Report mismatches and validation results.
@@ -50,6 +51,7 @@ docs/okf/todo-database/
 |   `-- <sqlite-table-slug>.md
 `-- references/
     |-- index.md
+    |-- application-command-interface.md
     |-- relationships.md
     |-- integrity-rules.md
     `-- schema-lifecycle.md

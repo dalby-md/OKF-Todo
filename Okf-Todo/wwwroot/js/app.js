@@ -1884,7 +1884,46 @@
                   <p class="preferences-page-intro">Back up, restore, or manage sample data stored in OKF Todo.</p>
 
                   <div class="preferences-subsection-heading database-subsection-heading">
-                    <h4>Backup and restore</h4>
+                    <h4>Automatic backups</h4>
+                    <p>OKF Todo saves one dated snapshot on each active day and updates a rolling latest snapshot when you close the app after changes. Local folders, OneDrive, and network folders are safe backup destinations.</p>
+                  </div>
+                  <label class="preference-row preference-toggle-row" for="auto-backup-enabled">
+                    <span class="preference-row-copy">
+                      <strong>Automatic backups</strong>
+                      <span>Keep daily snapshots and update okf-todo-latest.db on close when tasks change.</span>
+                    </span>
+                    <input id="auto-backup-enabled" type="checkbox" role="switch" checked>
+                  </label>
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>Daily snapshots to keep</strong>
+                      <span>Older daily snapshots are removed automatically. Manual backups and okf-todo-latest.db stay untouched.</span>
+                    </div>
+                    <div class="preferences-segmented-control preferences-retention-control" data-preference-select="auto-backup-retention" role="group" aria-label="Daily snapshots to keep">
+                      <button class="preference-choice" type="button" data-value="7" aria-pressed="false">7</button>
+                      <button class="preference-choice is-selected" type="button" data-value="14" aria-pressed="true">14</button>
+                      <button class="preference-choice" type="button" data-value="30" aria-pressed="false">30</button>
+                    </div>
+                    <select id="auto-backup-retention" class="sr-only preference-native-control" aria-hidden="true" tabindex="-1">
+                      <option value="7">7</option>
+                      <option value="14" selected>14</option>
+                      <option value="30">30</option>
+                    </select>
+                  </div>
+                  <div class="preference-row auto-backup-folder-row">
+                    <div class="preference-row-copy">
+                      <strong>Backup folder</strong>
+                      <span id="auto-backup-directory" class="auto-backup-directory-path"></span>
+                    </div>
+                    <div class="auto-backup-folder-actions">
+                      <button id="auto-backup-reset-folder-button" class="secondary-button" type="button" hidden>Use default folder</button>
+                      <button id="auto-backup-choose-folder-button" class="secondary-button" type="button">Change folder</button>
+                    </div>
+                  </div>
+                  <p id="auto-backup-status" class="settings-help preference-status" role="status" aria-live="polite"></p>
+
+                  <div class="preferences-subsection-heading database-subsection-heading">
+                    <h4>Manual backup and restore</h4>
                     <p>A safety backup is created automatically before a restore is applied.</p>
                   </div>
                   <button id="backup-database-button" class="preference-action-row" type="button">
@@ -3782,6 +3821,110 @@
     hasLoadedDatabaseStatus = true
     renderDatabaseStatus()
     return databaseStatus
+  }
+
+  function renderAutomaticBackupStatus(status, feedbackMessage) {
+    if (!status) {
+      return
+    }
+
+    const enabled = status.enabled !== false
+    const retention = String(status.retentionCount || 14)
+    $('#auto-backup-enabled').prop('checked', enabled)
+    $('#auto-backup-retention').val(retention).prop('disabled', !enabled)
+    $('#auto-backup-directory').text(status.effectiveDirectory || '')
+    $('#auto-backup-reset-folder-button').prop('hidden', !status.isCustomDirectory)
+    syncPreferenceChoiceGroup('auto-backup-retention')
+
+    const $statusLine = $('#auto-backup-status')
+    $statusLine.removeClass('is-warning')
+
+    if (feedbackMessage) {
+      $statusLine.text(feedbackMessage)
+      return
+    }
+
+    if (status.lastError) {
+      $statusLine.addClass('is-warning').text(status.lastError)
+      return
+    }
+
+    if (!enabled) {
+      $statusLine.text('Automatic backups are turned off.')
+      return
+    }
+
+    if (status.lastBackupAtUtc) {
+      const formattedTime = formatDateTime(status.lastBackupAtUtc)
+      const fileLabel = status.lastBackupFileName ? ` (${status.lastBackupFileName})` : ''
+      $statusLine.text(`Last automatic backup: ${formattedTime}${fileLabel}.`)
+      return
+    }
+
+    $statusLine.text('Automatic backups are active. Daily snapshots are saved once your database contains tasks.')
+  }
+
+  async function loadAutomaticBackupStatus() {
+    const status = await sendBridgeMessage('database.autoBackup.get', {})
+    renderAutomaticBackupStatus(status)
+    return status
+  }
+
+  async function saveAutomaticBackupSettings(patch, statusMessage) {
+    const payload = {
+      enabled: Object.prototype.hasOwnProperty.call(patch, 'enabled')
+        ? Boolean(patch.enabled)
+        : $('#auto-backup-enabled').prop('checked'),
+      retentionCount: Object.prototype.hasOwnProperty.call(patch, 'retentionCount')
+        ? Number(patch.retentionCount)
+        : Number($('#auto-backup-retention').val()) || 14,
+      resetToDefaultDirectory: patch.resetToDefaultDirectory === true
+    }
+
+    $('#auto-backup-enabled, #auto-backup-retention, #auto-backup-choose-folder-button, #auto-backup-reset-folder-button')
+      .prop('disabled', true)
+    syncPreferenceChoiceGroup('auto-backup-retention')
+
+    try {
+      const status = await sendBridgeMessage('database.autoBackup.save', payload)
+      renderAutomaticBackupStatus(status)
+      setStatus(statusMessage || 'Automatic backup settings saved', 'saved')
+    } catch (error) {
+      const message = getErrorMessage(error, 'Could not save automatic backup settings')
+      $('#auto-backup-status').addClass('is-warning').text(message)
+      setStatus(message, 'error')
+    } finally {
+      $('#auto-backup-enabled, #auto-backup-choose-folder-button, #auto-backup-reset-folder-button')
+        .prop('disabled', false)
+      $('#auto-backup-retention').prop('disabled', !$('#auto-backup-enabled').prop('checked'))
+      syncPreferenceChoiceGroup('auto-backup-retention')
+    }
+  }
+
+  async function chooseAutomaticBackupFolder() {
+    const $chooseButton = $('#auto-backup-choose-folder-button')
+    const $resetButton = $('#auto-backup-reset-folder-button')
+    $chooseButton.prop('disabled', true).text('Choosing...')
+    $resetButton.prop('disabled', true)
+
+    try {
+      const status = await sendBridgeMessage('database.autoBackup.chooseDirectory', {})
+      if (status.cancelled) {
+        renderAutomaticBackupStatus(status, 'Folder selection cancelled.')
+        setStatus('Folder selection cancelled', 'ready')
+        return
+      }
+
+      renderAutomaticBackupStatus(status)
+      setStatus('Automatic backup folder updated', 'saved')
+    } catch (error) {
+      const message = getErrorMessage(error, 'Could not change automatic backup folder')
+      $('#auto-backup-status').addClass('is-warning').text(message)
+      setStatus(message, 'error')
+    } finally {
+      $chooseButton.prop('disabled', false).text('Change folder')
+      $resetButton.prop('disabled', false)
+    }
   }
 
   function setSampleDataCreationBusy(isBusy) {
@@ -7755,6 +7898,7 @@
     syncPreferenceChoiceGroup('font-size')
     syncPreferenceChoiceGroup('layout-mode')
     syncPreferenceChoiceGroup('task-filter-layout')
+    syncPreferenceChoiceGroup('auto-backup-retention')
   }
 
   function setActivePreferenceSection(section) {
@@ -7801,6 +7945,9 @@
     loadTagSettings().catch(function (error) {
       setStatus(getErrorMessage(error, 'Could not load tags'), 'error')
       $('#tag-settings-count').text('!')
+    })
+    loadAutomaticBackupStatus().catch(function (error) {
+      $('#auto-backup-status').addClass('is-warning').text(getErrorMessage(error, 'Could not load automatic backup status'))
     })
   }
 
@@ -8416,7 +8563,13 @@
       }
     })
     $('.preferences-nav-button').on('click', function () {
-      setActivePreferenceSection($(this).attr('data-preference-section'))
+      const section = $(this).attr('data-preference-section')
+      setActivePreferenceSection(section)
+      if (section === 'database') {
+        loadAutomaticBackupStatus().catch(function (error) {
+          $('#auto-backup-status').addClass('is-warning').text(getErrorMessage(error, 'Could not load automatic backup status'))
+        })
+      }
     })
     $('#settings-overlay').on('click', '.preference-choice', function () {
       choosePreferenceValue(this)
@@ -8999,6 +9152,25 @@
     $('#font-size').on('change', switchFontSize)
     $('#show-source-fields, #show-owner, #show-responsible, #show-relationships, #allow-editing-completed-tasks, #allow-editing-cancelled-tasks')
       .on('change', saveTaskDetailPreference)
+    $('#auto-backup-enabled').on('change', function () {
+      const isEnabled = $(this).prop('checked')
+      saveAutomaticBackupSettings(
+        { enabled: isEnabled },
+        isEnabled ? 'Automatic backups enabled' : 'Automatic backups turned off')
+    })
+    $('#auto-backup-retention').on('change', function () {
+      saveAutomaticBackupSettings(
+        { retentionCount: Number($(this).val()) || 14 },
+        'Automatic backup retention saved')
+    })
+    $('#auto-backup-choose-folder-button').on('click', function () {
+      chooseAutomaticBackupFolder()
+    })
+    $('#auto-backup-reset-folder-button').on('click', function () {
+      saveAutomaticBackupSettings(
+        { resetToDefaultDirectory: true },
+        'Automatic backup folder reset to default')
+    })
     $('#backup-database-button').on('click', function () {
       backupDatabase().catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not back up database'), 'error')

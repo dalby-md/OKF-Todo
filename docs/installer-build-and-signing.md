@@ -1,67 +1,89 @@
 # Windows installer: build, sign, and publish
 
-The installer can be built **unsigned** for development or **signed** with the
-Certum certificate for public distribution.
+`installer/build-installer.ps1` builds the Windows Inno Setup `.exe` installer
+(unsigned for local testing, or Authenticode-signed with the Certum certificate
+for public releases), and `installer/publish-github-release.ps1` publishes a
+built installer to GitHub Releases.
 
-> These scripts create the Inno Setup installer, not the Microsoft Store MSIX
-> package. Partner Center signs the Store package separately.
+> These scripts build the Inno Setup installer, not the Microsoft Store `.msix`
+> package. See [Microsoft Store package and release runbook](../packaging/msix/STORE.md)
+> for Store packaging (Microsoft signs the Store `.msix` after certification).
 
-Run the commands on this page from the repository root. See the
-[README requirements](../README.md#requirements) for source-build prerequisites.
+Run all commands below from the repository root. See
+[Maintainer workstation setup](workstation-setup.md) for prerequisites.
 
-## Which script should I use?
+## Scripts
 
 | Goal | Script |
 | --- | --- |
-| Build an installer | `installer/build-installer.ps1` |
-| Build and publish the next GitHub alpha release (refuses once a stable release exists, as v1.0.0 does) | `installer/update_release_exe.ps1` |
-| Publish an installer that is already built | `installer/publish-github-release.ps1` |
-| Run the alpha build-and-release shortcut (calls `update_release_exe.ps1`, so it refuses too) | `build_all.ps1` |
+| Build (and optionally sign) the Windows installer | `installer/build-installer.ps1` (`installer/build-installer.cmd` from `cmd.exe`) |
+| Create or publish a GitHub Release from a built installer | `installer/publish-github-release.ps1` |
 
-`build-installer.ps1` also loads `packaging/packaging-safety.ps1`. The safety
-checks prevent a user database from being packaged or managed by the installer.
+`build-installer.ps1` loads `packaging/packaging-safety.ps1` and fails if any
+SQLite database enters the staged payload or if `installer/Okf-Todo.iss`
+references the user database directory.
 
 ## Build an unsigned installer
 
-The Windows installer is a self-contained `win-x64` Inno Setup package. It installs the unified desktop/command/MCP executable and the OKF context graph.
+The Windows installer is a self-contained `win-x64` Inno Setup package that
+installs the unified desktop/CLI/MCP `Okf-Todo.exe` and the `okf\todo-database`
+context bundle.
 
-Install Inno Setup 7 (or compatible Inno Setup 6), then run from the repository root:
+When `-Version` is omitted, `build-installer.ps1` reads `<VersionPrefix>` from
+`Okf-Todo/Okf-Todo.csproj` automatically:
 
 ```powershell
-.\installer\build-installer.ps1 -Version 1.0.0
+.\installer\build-installer.ps1
 ```
 
-Or from Windows cmd:
+Or pass an explicit three-part version (in PowerShell or `cmd.exe`):
+
+```powershell
+.\installer\build-installer.ps1 -Version 1.0.6
+```
 
 ```cmd
-installer\build-installer.cmd -Version 1.0.0
+installer\build-installer.cmd -Version 1.0.6
 ```
 
 The installer is written to:
 
 ```text
-artifacts\installer\Okf-Todo-1.0.0-win-x64-setup.exe
+artifacts\installer\Okf-Todo-<version>-win-x64-setup.exe
 ```
 
-## Validate the staging payload
-
-To publish, merge, and validate the staging payload without compiling the setup executable:
+To stage and safety-check the published payload (`artifacts\installer\staging\core`
+and `artifacts\installer\staging\okf`) without compiling the Inno Setup `.exe`,
+add `-SkipInstallerCompile`:
 
 ```powershell
-.\installer\build-installer.ps1 -Version 1.0.0 -SkipInstallerCompile
+.\installer\build-installer.ps1 -SkipInstallerCompile
 ```
 
-The desktop application, OKF command adapter, and MCP server are provided by the single payload staged under `artifacts\installer\staging\core`; the installed OKF bundle is staged under `artifacts\installer\staging\okf`.
+## Remember the thumbprint
+
+The certificate thumbprint identifies your public code-signing certificate (it
+is not a private key or PIN). Save it once as a user environment variable:
+
+```powershell
+[Environment]::SetEnvironmentVariable(
+  'OKF_TODO_SIGNING_CERTIFICATE_THUMBPRINT',
+  '<your-current-certificate-thumbprint>',
+  'User')
+```
+
+Never commit private keys, `.pfx`/`.p12` files, SimplySign tokens, PINs,
+activation codes, passwords, or `.cer`/`.pem` exports to the repository.
 
 ## Build a signed installer
 
-First ensure SimplySign Desktop is running and connected. Use the SignTool path
-installed on this machine and the thumbprint of your current signing certificate.
-The SDK path below is an example; see [Remember the thumbprint](#remember-the-thumbprint)
-for saving your certificate selection. Set the version for the release being built:
+Connect SimplySign Desktop so the Certum certificate appears in
+`Cert:\CurrentUser\My`, then build and sign both `Okf-Todo.exe` and the final
+setup `.exe` (`build-installer.ps1` defaults `-TimestampUrl` to
+`https://timestamp.digicert.com`; override `-TimestampUrl` only if needed):
 
 ```powershell
-$version = '1.0.0'
+$version = '1.0.6'
 $signTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe'
 $thumbprint = [Environment]::GetEnvironmentVariable(
   'OKF_TODO_SIGNING_CERTIFICATE_THUMBPRINT',
@@ -73,12 +95,11 @@ if ([string]::IsNullOrWhiteSpace($thumbprint)) {
 .\installer\build-installer.ps1 `
   -Version $version `
   -SignToolPath $signTool `
-  -CertificateThumbprint $thumbprint `
-  -TimestampUrl 'http://time.certum.pl'
+  -CertificateThumbprint $thumbprint
 ```
 
-This signs both `Okf-Todo.exe` and the completed installer. Verify the setup
-signature before publishing it:
+Verify the installer's Authenticode signature before publishing
+(`publish-github-release.ps1` generates SHA-256 checksums, not signatures):
 
 ```powershell
 $installerPath = ".\artifacts\installer\Okf-Todo-$version-win-x64-setup.exe"
@@ -89,171 +110,41 @@ if ($signature.Status -ne 'Valid' -or
 }
 ```
 
-The publisher creates a checksum but does not enforce this signature check;
-complete it before creating a public release.
-
-## Use `update_release_exe.ps1`
-
-The script builds the installer and immediately creates a GitHub release. Use
-`-WhatIf` to preview the tag, version, and stable download name without building
-or publishing:
-
-```powershell
-.\installer\update_release_exe.ps1 -Tag v0.2.0-alpha -WhatIf
-```
-
-Install and authenticate the GitHub CLI before publishing:
-
-```powershell
-gh auth login
-```
-
-For a public alpha, use [Publish with the Certum certificate](#publish-with-the-certum-certificate). Omit `-Tag` in that signed command to select the next alpha patch automatically.
-
-When `-Tag` is omitted, the script finds the highest existing `v<major>.<minor>.<patch>-alpha` release, increments its patch number, builds that installer version, copies it to the stable `<major>.<minor>` asset name, creates the new release, and marks it as GitHub's latest release. For example, `v0.1.4-alpha` produces `v0.1.5-alpha`, builds `Okf-Todo-0.1.5-win-x64-setup.exe`, and uploads it as `Okf-Todo-0.1-win-x64-setup.exe`.
-
-The tag and title identify the build as alpha, but the GitHub release is intentionally not flagged as a prerelease. GitHub excludes prereleases from `/releases/latest`, so marking it as a prerelease would break the stable installer URL linked from the [README](../README.md#available-for-windows-macos-and-linux).
-
-### Publish without a certificate
-
-This is supported, but is intended only when an unsigned public installer is
-acceptable:
-
-```powershell
-.\installer\update_release_exe.ps1 -Tag v0.2.0-alpha
-```
-
-### Publish with the Certum certificate
-
-SimplySign Desktop must be running and connected. This example loads the saved
-user-level thumbprint directly, so it also works in a PowerShell window that was
-already open when the variable was saved:
-
-```powershell
-$signTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe'
-$thumbprint = [Environment]::GetEnvironmentVariable(
-  'OKF_TODO_SIGNING_CERTIFICATE_THUMBPRINT',
-  'User')
-
-if ([string]::IsNullOrWhiteSpace($thumbprint)) {
-  throw 'The signing certificate thumbprint is not configured.'
-}
-
-.\installer\update_release_exe.ps1 `
-  -Tag v0.2.0-alpha `
-  -SignToolPath $signTool `
-  -CertificateThumbprint $thumbprint `
-  -TimestampUrl 'http://time.certum.pl'
-```
-
-`publish-github-release.ps1` only publishes an existing installer. It creates a
-SHA-256 checksum but does not sign the file.
-
-### Replace an existing release asset
-
-By default, `update_release_exe.ps1` refuses to reuse a release tag. To rebuild
-and replace only the same-named installer asset while preserving the existing
-release and tag, add the explicit replacement switch:
-
-```powershell
-.\installer\update_release_exe.ps1 `
-  -Tag v0.2.0-alpha `
-  -SignToolPath $signTool `
-  -CertificateThumbprint $thumbprint `
-  -TimestampUrl 'http://time.certum.pl' `
-  -ReplaceExistingAsset
-```
-
-`-ReplaceExistingAsset` requires an explicit existing `-Tag`. It uses GitHub's
-`--clobber` behavior, which deletes the old asset before uploading the new one.
-The script checks the release first and stops before rebuilding if GitHub has
-made it immutable.
-
-An immutable release and its assets cannot be changed. Publish a corrected
-installer under a new tag instead:
-
-```powershell
-.\installer\update_release_exe.ps1 `
-  -Tag v0.2.1-alpha `
-  -SignToolPath $signTool `
-  -CertificateThumbprint $thumbprint `
-  -TimestampUrl 'http://time.certum.pl'
-```
-
-## Remember the thumbprint
-
-The thumbprint identifies the public certificate. It is not a password or
-private key. Save it once as a user environment variable:
-
-```powershell
-[Environment]::SetEnvironmentVariable(
-  'OKF_TODO_SIGNING_CERTIFICATE_THUMBPRINT',
-  '<your-current-certificate-thumbprint>',
-  'User')
-```
-
-Open a new PowerShell window. The scripts do not read this variable
-automatically, so pass its value explicitly:
-
-```powershell
-$signTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe'
-$thumbprint = $env:OKF_TODO_SIGNING_CERTIFICATE_THUMBPRINT
-
-.\installer\build-installer.ps1 `
-  -Version 1.0.0 `
-  -SignToolPath $signTool `
-  -CertificateThumbprint $thumbprint `
-  -TimestampUrl 'http://time.certum.pl'
-```
-
-## Keep certificate material out of Git
-
-Never commit private keys, `.pfx` or `.p12` files, SimplySign tokens, PINs,
-activation codes, or passwords. The downloaded `.cer` and `.pem` public
-certificate files are not required by these scripts and should also remain
-outside the repository.
-
 ## Coordinate a Store and GitHub release
 
-Build the Store package before the installer. `packaging/msix/build-msix-store.ps1`
-runs `build-installer.ps1` to stage its files, and every run of that script empties
-`artifacts\installer`, including an installer you built earlier.
+1. **Build the Store `.msix` before building the Inno Setup installer.**
+   `packaging/msix/build-msix-store.ps1` calls
+   `build-installer.ps1 -SkipInstallerCompile` to stage its payload, which
+   empties `artifacts\installer` and would delete an earlier setup `.exe`.
+2. Run the full built-code suite (`dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release`),
+   complete [Build a signed installer](#build-a-signed-installer) and verify its
+   signature, install that candidate build, and run
+   `dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release`
+   (see [Pre-Release Rules](../README.md#pre-release-rules)).
+3. From a clean working tree on the exact release commit, create a GitHub draft
+   release:
 
-For a coordinated Store and GitHub launch, first run the complete built-code test suite (`dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release`, which includes service, MCP, Playwright browser UI, and `Category=DesktopSmoke` Photino desktop GUI tests), complete [Build a signed
-installer](#build-a-signed-installer) including its signature verification for
-the chosen version, install that candidate build, and run the [installed contract tests](../Okf-Todo.InstalledContractTests/README.md)
-(`dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release`). Both suites must pass before creating a release; see [Pre-Release Rules](../README.md#pre-release-rules). The example below assumes that version is `1.0.0`.
-Create the GitHub draft from the exact source commit used for that build:
+   ```powershell
+   .\installer\publish-github-release.ps1 `
+     -Version 1.0.6 `
+     -Tag v1.0.6 `
+     -Title 'OKF Todo 1.0.6' `
+     -NotesFile docs\release-notes\v1.0.6.md `
+     -Draft
+   ```
 
-```powershell
-.\installer\publish-github-release.ps1 `
-  -Version 1.0.0 `
-  -Tag v1.0.0 `
-  -Title 'OKF Todo 1.0.0' `
-  -NotesFile docs\release-notes\v1.0.0.md `
-  -Draft
-```
+   The script refuses a dirty working tree, copies the versioned installer to
+   the stable asset name `Okf-Todo-win-x64-setup.exe`, writes `.sha256`
+   checksums for both filenames, uploads all four files, and leaves the release
+   as an unpublished draft while Store certification runs.
+4. Once Partner Center certifies the Store submission (see
+   [Microsoft Store package and release runbook](../packaging/msix/STORE.md)),
+   publish the Store submission and immediately publish the GitHub draft as
+   **Latest**:
 
-The publisher refuses a dirty working tree, targets the current commit, uploads
-the versioned installer and its SHA-256 checksum, and leaves the release as a
-draft while Store certification runs. After Partner Center certifies and holds
-the Store submission, publish that tested draft as GitHub's latest release:
-
-```powershell
-.\installer\publish-github-release.ps1 `
-  -Tag v1.0.0 `
-  -PublishDraft `
-  -Latest
-```
-
-Do not run `update_release_exe.ps1` and the coordinated draft workflow for the
-same release. Follow the [Microsoft Store package and release runbook](../packaging/msix/STORE.md)
-for certification of the exact Store artifact and coordinated publication.
-
-## Other Windows package formats
-
-Use the [Microsoft Store package and release runbook](../packaging/msix/STORE.md)
-for Store package identity, local WACK certification, and Partner Center
-publication. That page owns the Store procedure.
-
-All package paths keep application payloads separate from user databases.
+   ```powershell
+   .\installer\publish-github-release.ps1 `
+     -Tag v1.0.6 `
+     -PublishDraft `
+     -Latest
+   ```

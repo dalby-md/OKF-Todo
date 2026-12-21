@@ -774,6 +774,10 @@ html.task-filter-layout-expanded .task-filter-popover {
   background: #27231b;
 }
 
+.preference-status.is-warning {
+  color: var(--theme-warning);
+}
+
 .database-danger-zone {
   border-color: #6b3a34;
   background: #241817;

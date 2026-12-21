@@ -2,15 +2,11 @@
 
 Respond to the user in English by default.
 
-## Project
+## Project & Product Source Of Truth
 
-This repository contains a personal local developer/internal support task system.
+OKF Todo is a personal local-first desktop developer/support task system built on modern .NET / C#, Photino, SQLite, EF Core, and a static HTML/CSS/JavaScript UI.
 
-The system is a local-first desktop app based on Photino, SQLite, EF Core, and a static HTML/CSS/JavaScript UI.
-
-## Product Source Of Truth
-
-Read these before implementing product changes:
+Read these authoritative specs before implementing product changes:
 
 ```text
 /docs/PRD.md
@@ -18,194 +14,70 @@ Read these before implementing product changes:
 /docs/IMPLEMENTATION_PLAN.md
 ```
 
-Those files are authoritative for product behavior, data model rules, lifecycle behavior, lookup behavior, and implementation sequence.
+Keep `AGENTS.md` focused on stable repository operating constraints rather than duplicating detailed product requirements.
 
-Keep `AGENTS.md` focused on how coding agents such as Codex and Claude Code should work in this repo. Do not duplicate detailed product requirements here unless they are needed as stable repo operating constraints.
+## Help Audience & Synchronization — Hard Rule
 
-## Help Audience — Hard Rule
+`docs/help/using-okf-todo.md`, `docs/help/okf-layer.md`, and `docs/help/mcp-server.md` are end-user guides and the single canonical source for in-app offline Help:
 
-`docs/help/using-okf-todo.md`, `docs/help/okf-layer.md`, and `docs/help/mcp-server.md` are end-user guides and are the canonical source for the application's offline Help.
+- **`using-okf-todo.md`:** write from the desktop user's perspective in workflow order using exact current UI labels. Every change to user-visible desktop behavior (creation, saving, fields, editors, lists, views, search, filters, sorting, selection, lifecycle, Trash, preferences, backups, attachments, relationships, comments, Timeline, labels, shortcuts, or navigation) must update `using-okf-todo.md` in the same change.
+- **`okf-layer.md` and `mcp-server.md`:** write for end users connecting Codex, Claude Code, or another assistant to turn emails, transcripts, notes, and logs into reviewed artifacts. Lead with outcomes, prompt examples, the **draft-review-save-verify** approval workflow, privacy boundaries, and current capabilities. Explain OKF as context and MCP as the optional local action bridge (neither is an AI model, email connector, or autonomous service). Keep schemas, JSON envelopes, and CLI details in advanced-reference sections—except put the concrete installed and source-checkout `index.md` paths at the top of `okf-layer.md`.
+- **In-app output parity:** never maintain a separate edited Help copy under `wwwroot`. After changing any file under `docs/help/`, rebuild `Okf-Todo` and verify that the normal output under `wwwroot/help` matches the canonical source byte-for-byte.
 
-- Write `docs/help/using-okf-todo.md` for a person using the desktop application to capture, organize, find, update, complete, recover, and protect work. Explain behavior from the user's perspective, follow the order in which users encounter the interface, use exact current UI labels, and keep implementation details out of the main workflow.
-- **Strict product-guide maintenance rule:** every change to user-visible behavior covered by `docs/help/using-okf-todo.md` must update that guide in the same change. This includes changes to task creation, saving, fields, editor behavior, lists, views, search, filters, sorting, selection, lifecycle actions, Trash, preferences, backup, attachments, relationships, comments, Timeline, labels, shortcuts, or navigation. Treat a feature change without the corresponding guide update as incomplete.
-- Write `docs/help/okf-layer.md` and `docs/help/mcp-server.md` for a user who wants to use a harness such as Codex or Claude Code to turn customer email, support transcripts, notes, logs, and similar source material into useful artifacts.
-- In those two integration guides, lead with outcomes, practical workflows, prompt examples, review and approval steps, privacy guidance, and current product boundaries.
-- Preserve the draft-review-save-verify workflow: analyze first, let the user review, require explicit approval for writes, and verify saved results.
-- Explain OKF as the context layer and MCP as the optional local action bridge. Do not imply that either component is an AI model, email connector, or autonomous ingestion service.
-- Do not make schemas, JSON envelopes, CLI commands, source builds, database paths, or other implementation details prerequisites for understanding or using the guides. The OKF entry-file path is the required exception: put the concrete installed and source-checkout `index.md` paths at the top of the OKF guide.
-- Keep necessary technical material in clearly marked advanced-reference sections and link to the detailed OKF or command documentation instead of allowing it to dominate the user guidance.
-- When changing related OKF or MCP implementation details, update the applicable integration guide without changing its end-user target.
-- **Strict synchronization rule:** every change to any canonical Help Markdown file must update the in-program offline Help in the same change. These canonical files must be copied unchanged into build and publish output; never maintain a separately edited Help copy under `wwwroot`.
-- After changing any canonical Help file, build the desktop project and verify that the corresponding file under the normal application output `wwwroot/help` directory exactly matches the canonical source. Treat a documentation-only diff without this verification as incomplete. A temporary or alternate validation output does not count as updating the program Help; refresh the normal application output and any publish or installer artifact included in the task.
+## Stack, Coding Style & Frontend
 
-## Technology Assumptions
+- Target Windows PowerShell or `cmd` in command examples.
+- Use dependency injection and `ILogger` abstractions; never use `Console.WriteLine` in application code.
+- Keep business rules in services, not UI event handlers. Prefer readable, boring code over clever abstractions.
+- Use `TaskItem` as the C# entity name (avoiding `System.Threading.Tasks.Task`).
+- Use stable lookup `Code` values in application logic and lookup `Name` values only for display.
+- Keep the UI static under `Okf-Todo/wwwroot` (no npm, Vite, Vue, React, or bundler unless explicitly requested): `js/jquery.min.js`, `js/app.js`, `js/editor.js`, `css/app.css`, and `css/dark-theme.css`.
+- Preserve the Photino startup sequence (`PhotinoServer.CreateStaticFileServer` → `/index.html` readiness probe → `PhotinoWindow.Load(".../index.html?v=<timestamp>")` + `app://` custom scheme handler). Use the `photino-diagnostics` skill for blank-window or startup troubleshooting.
 
-- Modern .NET / C#.
-- Photino desktop application.
-- SQLite.
-- EF Core unless the existing implementation has made another explicit choice.
-- Dependency injection.
-- Windows development environment.
-- PowerShell or Windows cmd for command examples.
+## Database Migrations & OKF Context
 
-## Coding Style
-
-- Use dependency injection.
-- Do not use `Console.WriteLine` in application code.
-- Use logging abstractions where logging is needed.
-- Keep business rules in services, not scattered through UI event handlers.
-- Use stable lookup `Code` values for application logic.
-- Use lookup `Name` values only for display.
-- Prefer readable, boring code over clever abstractions.
-
-## Frontend
-
-- Keep the UI static under `Okf-Todo/wwwroot`.
-- Do not add npm, Vite, Vue, React, or a bundler unless explicitly requested.
-- Use local `Okf-Todo/wwwroot/js/jquery.min.js`.
-- Put app code in `Okf-Todo/wwwroot/js/app.js`.
-- Put styles in `Okf-Todo/wwwroot/css/app.css`.
-
-## Photino Startup
-
-- It is expected that the desktop UI loads from `http://localhost:<port>/index.html`; this is the local Photino static file server, not the internet.
-- For blank-window diagnostics, distinguish these cases:
-  - Static server not ready: no successful `GET /index.html`.
-  - WebView navigation hang: server readiness probe succeeds, `PhotinoWindow.Load(...)` logs, but no `GET /index.html?...` follows.
-  - Frontend/bridge issue: HTML/CSS/JS load, but no app bridge log or the UI shows a bridge timeout.
-- For this app, keep the startup pattern:
-  - start `PhotinoServer.CreateStaticFileServer`
-  - probe `/index.html`
-  - load `index.html?v=<timestamp>` in Photino to force fresh WebView navigation
-  - use `ILogger`, not `Console.WriteLine`
-
-## Entity Naming
-
-Use `TaskItem` as the C# entity name instead of `Task` to avoid confusion with `System.Threading.Tasks.Task`.
-
-## Database Migrations
-
-- Apply pending EF Core migrations at application startup before seeding or normal data access.
-- Do not use `EnsureCreated()` in application startup.
-- Include a reviewed migration and refreshed OKF bundle with every committed physical schema change.
-- Treat `InitialCreate` as the earliest supported database version; no pre-migration database compatibility is required.
+- Apply pending EF Core migrations at startup via `Database.Migrate()` before seeding or data access; never call `EnsureCreated()` in application startup. `InitialCreate` is the earliest supported database version.
+- Every physical schema or database-design change (entities, mappings, tables, columns, keys, FKs, indexes, constraints, delete behavior, lookup schema, or initialization rules) must include a reviewed EF Core migration and a regenerated, validated OKF bundle under `docs/okf/todo-database` using the repo-local `compile-okf-context` skill in the same change.
 
 ## Installation Data Safety — Hard Rule
 
-- Installation, upgrade, repair, and uninstallation must never overwrite, replace, bundle, move, or delete a user database.
-- Keep application payloads separate from `%LOCALAPPDATA%\Okf-Todo\okf-todo.db` and any custom database path.
-- Every installer and package build must fail if its staged payload contains a SQLite database or if installer logic targets the managed database path.
-- Database replacement is allowed only through the application's explicit restore or reset workflows, with their validation, confirmation, and safety-backup rules.
+- Installation, upgrade, repair, and uninstallation must never overwrite, replace, bundle, move, or delete `%LOCALAPPDATA%\Okf-Todo\okf-todo.db` or any custom user database.
+- Every installer and package build must fail (`packaging/packaging-safety.ps1`) if its staged payload contains a SQLite database or if installer logic targets the managed user database path.
+- Database replacement is allowed only through the app's explicit validated restore and confirmed reset workflows (with dated safety backups).
 
-## Microsoft Store, Inno Setup, And Release Artwork — Hard Rule
+## Microsoft Store, Inno Setup & Release Artwork — Hard Rule
 
-- Always use `C:\git\Okf-Todo\Okf-Todo\Resources\Okf-Todo-icon.png` (`Okf-Todo/Resources/Okf-Todo-icon.png` in the GitHub repository) as the source icon for the desktop application, Microsoft Store/MSIX package, and Inno Setup installer.
-- Keep `Okf-Todo/wwwroot/favicon.ico` synchronized with that source icon. It is the shared icon input for the .NET executable and Photino window, Inno Setup, and generated MSIX visual assets.
-- After changing the source icon, regenerate the multi-size ICO and verify the Release build, the Inno Setup installer icon, and the generated Microsoft Store/MSIX assets all use the updated mark.
-- Always use `C:\git\Okf-Todo\docs\images\okf-todo-task-workspace.png` (`docs/images/okf-todo-task-workspace.png` in the GitHub repository) for the Microsoft Store listing.
-- For every new release, regenerate this screenshot with `docs/images/screenshots/capture.ps1` and check that it represents the current released task workspace.
-
-## OKF Database Context
-
-- After every database-design change, use the repo-local `compile-okf-context` skill.
-- Database-design changes include EF entities or mappings, tables, columns, keys, relationships, indexes, constraints, delete behavior, lookup schema, and database initialization rules.
-- Regenerate and validate the OKF bundle under `docs/okf/todo-database` in the same change.
-- Do not treat a successful application build as proof that the OKF bundle is current.
+- Use `Okf-Todo/Resources/Okf-Todo-icon.png` as the source icon across the desktop app, Microsoft Store/MSIX package, and Inno Setup installer, keeping `Okf-Todo/wwwroot/favicon.ico` synchronized with it.
+- Use `docs/images/okf-todo-task-workspace.png` for the Microsoft Store listing and regenerate it before every release with `docs/images/screenshots/capture.ps1`.
 
 ## MCP Feature Parity — Hard Rule
 
-Treat MCP as a broad secondary or primary way to use OKF Todo. Every new or changed application feature must include an explicit MCP applicability decision in the same change.
+Treat MCP as a broad secondary or primary interface to OKF Todo. Every new or changed capability requires an explicit MCP applicability decision in the same change:
 
-- When the capability makes sense in a headless task workflow, expose it through MCP in the same change. Reuse the application service and command validation layer; add accurate read-only, destructive, idempotent, and open-world annotations; update the real stdio MCP contract tests; and update `docs/help/mcp-server.md` plus the normal in-program Help output.
-- Provide the discovery and read operations an MCP client needs to use a write operation safely. Do not expose a mutation that requires the client to guess identifiers, lookup codes, current values, or related state.
-- Preserve the draft-review-approve-write-verify workflow. Prefer safe partial mutations when complete replacement could erase unrelated data.
-- Do not mirror a UI control merely because it exists. Native dialogs, presentation-only behavior, application preferences, and environment-wide or irreversible maintenance operations may remain desktop-only unless a deliberate safe headless contract is designed.
-- A feature may be excluded from MCP only for a concrete reason such as being presentation-only, requiring native user interaction, lacking a safe headless contract, or creating disproportionate destructive risk. Record that reason in the implementation plan or task completion report. Never omit MCP consideration silently.
+- Expose headless-applicable domain capabilities through MCP using the shared service and validation layer, accurate read-only/destructive/idempotent/open-world annotations, discovery reads before mutations, safe partial writes, real stdio contract tests, and `docs/help/mcp-server.md` updates.
+- Exclude a capability from MCP only for a concrete documented reason (presentation-only, native OS dialog, no safe headless contract, or disproportionate destructive risk), and record that reason in the plan or completion report.
 
-## Public Listings
+## Public Listings & No Visitor Profiles
 
-- `docs/listings.md` is the inventory of every public place that describes OKF Todo: stores, registries, directories, articles, and feeds.
-- When a change adds, changes, or removes a public listing, or changes the pitch, features, platforms, or install links that listings describe, update `docs/listings.md` in the same change.
-- On each release, follow its "On each release" checklist, and report any listing that still needs a manual update.
+- Maintain `docs/listings.md` whenever public listings, pitches, features, platforms, or install links change, and follow its "On each release" checklist on releases.
+- Never add user profiles, sign-ups, newsletters, analytics, cookies, or `utm_*` / tracking parameters to OKF Todo or its promotion. Offer RSS/Atom feeds rather than subscriptions.
 
 ## Pre-Release Testing — Hard Rule
 
-Automated testing is split into two suites:
-
-1. `Okf-Todo.Tests`: all tests of the built source code (service, database, all 40 stdio MCP tools, 59 headless Playwright browser UI tests under `Category=Ui`, and the real Photino desktop GUI tests under `Category=DesktopSmoke`).
-2. `Okf-Todo.InstalledContractTests`: black-box tests against an installed Windows copy (`%LOCALAPPDATA%\Programs\Okf-Todo` or `OKF_TODO_INSTALL_DIR`).
-
-Before releasing a new version, install the candidate Windows build and run both suites in `Release` mode (without excluding `Category=DesktopSmoke`):
+Automated tests are split into `Okf-Todo.Tests` (built-code service, SQLite, all stdio MCP tools, `Category=Ui` headless Playwright browser tests, and `Category=DesktopSmoke` Photino GUI tests) and `Okf-Todo.InstalledContractTests` (black-box tests against an installed Windows build). Before releasing, install the candidate build and pass both suites in `Release` mode without excluding `Category=DesktopSmoke`:
 
 ```powershell
 dotnet test .\Okf-Todo.Tests\Okf-Todo.Tests.csproj -c Release
 dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release
 ```
 
-Both suites, including all `Category=DesktopSmoke` Photino desktop tests, must pass before publishing a release.
+## Development Approach, Git Ownership & Agent Skills
 
-## No Visitor Profiles
-
-- Never add anything to OKF Todo or its promotion that asks users or visitors to create a profile, sign up, or have their information stored: no email sign-ups, newsletters, analytics, cookies, or UTM and other tracking parameters. OKF Todo's message is local-first with no accounts.
-- Linking to GitHub Issues, Discussions, or release feeds is fine, even though posting on GitHub needs an account. Offer RSS/Atom feeds for following releases, not subscriptions.
-
-## Development Approach
-
-- Use small vertical slices: change one feature at a time rather than several in one change.
-- Keep local data portable.
-
-## Git Ownership
-
-Agents must leave changes uncommitted for review by default, and may commit or push only when the user explicitly commands it.
-
-## Agent skills
-
-### Issue tracker
-
-Use GitHub Issues for work tickets. Before reading or writing tickets,
-read `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Use the five default triage labels. Before triaging issues,
-read `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Use a single-context layout. Before exploring the codebase,
-read `docs/agents/domain.md`.
-
-### Writing
-
-For any prose, including end-user Help, README files, release notes,
-documentation, and listing text, use the repository's `proofread` skill.
-
-### Repository skill copy
-
-`.agents/skills` is the source of truth for repository skills. `.claude/skills`
-is a committed copy for Claude Code.
-
-- Never edit `.claude/skills` directly.
-- After every change under `.agents/skills`, run `.\tools\sync-claude-skills.ps1`
-  in the same change.
-- Before finishing, confirm that `.\tools\sync-claude-skills.ps1 -Check` passes.
-  The pre-commit hook in `.githooks/pre-commit` runs the same check on every
-  commit that touches the skills; each clone turns it on with
-  `git config core.hooksPath .githooks`.
-- When an instruction file's procedure becomes a skill, remove it from `docs/` in the same change: delete the file, or, when it also holds design or history, remove the procedure and leave a pointer to the skill. Update every link to it. Don't keep two copies of a procedure.
-- The list of every skill in use, for this repository, DalbyWeb and Søren's user skills, is in the maintainer's DalbyWeb repository (`docs/skills.md`). When a skill here is added, removed, renamed or changes purpose, update that list in the same task, or report that it needs updating.
-- `proofread` is maintained in the maintainer's private DalbyWeb repository and
-  copied here. Edits here are welcome; the maintainer pulls them into the master
-  before the next update. Its DalbyWeb notes refer to files that exist only
-  there.
+- Work in small vertical slices (one feature per change) and keep local data portable.
+- Leave changes uncommitted by default; commit or push only when explicitly instructed by the user.
+- **Agent references:** read `docs/agents/domain.md` before exploring the codebase, `docs/agents/issue-tracker.md` before reading/writing GitHub Issues, `docs/agents/triage-labels.md` before triaging, and `.agents/skills/proofread/SKILL.md` before writing or editing any prose (`proofread` master lives in DalbyWeb; edits here are pulled back there).
+- **Repository skill sync:** `.agents/skills` is the source of truth and `.claude/skills` is a committed copy for Claude Code. Never edit `.claude/skills` directly; run `.\tools\sync-claude-skills.ps1` after any `.agents/skills` edit and confirm `.\tools\sync-claude-skills.ps1 -Check` passes (enforced by `.githooks/pre-commit` once `git config core.hooksPath .githooks` is set, CI, and `ClaudeSkillsCopyTests`). When a doc procedure becomes a skill, remove the duplicate procedure from `docs/` and leave a pointer. When adding, removing, renaming, or repurposing a skill, update `docs/skills.md` in DalbyWeb (or report that it needs updating).
 
 ## When Finishing A Task
 
-Report:
-
-- Files changed.
-- What was implemented.
-- How to run/build/test.
-- Any assumptions.
-- Any incomplete parts.
-- The MCP applicability decision for every new or changed application capability, including what was exposed or the concrete reason it remains desktop-only.
+Report: files changed, what was implemented, how to run/build/test, assumptions, incomplete parts, and the explicit MCP applicability decision for every new or changed capability.

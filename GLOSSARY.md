@@ -2,7 +2,7 @@
 
 ## Installed Contract Test
 
-An automated black-box test whose product inputs are limited to files placed by the Windows installer. For OKF Todo, it uses the installed OKF bundle, the installed executable's OKF command and MCP modes, and temporary SQLite databases created through those modes.
+An automated black-box test whose product inputs are limited to files placed by a Windows installation (`Okf-Todo.InstalledContractTests`). It exercises the installed desktop GUI (`Category=DesktopSmoke` and opt-in `Category=DesktopShowcase`), `--okf-command`, `--mcp`, the installed OKF bundle, and disposable SQLite databases created through those modes.
 
 ## Installation Root
 
@@ -10,7 +10,7 @@ The directory containing the installed OKF Todo application. Installed contract 
 
 ## Test Database
 
-A disposable SQLite database created in a test-owned temporary directory by the installed MCP server. It is never the user's normal OKF Todo database.
+A disposable SQLite database created in a test-owned temporary directory via `--database-path`, `--okf-database-path`, or built-code test fixtures. It is never the user's personal OKF Todo database.
 
 ## Product Context Boundary
 
@@ -62,17 +62,11 @@ Optional demonstration tasks seeded with `IsSampleData = 1` so the user can expl
 
 ## Image Reference
 
-A stable reference (`app://image/<id>`) to an inline body image stored in SQLite (`Images`).
-
-Example:
-
-```html
-<img src="app://image/42">
-```
+A stable reference (`app://image/<id>`, for example `<img src="app://image/42">`) to an inline body image stored as a SQLite BLOB in `Images`.
 
 ## Image Resolver
 
-The frontend and bridge logic that turns an `app://image/<id>` reference into renderable image bytes for the HTML or Markdown editor and read-only viewer.
+Photino's custom `app://` scheme handler (`PhotinoWindow.RegisterCustomSchemeHandler` in `Program.cs`) and headless UI test adapter that stream stored `Images` bytes directly to WebView2 for `app://image/<id>` URLs.
 
 ## Image Import
 
@@ -92,7 +86,19 @@ OKF Todo creates, edits, searches, backs up, and restores tasks locally in SQLit
 
 ## Sanitizer Allowlist
 
-The explicit set of HTML elements, attributes, and URL schemes accepted before storing or rendering task HTML and rendered Markdown.
+The explicit set of HTML elements, attributes, CSS properties, and URL schemes (including restricting inline `<img>` sources to `app://image/<id>`) accepted before storing or rendering task HTML and rendered Markdown.
+
+## Operational View
+
+A named queue filter in the Views rail and MCP `task_list` (`All`, `Active`, `Ready`, `Starred`, `Attention`, `Act now`, `Waiting`, `Completed`, and global `Trash`).
+
+## OKF Bundle
+
+The Open Knowledge Format v0.3 Markdown context graph (`docs/okf/todo-database` in source and `okf\todo-database` when installed) describing OKF Todo's SQLite schema, relationships, integrity rules, lifecycle, and `--okf-command` interface.
+
+## MCP Server
+
+The headless Model Context Protocol stdio mode (`Okf-Todo.exe --mcp`) exposing structured read and write tools backed by the application's validation and Timeline services.
 
 ## Static UI
 

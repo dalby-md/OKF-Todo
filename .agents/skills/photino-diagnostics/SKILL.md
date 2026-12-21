@@ -3,78 +3,25 @@ name: photino-diagnostics
 description: Use when a Photino.NET app fails to build, start, load assets, show the UI, communicate between JavaScript and .NET, or behaves differently after publish.
 ---
 
-
+# Photino Diagnostics
 
 Diagnose in this order:
 
+1. **Build problem:** inspect `Okf-Todo/Okf-Todo.csproj` (`net10.0`, copied `wwwroot` and `docs/help` items, embedded `Resources/wwwroot/.gitkeep` manifest anchor) and run `dotnet build -c Release`.
+2. **Immediate silent exit (exit code `0`):** `Okf-Todo/Program.cs` enforces a per-database single-instance mutex (`OkfTodoSingleInstance` or `OkfTodoSingleInstance_<SHA256>`). Another desktop window using the same SQLite database path causes the new launch to exit immediately; pass an isolated `--database-path` (and `--preferences-path`) when testing alongside an open window. Also confirm `Resources/wwwroot/.gitkeep` is embedded so Photino's static file server initializes cleanly.
+3. **Blank window / UI loading problem:**
+   - Verify `wwwroot` HTML/CSS/JS/Help assets exist in the running `bin/` or `publish/` directory.
+   - `http://localhost:<port>/index.html` is expected (Photino's local loopback static server).
+   - Distinguish:
+     - **Static server not ready:** no `GET /index.html` readiness response.
+     - **WebView navigation hang:** readiness probe succeeds and `PhotinoWindow.Load(http://localhost:<port>/index.html?v=<timestamp>)` logs, with no `GET /index.html?v=...` request following.
+     - **Bridge or frontend error:** HTML/CSS/JS load, followed by bridge timeout or JS error before `data-app-idle="true"`.
+   - For inline `app://image/<id>` failures, inspect `PhotinoWindow.RegisterCustomSchemeHandler("app", ...)` in `Program.cs` and CSP rules.
+4. **JavaScript / .NET bridge problem:** inspect envelope `messageId`, `type`, `payload` serialization in `BridgeMessageHandler` / `ApplicationCommandService`, and add `ILogger` diagnostics (never `Console.WriteLine`).
+5. **Publish discrepancy:** compare `bin/` output against staged `publish/` output (`CopyToOutputDirectory` vs `CopyToPublishDirectory`).
 
-
-1. Build problem:
-
-  - inspect .csproj
-
-  - inspect target framework, runtime identifiers, copied content files
-
-  - run dotnet restore and dotnet build
-
-
-
-2. Startup problem:
-
-  - inspect Program/startup code
-
-  - inspect Photino window configuration
-
-  - inspect working directory assumptions
-
-  - inspect asset path resolution
-
-
-
-3. UI loading problem:
-
-  - verify HTML/CSS/JS files are copied to output/publish
-
-  - verify relative paths
-
-  - verify app starts from the expected working directory
-
-  - for a blank window with a static server running:
-    - `localhost` is normal for Photino.NET apps using `Photino.NET.Server`; it is the local loopback static file server
-    - if logs show `PhotinoWindow.Load(url)` but no HTTP request for that URL, suspect WebView navigation hang rather than missing files
-    - add or verify a startup readiness probe: start `CreateStaticFileServer`, request `/index.html` with `HttpClient`, then create/load the Photino window
-    - if navigation is intermittent, load a cache-busted URL such as `/index.html?v=<timestamp>`
-    - expected healthy sequence: server logs `GET /index.html` for readiness, `PhotinoWindow.Load(http://localhost:port/index.html?v=...)`, server logs `GET /index.html?v=...`, server logs JS/CSS asset requests, app-specific bridge logs appear if a bridge is used
-
-
-
-4. JavaScript/.NET bridge problem:
-
-  - inspect message names and payload shape
-
-  - check serialization assumptions
-
-  - add targeted ILogger logs around send/receive points
-
-
-
-5. Publish problem:
-
-  - compare bin output with publish output
-
-  - verify content files have CopyToOutputDirectory / CopyToPublishDirectory where needed
-
-  - verify RID-specific behavior
-
-
-
-Always produce:
-
+Always report:
 - most likely cause
-
-- exact file/setting to inspect
-
+- exact file or setting to inspect
 - minimal fix
-
 - command to verify
-

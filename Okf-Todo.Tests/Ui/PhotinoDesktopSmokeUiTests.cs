@@ -337,6 +337,19 @@ public sealed partial class NewTaskDialogUiTests
             using var prefsDoc = JsonDocument.Parse(await File.ReadAllTextAsync(preferencesPath));
             Assert.Equal("DARK", prefsDoc.RootElement.GetProperty("colorScheme").GetString());
             Assert.True(prefsDoc.RootElement.TryGetProperty("windowIsMaximized", out _));
+            Assert.Equal("okf-todo-latest.db", prefsDoc.RootElement.GetProperty("lastAutoBackupFileName").GetString());
+
+            var closeLatestBackupPath = Path.Combine(testRoot, "Backups", "okf-todo-latest.db");
+            Assert.True(
+                File.Exists(closeLatestBackupPath),
+                $"Expected WindowClosing to create rolling automatic backup at {closeLatestBackupPath}.");
+            await using (var backupConn = new SqliteConnection($"Data Source={closeLatestBackupPath};Mode=ReadOnly;Pooling=False"))
+            {
+                await backupConn.OpenAsync();
+                await using var checkCmd = backupConn.CreateCommand();
+                checkCmd.CommandText = "SELECT COUNT(*) FROM TaskItems;";
+                Assert.Equal(2L, Convert.ToInt64(await checkCmd.ExecuteScalarAsync()));
+            }
 
             // Personal %LOCALAPPDATA%\Okf-Todo\app-preferences.json must remain completely untouched.
             if (personalPreferencesBefore is not null)
