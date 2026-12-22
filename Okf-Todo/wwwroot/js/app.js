@@ -8006,11 +8006,9 @@
       preferredBodyFormatCode = targetModeCode
       $('#editor-mode').val(targetModeCode)
       $('#editor-mode').prop('disabled', false)
-      await saveEditorPreference(targetModeCode).catch(function (error) {
-        setStatus(getErrorMessage(error, 'Could not save editor preference'), 'error')
-      })
 
-      if (wasDirty) {
+      // The converted body is ready now. Saving a preference must never mark later task edits clean.
+      if (wasDirty || !snapshotsMatch(cleanFieldSnapshot, createCurrentFieldSnapshot())) {
         isDirty = true
         setStatus('Unsaved changes', 'dirty')
       } else {
@@ -8023,10 +8021,13 @@
       $('#editor-mode').val(activeModeCode).prop('disabled', false)
       isEditorReady = true
       setStatus(getErrorMessage(error, 'Could not switch editor'), 'error')
+      return
     } finally {
       releaseDirtyTracking()
       syncPreferenceControls()
     }
+
+    await saveEditorPreference(targetModeCode)
   }
 
   function handleMarkdownEditTypeChanged(markdownEditType) {
@@ -10226,7 +10227,7 @@
       })
     })
     $('#editor-mode').on('change', function () {
-      switchEditorMode().catch(function (error) {
+      trackAppActivity(switchEditorMode).catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not switch editor'), 'error')
       })
     })

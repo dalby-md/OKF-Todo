@@ -30,6 +30,67 @@ public sealed partial class NewTaskDialogUiTests
         await WaitForAppIdleAsync(page);
     }
 
+    [Fact]
+    public async Task WorkspaceRace_ChangingEditorKeepsWorkspaceBusyDuringInitialization()
+    {
+        await RunWorkspaceTestAsync("editor-loading-race", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            await page.Locator("#settings-button").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            await page.EvaluateAsync("""
+                () => {
+                  const initialize = window.Editor.initialize
+                  window.Editor.initialize = async options => {
+                    window.Editor.initialize = initialize
+                    await new Promise(resolve => { window.releaseReply = resolve })
+                    return initialize(options)
+                  }
+                }
+                """);
+            await page.Locator("[data-preference-select='editor-mode'] [data-value='MARKDOWN']").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            Assert.Null(await page.Locator("body").GetAttributeAsync("data-app-idle"));
+            await ReleaseReplyAsync(page);
+            Assert.Equal("markdown", await page.EvaluateAsync<string>("window.Editor.getMode()"));
+            await page.Locator("#settings-close-button").ClickAsync();
+            await CreateTaskThroughDialogAsync(page, "After switch");
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WorkspaceRace_EditorPreferenceReplyDoesNotChangeDirtyState(bool edit)
+    {
+        await RunWorkspaceTestAsync("editor-preference-race", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            await page.Locator("#settings-button").ClickAsync();
+            await HoldNextReplyAsync(page, "editor.preference.save");
+            await page.Locator("[data-preference-select='editor-mode'] [data-value='MARKDOWN']").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await page.Locator("#settings-close-button").ClickAsync();
+            if (edit)
+            {
+                await page.Locator("#task-title").FillAsync("Later edit");
+                await ReleaseReplyAsync(page);
+                Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
+                await page.Locator("#new-task-button").ClickAsync();
+                Assert.True(await page.Locator("#unsaved-changes-overlay").IsVisibleAsync());
+            }
+            else
+            {
+                await page.Locator("#new-task-button").ClickAsync();
+                Assert.True(await page.Locator("#new-task-overlay").IsVisibleAsync());
+                await ReleaseReplyAsync(page);
+                Assert.True(await page.Locator("#new-task-title-input").IsEditableAsync());
+            }
+        });
+    }
+
     [Theory]
     [InlineData("task.update")]
     [InlineData("task.star.set")]

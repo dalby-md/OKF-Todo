@@ -331,6 +331,8 @@ Use the body for context that does not fit in fields: the problem statement, evi
 
 OKF Todo supports HTML and Markdown editing. Choose your preferred default under **Settings → General → Editor mode**. The mode selector below the editor lets you work with the active task in Markdown or WYSIWYG form.
 
+Changing the editor mode alone won't trigger an unsaved changes warning. If you edit the task while OKF Todo saves your preference, press **F8** to save those edits.
+
 Drag the divider beside the task queue to give the editor more width, or drag the horizontal resize bar below the editor to change its height (minimum 200 pixels; OKF Todo remembers the chosen height).
 
 ### Relationships
