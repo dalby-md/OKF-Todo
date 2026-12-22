@@ -53,6 +53,7 @@ Adapted from the MIT-licensed [humanizer](https://github.com/blader/humanizer) s
 
 - Keep built-in features, optional extensions and hypothetical examples apart, and label examples as examples.
 - A written instruction to an AI, such as "ask before running this", is not a technical guarantee. Say what software actually enforces, how far a check reaches, and what the user must configure, test or maintain.
+- State the condition that makes a claim true. "The database saves a group of changes completely or not at all" is too broad if it holds only for changes between `BEGIN TRANSACTION` and `COMMIT`.
 - Do not turn a preference or a good experience into proof of performance, reliability or safety. Never invent evidence, quotations, outcomes or motives.
 - Check new or changed facts against current code and tests, or official documentation, and recheck time-sensitive facts. Update a "sources checked" date only after checking.
 - Keep caveats that change how the reader uses a claim or tell them what to check. Cut defensive disclaimers about tests, replication or measurements the text never claimed, and incidental source details such as a preprint's revision number. Attribute a single-source claim in a short clause instead of a disclaimer, for example: "The [project's paper page](https://trysoup.dev/docs/paper) reports fine-tuning Llama-3.1-8B-Instruct on a 4 GB RTX 3050 Laptop GPU, with 3.32 GB peak GPU memory."
