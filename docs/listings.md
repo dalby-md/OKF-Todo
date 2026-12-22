@@ -3,7 +3,7 @@
 This is the current inventory of every public place that describes OKF Todo,
 and how to keep each one accurate. Update it in the same change whenever a
 listing is added, changed, or removed. Dated history and outcomes are kept
-separately in the promotion plan's Log.
+separately in `docs/promotion-log.md` in the DalbyWeb repository.
 
 Last checked: 19 December 2026.
 
@@ -116,4 +116,4 @@ place. These are the places it covers:
    release, check that BundleDex, the awesome-okf pull request and the OKF
    Discussions post still describe it, above all its OKF version.
 8. Record what you checked: update the rows and "Last checked" in this file,
-   and add dated entries to the promotion plan's Log.
+   and add dated entries to `docs/promotion-log.md` in DalbyWeb.

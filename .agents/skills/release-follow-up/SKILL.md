@@ -161,7 +161,7 @@ If the bundle changed:
 ## 8. Record it
 
 - **listings.md:** update "Last checked" in `docs/listings.md` and the rows you checked.
-- **Log tab:** add a dated paragraph to the relevant rows of the promotion doc's Log tab (https://claude.ai/artifact/XpaP8fRdsdZYGhDtCLXNCY, node `f519be77-8f4e`, full ids). The Microsoft Store, MCP Registry and Glama rows get one each.
+- **Promotion log:** in `C:\git\DalbyWeb\docs\promotion-log.md`, add a dated paragraph at the end of each relevant channel's section. The Microsoft Store, MCP Registry and Glama sections get one each.
 - **Report to Søren:** the table from step 0 with each place done, waiting (for whom or what) or not needed, and the files changed in each repository.
 
 ## Afterwards: gap review
