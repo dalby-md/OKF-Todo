@@ -131,6 +131,10 @@ Use the main **Save** button (or **F8**) for changes you make after creation. By
 
 If you prefer OKF Todo to save edits without asking, open **Settings → General** and set **Unsaved changes** to **Save automatically**.
 
+If you keep editing while a save is in progress, **Unsaved changes** tells you that the newer edits still need saving. Press **F8** again to save them. Starring or unstarring a task also leaves your edits in place.
+
+If you edit the open task while another task is loading, OKF Todo keeps the task you're editing open. Select the other task again when you're ready to switch.
+
 ## Understand the workspace
 
 The workspace has four parts:
@@ -245,7 +249,7 @@ Use **Search tasks** to match:
 
 When **All lists** is selected, search also matches list names.
 
-Start typing while the task queue has focus, or press **F3** to select the search text from anywhere in the workspace, including either body editor. Press **↓** or **Enter** to open the first visible match. If there are no matches, you can keep typing.
+Start typing while the task queue has focus, or press **F3** to select the search text from anywhere in the workspace, including either body editor. If you press **F3** while a task is opening, the search box keeps keyboard focus. Press **↓** or **Enter** to open the first visible match. If there are no matches, you can keep typing.
 
 Use **↓** and **↑** to browse the results. Press **↑** on the first task to return to **Search tasks**. The search text is selected so you can type a new query or press **↓** to return to the same results.
 
@@ -361,6 +365,8 @@ Use comments for dated progress notes that should not replace the task body. The
 Task details scroll independently of the task queue. Use the scrollbar at the right edge of task details, or the mouse wheel while pointing over Checklist, Attachments, or Timeline, to reach the history and comment box. You can scroll past the comment box's lower edge so its full contents and **Add comment** button remain accessible in smaller windows and with larger text.
 
 Choose **All activity**, **Comments**, or **Changes** to find the history you need. Filtering keeps the existing chronological order. Redundant automatic **Comment added** rows are hidden, while the stored audit history remains intact. Select **Go to comment box** beside the filter to jump to the comment box. Enter your text, then select **Add comment** beside the box to save it. Opening another task resets the filter to All activity.
+
+If you replace the text in the comment box while a comment is saving, the new text stays in the box. Select **Add comment** again to post it as a separate comment.
 
 Timeline filters also work when a task is read only. Reopen or restore the task before adding a new comment.
 

@@ -240,6 +240,8 @@
   let taskEditorLoadGeneration = 0
   let taskSelectionGeneration = 0
   let taskListLoadGeneration = 0
+  let searchFocusGeneration = 0
+  let commentDraftRevision = 0
   let appActivitiesInProgress = 0
   let appIdleTimer = null
   let activeHelpTopic = 'using-okf-todo'
@@ -2669,9 +2671,11 @@
       .val(headerValue)
       .prop('disabled', currentView === 'trash')
       .attr('title', currentView === 'trash' ? 'Trash always includes every list' : null)
-    $('#task-list-owner')
-      .html(concreteOptions)
-      .val(currentTask && currentTask.taskListId ? String(currentTask.taskListId) : '')
+    // A list refresh can finish after the user has chosen a different list in the editor.
+    const owner = $('#task-list-owner')
+    const selected = owner.val()
+    const hasPendingMove = cleanFieldSnapshot && selected !== cleanFieldSnapshot.taskListId && getTaskListById(selected)
+    owner.html(concreteOptions).val(hasPendingMove ? selected : String(currentTask?.taskListId || ''))
     $('#new-task-list-select, #task-list-move-destination').html(concreteOptions)
   }
 
@@ -3754,10 +3758,12 @@
       $('#relationship-type, #relationship-task, #relationship-add-button').prop('disabled', true)
       return
     }
+    const generation = taskEditorLoadGeneration
     const result = await Promise.all([
       sendBridgeMessage('task.relation.list', { taskId }),
       sendBridgeMessage('task.relation.options', { taskId })
     ])
+    if (!isCurrentTaskEditor(taskId, generation)) return
     renderRelationships(result[0])
     $('#relationship-type').html(result[1].relationTypes.map(function (type) {
       return `<option value="${encodeAttribute(type.code)}">${encodeText(type.name)}</option>`
@@ -3822,7 +3828,10 @@
       return
     }
 
-    renderChecklist(await sendBridgeMessage('task.checklist.list', { taskId }))
+    const generation = taskEditorLoadGeneration
+    const items = await sendBridgeMessage('task.checklist.list', { taskId })
+    if (!isCurrentTaskEditor(taskId, generation)) return
+    renderChecklist(items)
     setTaskOwnedControlsEnabled(isTaskEditable(currentTask))
   }
 
@@ -3926,7 +3935,10 @@
       renderAttachments([])
       return
     }
-    renderAttachments(await sendBridgeMessage('task.attachment.list', { taskId }))
+    const generation = taskEditorLoadGeneration
+    const items = await sendBridgeMessage('task.attachment.list', { taskId })
+    if (!isCurrentTaskEditor(taskId, generation)) return
+    renderAttachments(items)
   }
 
   function readFileAsBase64(file) {
@@ -5090,6 +5102,7 @@
   }
 
   function renderEmptyEditor() {
+    taskSelectionGeneration += 1
     currentTask = null
     revealedTaskDetails = false
     $('#task-form').prop('hidden', true)
@@ -5728,9 +5741,7 @@
     positionTaskFilterPopover()
 
     if (shouldFocus) {
-      window.setTimeout(function () {
-        $('#task-type-filter').trigger('focus')
-      }, 0)
+      $('#task-type-filter').trigger('focus')
     }
   }
 
@@ -6707,11 +6718,14 @@
       id: taskId,
       isStarred
     })
-    if (currentTask && currentTask.id === taskId) {
-      refreshCurrentTaskWithoutEditor(task, { skipTaskListRender: true })
+    if (currentTask?.id === taskId) {
+      // Starring persists independently of the fields and body being edited.
+      currentTask.isStarred = task.isStarred
+      currentTask.starredAt = task.starredAt
     }
 
     await loadTasks({ keepSelection: true })
+    if (hasUnsavedChanges()) return
     if (currentTask && currentTask.id === taskId
       && !tasks.some(function (item) { return item.id === taskId })) {
       currentTask = null
@@ -6881,9 +6895,7 @@
   }
 
   function focusTaskRow(taskId) {
-    window.setTimeout(function () {
-      $(`#task-list .task-row[data-task-id="${taskId}"]`).trigger('focus')
-    }, 0)
+    $(`#task-list .task-row[data-task-id="${taskId}"]`).trigger('focus')
   }
 
   function revealTaskRow(taskId, shouldFocus) {
@@ -6893,48 +6905,11 @@
       return false
     }
 
-    const focusRow = shouldFocus !== false
+    // Focus now. Only the scroll calculation needs to wait for layout.
+    if (shouldFocus !== false) taskRow.focus({ preventScroll: true })
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.requestAnimationFrame(function () {
-      const documentScroller = document.scrollingElement
-      const editorPanel = document.querySelector('.task-editor-panel')
-      const workspaceShell = document.querySelector('.workspace-shell')
-      const scrollState = {
-        documentLeft: documentScroller ? documentScroller.scrollLeft : window.scrollX,
-        documentTop: documentScroller ? documentScroller.scrollTop : window.scrollY,
-        editorLeft: editorPanel ? editorPanel.scrollLeft : 0,
-        editorTop: editorPanel ? editorPanel.scrollTop : 0,
-        workspaceLeft: workspaceShell ? workspaceShell.scrollLeft : 0,
-        workspaceTop: workspaceShell ? workspaceShell.scrollTop : 0,
-        taskListLeft: taskList.scrollLeft,
-        taskListTop: taskList.scrollTop
-      }
-
-      if (focusRow) {
-        try {
-          taskRow.focus({ preventScroll: true })
-        } catch {
-          taskRow.focus()
-        }
-      }
-
-      if (documentScroller) {
-        documentScroller.scrollLeft = scrollState.documentLeft
-        documentScroller.scrollTop = scrollState.documentTop
-      } else {
-        window.scrollTo(scrollState.documentLeft, scrollState.documentTop)
-      }
-      if (editorPanel) {
-        editorPanel.scrollLeft = scrollState.editorLeft
-        editorPanel.scrollTop = scrollState.editorTop
-      }
-      if (workspaceShell) {
-        workspaceShell.scrollLeft = scrollState.workspaceLeft
-        workspaceShell.scrollTop = scrollState.workspaceTop
-      }
-      taskList.scrollLeft = scrollState.taskListLeft
-      taskList.scrollTop = scrollState.taskListTop
-
+      if (!taskRow.isConnected) return
       const listBox = taskList.getBoundingClientRect()
       const rowBox = taskRow.getBoundingClientRect()
       const centeredTop = taskList.scrollTop
@@ -6945,7 +6920,7 @@
 
       taskList.scrollTo({
         top: targetTop,
-        left: scrollState.taskListLeft,
+        left: taskList.scrollLeft,
         behavior: reduceMotion ? 'auto' : 'smooth'
       })
     })
@@ -6981,16 +6956,16 @@
   }
 
   function focusTaskList() {
-    window.setTimeout(function () {
-      $('#task-list').trigger('focus')
-    }, 0)
+    $('#task-list').trigger('focus')
   }
 
   function focusTaskSearch() {
+    searchFocusGeneration += 1
     $('#task-search').trigger('focus').trigger('select')
   }
 
   function focusTaskSearchWithKey(key) {
+    searchFocusGeneration += 1
     const search = $('#task-search')
     const currentValue = search.val().toString()
     search.val(currentValue + key).trigger('input')
@@ -7020,6 +6995,7 @@
 
   async function submitTaskSearch() {
     const query = getTaskSearchQuery()
+    const focusGeneration = searchFocusGeneration
     const taskId = taskNumberFromQuery(query)
     if (taskId === null) {
       return selectVisibleTaskByIndex(0)
@@ -7072,7 +7048,7 @@
     } else {
       await renderTaskEditor(task)
     }
-    revealTaskRow(taskId)
+    if (focusGeneration === searchFocusGeneration) revealTaskRow(taskId)
   }
 
   // Follow the displayed group order and skip collapsed rows for both search and arrow keys.
@@ -7102,17 +7078,19 @@
 
   function selectTaskWithUnsavedCheck(taskId) {
     if (currentTask && currentTask.id === taskId) {
+      taskSelectionGeneration += 1
       focusTaskRow(taskId)
       return Promise.resolve()
     }
 
+    const focusGeneration = searchFocusGeneration
     return allowContextSwitch().then(function (isAllowed) {
       if (!isAllowed) {
         return null
       }
 
       return selectTask(taskId).then(function (isSelected) {
-        if (isSelected) {
+        if (isSelected && focusGeneration === searchFocusGeneration) {
           focusTaskRow(taskId)
         }
       })
@@ -7364,18 +7342,23 @@
       return
     }
 
+    const generation = taskEditorLoadGeneration
     const items = await sendBridgeMessage('task.timeline.get', {
       taskId
     })
+    if (!isCurrentTaskEditor(taskId, generation)) return
     renderTimeline(items)
     setTaskOwnedControlsEnabled(isTaskEditable(currentTask))
   }
 
   async function addComment() {
-    if (!currentTask || !currentTask.id || !canMutateCurrentTask()) {
+    if (!currentTask?.id || !canMutateCurrentTask() || $('#comment-add-button').prop('disabled')) {
       return
     }
 
+    const taskId = currentTask.id
+    const generation = taskEditorLoadGeneration
+    const revision = commentDraftRevision
     const commentText = $('#comment-text').val().toString().trim()
     if (!commentText) {
       $('#comment-text').addClass('is-invalid').trigger('focus')
@@ -7385,19 +7368,20 @@
 
     $('#comment-text').removeClass('is-invalid')
     $('#comment-add-button').prop('disabled', true).text('Adding')
-    const wasDirty = isDirty
-
     try {
       const items = await sendBridgeMessage('task.comment.create', {
-        taskId: currentTask.id,
+        taskId,
         commentText
       })
-      $('#comment-text').val('')
+      if (!isCurrentTaskEditor(taskId, generation)) return
+      if (revision === commentDraftRevision) $('#comment-text').val('')
       renderTimeline(items)
       await loadTasks({ keepSelection: true })
-      setStatus(wasDirty ? 'Unsaved changes' : 'Comment added', wasDirty ? 'dirty' : 'saved')
+      if (isCurrentTaskEditor(taskId, generation) && !hasUnsavedChanges()) {
+        setStatus('Comment added', 'saved')
+      }
     } finally {
-      $('#comment-add-button').prop('disabled', false).text('Add comment')
+      $('#comment-add-button').prop('disabled', $('#comment-text').prop('disabled')).text('Add comment')
     }
   }
 
@@ -7858,10 +7842,15 @@
     }
   }
 
+  // Check before rendering each asynchronous result, including when a task was closed and reopened.
+  function isCurrentTaskEditor(taskId, generation) {
+    return generation === taskEditorLoadGeneration && currentTask?.id === taskId
+  }
+
   async function renderTaskEditor(task) {
     const endAppActivity = beginAppActivity()
     // Opening a task directly also replaces any task selection that is still loading.
-    taskSelectionGeneration += 1
+    const selectionGeneration = ++taskSelectionGeneration
     const releaseDirtyTracking = suppressDirtyTracking()
     // Tell assistive technology (and UI tests) that the form is not ready until the
     // editor, relationships, checklist, attachments and timeline have all loaded.
@@ -7872,7 +7861,7 @@
     // An outdated load stops quietly instead of rendering stale data or failing.
     const loadGeneration = ++taskEditorLoadGeneration
     const isOutdated = function () {
-      return loadGeneration !== taskEditorLoadGeneration || currentTask?.id !== task.id
+      return !isCurrentTaskEditor(task.id, loadGeneration)
     }
 
     try {
@@ -7933,6 +7922,7 @@
         setStatus(task.id && !isTaskEditable(task) ? 'Read only' : task.id ? 'Loaded' : 'Draft', 'ready')
       }
       renderTaskList()
+      return selectionGeneration === taskSelectionGeneration
     } catch (error) {
       if (isOutdated()) return
       throw error
@@ -8140,15 +8130,21 @@
     // When tasks are selected quickly, an older response can arrive after a newer one.
     // Only the latest selection opens its task. Returns whether this selection opened it.
     const selectionGeneration = ++taskSelectionGeneration
+    // The user may continue editing after approving a switch, while task.get is in flight.
+    const snapshot = isEditorReady ? createCurrentTaskSnapshot : createCurrentFieldSnapshot
+    const before = snapshot()
     const task = await sendBridgeMessage('task.get', {
       id
     })
     if (selectionGeneration !== taskSelectionGeneration) {
       return false
     }
+    if (!snapshotsMatch(before, snapshot())) {
+      hasUnsavedChanges()
+      return false
+    }
 
-    await renderTaskEditor(task)
-    return true
+    return renderTaskEditor(task)
   }
 
   function saveTask() {
@@ -8193,16 +8189,28 @@
 
     setStatus('Saving', 'ready')
     $('#save-button').prop('disabled', true)
-    const releaseDirtyTracking = suppressDirtyTracking()
+    const submittedFields = createCurrentFieldSnapshot()
+    const submitted = buildTaskSnapshot(submittedFields, payload.body, payload.bodyFormatCode)
+    let generation = taskEditorLoadGeneration
 
     try {
-      const savedTask = await sendBridgeMessage(currentTask.id ? 'task.update' : 'task.create', payload)
-      if (currentTask.id) {
-        refreshCurrentTaskWithoutEditor(savedTask)
+      const savedTask = await sendBridgeMessage(isNewTask ? 'task.create' : 'task.update', payload)
+      if (!isCurrentTaskEditor(payload.id, generation)) return false
+      if (!isNewTask) {
+        if (snapshotsMatch(submitted, createCurrentTaskSnapshot())) {
+          refreshCurrentTaskWithoutEditor(savedTask)
+        } else {
+          // Only the submitted version reached SQLite. Keep any later edits in the form.
+          currentTask = savedTask
+          cleanFieldSnapshot = submittedFields
+          cleanTaskSnapshot = submitted
+        }
         await loadTimeline(savedTask.id)
       } else {
         await renderTaskEditor(savedTask)
+        generation = taskEditorLoadGeneration
       }
+      if (!isCurrentTaskEditor(savedTask.id, generation)) return false
 
       if (isNewTask) {
         selectViewForTask(savedTask)
@@ -8229,21 +8237,21 @@
       }
 
       await loadTaskLists({ keepCurrentScope: true })
+      if (!isCurrentTaskEditor(savedTask.id, generation)) return false
       await loadTasks({
         keepSelection: true,
         revealTaskId: switchedOperationalView ? savedTask.id : null,
         focusRevealRow: false
       })
-      isDirty = false
+      // A caller waiting to switch tasks must also leave newer changes open.
+      if (!isCurrentTaskEditor(savedTask.id, generation) || hasUnsavedChanges()) return false
       window.Editor.markClean()
-      $('#save-button').prop('disabled', false)
       setStatus('Saved', 'saved')
       return true
-    } catch (error) {
-      $('#save-button').prop('disabled', false)
-      throw error
     } finally {
-      releaseDirtyTracking()
+      if (generation === taskEditorLoadGeneration && currentTask) {
+        $('#save-button').prop('disabled', !isTaskEditable(currentTask))
+      }
     }
   }
 
@@ -10200,6 +10208,7 @@
       })
     })
     $('#comment-text').on('input', function () {
+      commentDraftRevision += 1
       $(this).removeClass('is-invalid')
     })
     $('#comment-text').on('keydown', function (event) {

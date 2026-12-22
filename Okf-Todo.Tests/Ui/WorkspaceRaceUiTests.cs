@@ -1,0 +1,264 @@
+using Microsoft.Playwright;
+
+namespace Okf_Todo.UiTests;
+
+public sealed partial class NewTaskDialogUiTests
+{
+    // Delay one real bridge response after the service has handled it. Other requests can finish normally.
+    private static Task HoldNextReplyAsync(IPage page, string type) =>
+        page.EvaluateAsync("""
+            type => {
+              delete window.releaseReply
+              const send = window.fetch
+              window.fetch = async (...args) => {
+                if (args[0] !== '/__ui-test/bridge' || JSON.parse(args[1].body).type !== type)
+                  return send(...args)
+                window.fetch = send
+                const response = await send(...args)
+                await new Promise(resolve => { window.releaseReply = resolve })
+                return response
+              }
+            }
+            """, type);
+
+    private static Task WaitForHeldReplyAsync(IPage page) =>
+        page.WaitForFunctionAsync("() => typeof window.releaseReply === 'function'");
+
+    private static async Task ReleaseReplyAsync(IPage page)
+    {
+        await page.EvaluateAsync("() => window.releaseReply()");
+        await WaitForAppIdleAsync(page);
+    }
+
+    [Theory]
+    [InlineData("task.update")]
+    [InlineData("task.star.set")]
+    public async Task WorkspaceRace_SaveAndStarKeepLaterEditsDirty(string action)
+    {
+        await RunWorkspaceTestAsync("save-race", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            var title = page.Locator("#task-title");
+            if (action == "task.update") await title.FillAsync("First save");
+            await HoldNextReplyAsync(page, action);
+            await page.Keyboard.PressAsync(action == "task.update" ? "F8" : "F4");
+            await WaitForHeldReplyAsync(page);
+            await title.FillAsync("Later edit");
+            Assert.Equal("Later edit", await title.InputValueAsync());
+            await ReleaseReplyAsync(page);
+            var saved = await fixture.ReadTaskEvidenceAsync(action == "task.update" ? "First save" : "Original");
+            Assert.Equal("Later edit", await title.InputValueAsync());
+            Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
+            await page.Keyboard.PressAsync("F2");
+            await page.Locator("#unsaved-cancel-button").ClickAsync();
+            await page.Keyboard.PressAsync("F8");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal(saved.TaskId, (await fixture.ReadTaskEvidenceAsync("Later edit")).TaskId);
+        });
+    }
+
+    [Theory]
+    [InlineData("task.update")]
+    [InlineData("taskList.list")]
+    public async Task WorkspaceRace_SaveKeepsBodyAndListEditsUntilNextSave(string message)
+    {
+        await RunWorkspaceTestAsync("save-body-race", prepare: CreateSupportListAsync, test: async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            await page.Locator("#task-title").FillAsync("First save");
+            await HoldNextReplyAsync(page, message);
+            await page.Keyboard.PressAsync("F8");
+            await WaitForHeldReplyAsync(page);
+            await page.Locator("#task-list-owner").SelectOptionAsync(new SelectOptionValue { Label = SupportListName });
+            await FocusEditorAsync(page);
+            await page.Keyboard.TypeAsync("Later body");
+            await ReleaseReplyAsync(page);
+            Assert.Equal(SupportListName, await page.Locator("#task-list-owner option:checked").TextContentAsync());
+            Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
+            Assert.DoesNotContain("Later body", await fixture.ReadTaskBodyAsync("First save"));
+            await page.Keyboard.PressAsync("F8");
+            await WaitForAppIdleAsync(page);
+            await WaitForListScopeAndTaskAsync(page, SupportListName, "First save");
+            Assert.Contains("Later body", await fixture.ReadTaskBodyAsync("First save"));
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_EditingCancelsPendingRowSelection()
+    {
+        await RunWorkspaceTestAsync("selection-race", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "One");
+            await CreateTaskThroughDialogAsync(page, "Two");
+            await HoldNextReplyAsync(page, "task.get");
+            await TaskRowShell(page, "One").Locator(".task-row").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await page.Locator("#task-title").FillAsync("Later edit");
+            await ReleaseReplyAsync(page);
+            Assert.Equal("Later edit", await page.Locator("#task-title").InputValueAsync());
+            Assert.Equal("Two", await page.Locator(".task-row.is-selected .task-row-title").InnerTextAsync());
+            await TaskRowShell(page, "One").Locator(".task-row").ClickAsync();
+            await page.Locator("#unsaved-discard-button").ClickAsync();
+            await WaitForFocusedTaskAsync(page, "One");
+        });
+    }
+
+    [Theory]
+    [InlineData("task.attachment.list")]
+    [InlineData("task.checklist.list")]
+    [InlineData("task.timeline.get")]
+    [InlineData("task.relation.options")]
+    public async Task WorkspaceRace_OlderResponsesCannotReplaceOpenTaskDetails(string message)
+    {
+        await RunWorkspaceTestAsync("details-race", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Alpha");
+            await CreateTaskThroughDialogAsync(page, "Beta");
+            await CreateTaskThroughDialogAsync(page, "Gamma");
+            foreach (var name in new[] { "Alpha", "Beta" })
+            {
+                var id = (await fixture.ReadTaskEvidenceAsync(name)).TaskId;
+                await fixture.SendBridgeAsync("task.checklist.create", new { taskId = id, text = "Item " + name });
+                await fixture.SendBridgeAsync("task.comment.create", new { taskId = id, commentText = "Comment " + name });
+                await fixture.SendBridgeAsync("task.attachment.create", new
+                {
+                    taskId = id, fileName = name + ".txt", contentType = "text/plain",
+                    base64Data = "SGVsbG8=", description = (string?)null
+                });
+            }
+            await HoldNextReplyAsync(page, message);
+            await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await TaskRowShell(page, "Beta").Locator(".task-row").ClickAsync();
+            await page.WaitForFunctionAsync("""
+                () => document.querySelector('#timeline-list').innerText.includes('Comment Beta')
+                   && document.querySelector('.checklist-text')?.value === 'Item Beta'
+                """);
+            await ReleaseReplyAsync(page);
+            Assert.Equal("Beta", await page.Locator("#task-title").InputValueAsync());
+            Assert.Equal("Item Beta", await page.Locator(".checklist-text").InputValueAsync());
+            Assert.Contains("Comment Beta", await page.Locator("#timeline-list").InnerTextAsync());
+            Assert.Equal("Beta.txt", await page.Locator(".attachment-name").InnerTextAsync());
+            Assert.Contains("Alpha", await page.Locator("#relationship-task").TextContentAsync());
+            Assert.DoesNotContain("Beta", await page.Locator("#relationship-task").TextContentAsync());
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_ReopeningSameTaskRejectsOldTimeline()
+    {
+        await RunWorkspaceTestAsync("reopen-race", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Alpha");
+            await CreateTaskThroughDialogAsync(page, "Beta");
+            var id = (await fixture.ReadTaskEvidenceAsync("Alpha")).TaskId;
+            await HoldNextReplyAsync(page, "task.timeline.get");
+            await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await fixture.SendBridgeAsync("task.comment.create", new { taskId = id, commentText = "New entry" });
+            await TaskRowShell(page, "Beta").Locator(".task-row").ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#task-title').value === 'Beta'");
+            await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
+            await page.Locator("#timeline-list").Filter(new() { HasText = "New entry" }).WaitForAsync();
+            await ReleaseReplyAsync(page);
+            Assert.Contains("New entry", await page.Locator("#timeline-list").InnerTextAsync());
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_F3DuringTaskLoadKeepsSearchFocus()
+    {
+        await RunWorkspaceTestAsync("pending-focus-race", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Alpha");
+            await CreateTaskThroughDialogAsync(page, "Beta");
+            await HoldNextReplyAsync(page, "task.get");
+            await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await page.Keyboard.PressAsync("F3");
+            await ReleaseReplyAsync(page);
+            Assert.Equal("task-search", await page.EvaluateAsync<string>("document.activeElement.id"));
+        });
+    }
+
+    [Theory]
+    [InlineData("row")]
+    [InlineData("escape")]
+    [InlineData("filter")]
+    [InlineData("empty")]
+    public async Task WorkspaceRace_F3KeepsFocusAfterEarlierKeyboardActions(string action)
+    {
+        await RunWorkspaceTestAsync("focus-race", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            if (action != "empty") await CreateTaskThroughDialogAsync(page, "Alpha");
+            var focus = await page.EvaluateAsync<string>("""
+                async action => {
+                  const search = document.querySelector('#task-search')
+                  const key = name => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+                    key: name, bubbles: true, cancelable: true
+                  }))
+                  if (action === 'filter') document.querySelector('#task-filter-button').click()
+                  else {
+                    search.focus()
+                    search.value = 'Alpha'
+                    search.dispatchEvent(new Event('input',{bubbles:true}))
+                    key(action === 'row' ? 'ArrowDown' : 'Escape')
+                  }
+                  await Promise.resolve()
+                  key('F3')
+                  if (document.activeElement !== search) throw Error('Search did not get focus')
+                  await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)))
+                  return document.activeElement.id || document.activeElement.className
+                }
+                """, action);
+            Assert.Equal("task-search", focus);
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_PostingCommentPreservesNextDraft()
+    {
+        await RunWorkspaceTestAsync("comment-race", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            var comment = page.Locator("#comment-text");
+            await comment.FillAsync("Sent comment");
+            await HoldNextReplyAsync(page, "task.comment.create");
+            await comment.PressAsync("Control+Enter");
+            await WaitForHeldReplyAsync(page);
+            await comment.FillAsync("Next comment");
+            await ReleaseReplyAsync(page);
+            Assert.Contains("Sent comment", await page.Locator("#timeline-list").InnerTextAsync());
+            Assert.Equal("Next comment", await comment.InputValueAsync());
+            await comment.PressAsync("Control+Enter");
+            await WaitForAppIdleAsync(page);
+            Assert.Empty(await comment.InputValueAsync());
+            Assert.Contains("Next comment", await page.Locator("#timeline-list").InnerTextAsync());
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_ReselectingOpenTaskCancelsPendingSelection()
+    {
+        await RunWorkspaceTestAsync("back-race", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Alpha");
+            await CreateTaskThroughDialogAsync(page, "Beta");
+            await HoldNextReplyAsync(page, "task.get");
+            await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await TaskRowShell(page, "Beta").Locator(".task-row").ClickAsync();
+            await ReleaseReplyAsync(page);
+            Assert.Equal("Beta", await page.Locator("#task-title").InputValueAsync());
+        });
+    }
+}
