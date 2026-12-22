@@ -25,6 +25,9 @@ next desktop release. Press **F3**, type `#123` and press **Enter** to open
 task 123 across lists and views. For a text search, press **↓** or **Enter**
 to open the first visible match. Press **↑** on the first task to return
 to search. **Esc** clears the search and keeps the selected task in view.
+Press **F5** to find a list by name and **Ctrl+Tab** to return to the
+previous list with its search, filters and selected task.
+Press **Shift+F1** to find a keyboard shortcut by action or key.
 
 ## Official pages
 

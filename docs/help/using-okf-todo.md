@@ -47,22 +47,71 @@ Select a link to jump to that part of this guide. Keyboard users can Tab to a li
 
 ## Hotkey map
 
-The primary workspace actions use function keys so they remain available without conflicting with editor shortcuts:
+Press **Shift+F1** or select the keyboard icon beside **Help** to open **Keyboard shortcuts**. Type an action or key, such as `list` or `F8`, to narrow the results. Press **Esc** to return to your work.
 
-| Key | Available from | Action |
-| --- | --- | --- |
-| **F1** | Main workspace and body editors | Open Help. |
-| **F2** | Main workspace and body editors | Open the New task dialog. |
-| **F3** | Main workspace and body editors | Focus and select task search. |
-| **↓** | **Search tasks** | Move focus to the first visible match and open it. |
-| **↑** | First visible task in the queue | Return to **Search tasks** and select the search text. |
-| **Enter** | **Search tasks** | Open the first visible match or jump to a task by number, such as `#123`. |
-| **Esc** | **Search tasks** or the filtered task queue | Clear the search and return keyboard focus to the selected task. |
-| **F4** | Main workspace and body editors | Star or unstar the current task (or the menu's target task while a task's `…` menu is open), outside **Trash**. |
-| **F6** | Main workspace and body editors | Enter selection mode with the current task selected (or the menu's target task while a task's `…` menu is open). Press **F6** again (or **Escape**) to exit selection mode. |
-| **F7** | Main workspace and body editors | Open (or close) the selected task's `…` action menu. (**Shift+F10** or the Windows **Menu** key also opens it when a task row has focus.) |
-| **F8** | Everywhere a Save action is available | Activate the visible enabled **Save**, **Save changes**, or **Create task** button. This includes the current task, New task, unsaved-changes confirmation, lookup editor, tag editor, and task-list details. |
-| **F9** | Main workspace and body editors | Complete the current task when **Complete** is available (or the menu's target task while a task's `…` menu is open). |
+### Task actions
+
+| Action | Keys |
+| --- | --- |
+| New task | **F2** |
+| Star or unstar a task | **F4** |
+| Toggle selection mode | **F6** |
+| Open or close the task menu | **F7** |
+| Save changes or create a task | **F8** |
+| Complete, reopen or restore a task | **F9** |
+
+### Task search
+
+| Action | Keys |
+| --- | --- |
+| Focus search and select the text | **F3** |
+| Start searching from the queue | **Type** |
+| Open the first match | **↓** or **Enter** |
+| Jump to a task by number | **#123** then **Enter** |
+| Return to search from the first task | **↑** |
+| Clear search and focus the queue | **Esc** |
+
+### List navigation
+
+| Action | Keys |
+| --- | --- |
+| Search lists | **F5** |
+| Return to the previous list | **Ctrl** + **Tab** |
+| Highlight a list | **↑** or **↓** |
+| Open the highlighted list | **Enter** |
+| Cancel the switch | **Esc** |
+
+### Queue and menus
+
+| Action | Keys |
+| --- | --- |
+| Previous or next task | **↑** or **↓** |
+| First or last visible task | **Home** or **End** |
+| Open a row's menu | **Shift** + **F10** or **Menu** |
+| Choose a menu action | **↑** or **↓** then **Enter** |
+| Close a menu or exit selection mode | **Esc** |
+
+### Task details
+
+| Action | Keys |
+| --- | --- |
+| Add a checklist item | **Enter** |
+| Add a comment | **Ctrl** + **Enter** |
+| Resize the queue at the divider | **←** or **→** |
+| Resize the stacked queue at the divider | **↑** or **↓** |
+| Adjust editor height at the resize bar | **↑** or **↓** |
+
+### Help and dialogs
+
+| Action | Keys |
+| --- | --- |
+| Keyboard shortcuts | **Shift** + **F1** |
+| Open Help | **F1** |
+| Next control | **Tab** |
+| Previous control | **Shift** + **Tab** |
+| Close a dialog | **Esc** |
+
+The function keys work from the workspace and both body editors. When a task's menu is open, **F4**, **F6** and **F9** act on that task when the corresponding action is available. **F8** activates the visible **Save**, **Save changes** or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
 
 Except for **F8 Save**, function-key shortcuts do not run while an application dialog is open. Holding a key down does not repeat an action. **Ctrl+K** remains available to the editors and is not an OKF Todo shortcut.
 
@@ -112,7 +161,11 @@ Use lists for durable areas of responsibility, projects, customers, or contexts�
 
 ### Switch lists
 
-Choose a concrete list in the header to work only with that list. OKF Todo remembers the selected scope.
+Choose a list in the header or press **F5** to open **Switch lists**. Type part of a name in **Search lists** or use **↑** and **↓** to highlight a list. A check mark identifies the current list. Press **Enter** to switch and focus the task queue, or **Esc** to return without switching.
+
+Press **Ctrl+Tab** to return to the previous list. For example, switch from **Support** to **Internal improvements** with **F5**, then press **Ctrl+Tab** each time you want to move between them. If you haven't switched lists yet, **Ctrl+Tab** opens **Switch lists**. Both shortcuts work while you edit a task and follow your **Unsaved changes** preference.
+
+During this session, OKF Todo remembers each list's view, search, filters, selected task and scroll position. A list you haven't visited opens in **Active** with an empty search and no filters. If the previous task is no longer visible, the first visible result opens instead. After a restart, OKF Todo remembers which list you chose. **Trash** always covers every list, so leave **Trash** before switching lists.
 
 Choose **All lists** when you need a cross-list overview. Task rows then show a subtle list-name pill, and text search can also match list names.
 

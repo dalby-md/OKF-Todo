@@ -210,6 +210,21 @@ public sealed partial class NewTaskDialogUiTests
             await DismissFirstRunPromptAsync(page);
 
             await CreateTaskThroughDialogAsync(page, "Photino anchor task");
+            await FocusEditorAsync(page);
+            await page.Keyboard.PressAsync("Shift+F1");
+            await page.Locator("#shortcuts-groups kbd").First.WaitForAsync();
+            await page.Keyboard.PressAsync("Escape");
+            await WaitForEditorFocusAsync(page);
+            await page.Keyboard.PressAsync("F5");
+            await page.Locator("#list-picker-query").WaitForAsync();
+            await page.Keyboard.TypeAsync("All lists");
+            await page.Keyboard.PressAsync("Enter");
+            await WaitForListScopeAndTaskAsync(page, "All lists", "Photino anchor task");
+            await WaitForFocusedTaskAsync(page, "Photino anchor task");
+            await FocusEditorAsync(page);
+            await page.Keyboard.PressAsync("Control+Tab");
+            await WaitForListScopeAndTaskAsync(page, "Default list", "Photino anchor task");
+            await WaitForFocusedTaskAsync(page, "Photino anchor task");
             await CreateTaskThroughDialogAsync(page, "Photino live task");
             await page.Locator(".tox-tinymce").WaitForAsync();
 

@@ -521,6 +521,7 @@ Scope:
 - Guarantee at least one list at startup and before task creation.
 - Centralize explicit, task-context, named-default, manual-order, and zero-list resolution for desktop commands, MCP, and documented OKF-guided writes.
 - Add the responsive header list switcher, synthetic **All lists**, list manager, first task metadata field, global list pills/search, scoped queries, list-aware creation, bulk move with Undo, Trash restrictions, and cross-list relationship navigation.
+- Support **F5** for list search and **Ctrl+Tab** for the previous list. Remember each queue position in memory. These desktop navigation shortcuts and focus changes have no headless state to expose through MCP. Assistants can already use `task_list_lists` and `task_list` to choose a list and read its tasks.
 - Add MCP list discovery, explicit/inferred task creation assignment, and task moves. The original exclusion of list administration was superseded by [Milestone 19](#milestone-19--broad-mcp-task-interface), which exposes safe list creation, rename, reorder, and deletion.
 - Record every list move in the task Timeline.
 

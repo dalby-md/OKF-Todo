@@ -172,6 +172,9 @@
   let lookups = null
   let taskLists = []
   let activeTaskListId = null
+  const taskListPositions = new Map()
+  let previousTaskListScope = null
+  let switchingTaskList = false
   let selectedTaskListManagerId = null
   let isTaskListManagerCreating = false
   let tasks = []
@@ -1252,6 +1255,11 @@
   }
 
   function renderShell() {
+    const keyboardIcon = `<svg class="keyboard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <rect x="1.5" y="5" width="21" height="14" rx="2.5"></rect>
+      <path d="M5 9h.25 M8.5 9h.25 M12 9h.25 M15.5 9h.25 M19 9h.25 M5 12h.25 M8.5 12h.25 M12 12h.25 M15.5 12h.25 M19 12h.25 M8 15.3h8"></path>
+    </svg>`
     $('#app').html(`
       <main class="app-shell">
         <header class="app-topbar">
@@ -1273,6 +1281,8 @@
                 <select id="task-list-switcher" aria-label="Active task list"></select>
               </span>
             </label>
+            <button type="button" id="list-picker-button" aria-label="Switch lists" aria-haspopup="dialog"
+              aria-keyshortcuts="F5 Control+Tab" title="Switch lists (F5) · Previous list (Ctrl+Tab)">F5</button>
             <span class="task-list-switcher-divider" aria-hidden="true"></span>
             <button id="manage-task-lists-button" class="secondary-button manage-task-lists-button" type="button" aria-label="Manage lists" title="Manage lists">
               <span class="fluent-icon" aria-hidden="true">&#xE713;</span>
@@ -1281,6 +1291,8 @@
           </div>
           <div class="app-actions" aria-label="Task actions">
             <span id="save-status" class="save-status is-ready" role="status">Ready</span>
+            <button id="shortcuts-button" class="icon-button setup-button" type="button" aria-label="Keyboard shortcuts"
+              aria-keyshortcuts="Shift+F1" aria-haspopup="dialog" title="Keyboard shortcuts (Shift+F1)">${keyboardIcon}</button>
             <button id="help-button" class="icon-button setup-button" type="button" aria-label="Help" aria-keyshortcuts="F1" title="Help (F1)">
               <span class="fluent-icon" aria-hidden="true">&#xE897;</span>
               <span>Help</span>
@@ -1651,6 +1663,19 @@
           </section>
         </div>
 
+        <div id="list-picker-overlay" class="modal-overlay" hidden>
+          <section class="list-picker" role="dialog" aria-modal="true" aria-label="Switch lists">
+            <div class="list-picker-search">
+              <span class="fluent-icon" aria-hidden="true">&#xE721;</span>
+              <input id="list-picker-query" type="text" autocomplete="off" placeholder="Search lists" aria-label="Search lists"
+                role="combobox" aria-controls="list-picker-options" aria-expanded="true" aria-autocomplete="list">
+              <button type="button" id="list-picker-cancel" aria-label="Cancel" title="Cancel (Esc)">Esc</button>
+            </div>
+            <div id="list-picker-options" role="listbox" aria-label="Task lists"></div>
+            <div id="list-picker-empty" role="status" hidden>No matching lists</div>
+          </section>
+        </div>
+
         <div id="first-run-overlay" class="modal-overlay first-run-overlay" hidden>
           <section
             class="settings-dialog first-run-dialog"
@@ -1690,6 +1715,23 @@
               </p>
               <button id="first-run-skip-button" class="first-run-skip-action" type="button">Skip</button>
             </footer>
+          </section>
+        </div>
+
+        <div id="shortcuts-overlay" class="modal-overlay" hidden>
+          <section class="shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+            <header class="shortcuts-header">
+              <h2 id="shortcuts-title">${keyboardIcon} Keyboard shortcuts</h2>
+              <label class="shortcuts-search">
+                <span class="fluent-icon" aria-hidden="true">&#xE721;</span>
+                <input id="shortcuts-query" type="search" placeholder="Find an action or key" aria-label="Find an action or key" autocomplete="off">
+              </label>
+              <button id="shortcuts-close" type="button" aria-label="Close keyboard shortcuts" title="Close (Esc)">Esc</button>
+            </header>
+            <div id="shortcuts-body" tabindex="0" role="region" aria-label="Shortcut groups">
+              <div id="shortcuts-groups"></div>
+              <p id="shortcuts-status" role="status" hidden></p>
+            </div>
           </section>
         </div>
 
@@ -2619,10 +2661,9 @@
     const concreteOptions = taskLists.map(function (taskList) {
       return `<option value="${taskList.id}">${encodeText(taskList.name)}</option>`
     }).join('')
-    const headerValue = currentView === 'trash'
-      ? allTaskListsScope
-      : (activeTaskListId == null ? allTaskListsScope : String(activeTaskListId))
+    const headerValue = currentView === 'trash' ? allTaskListsScope : currentTaskListScope()
 
+    $('#list-picker-button').prop('disabled', currentView === 'trash')
     $('#task-list-switcher')
       .html(`<option value="${allTaskListsScope}">All lists</option>${concreteOptions}`)
       .val(headerValue)
@@ -2660,6 +2701,13 @@
       throw new Error('OKF Todo could not create a task list.')
     }
 
+    for (const scope of taskListPositions.keys()) {
+      if (scope !== allTaskListsScope && !getTaskListById(scope)) {
+        taskListPositions.delete(scope)
+        if (previousTaskListScope === scope) previousTaskListScope = null
+      }
+    }
+
     const keepCurrentScope = options && options.keepCurrentScope
     if (!keepCurrentScope || (activeTaskListId != null && !getTaskListById(activeTaskListId))) {
       resolveTaskListScopeFromPreference()
@@ -2669,26 +2717,148 @@
     return taskLists
   }
 
-  function activateTaskListScope(value) {
-    return trackAppActivity(async function () {
-      const targetId = value === allTaskListsScope ? null : Number(value)
-      if (targetId != null && !getTaskListById(targetId)) {
-        throw new Error('The selected task list no longer exists.')
-      }
-      if (targetId === activeTaskListId) {
-        renderTaskListOptions()
-        return
-      }
+  function currentTaskListScope() {
+    return activeTaskListId == null ? allTaskListsScope : String(activeTaskListId)
+  }
 
-      activeTaskListId = targetId
-      layoutPreference.taskListScope = targetId == null ? allTaskListsScope : String(targetId)
-      clearTaskTransitionReveal(false)
-      closeTaskActionMenu()
-      exitTaskSelectionMode()
-      renderTaskListOptions()
-      await saveLayoutPreference()
-      await loadTasks({ selectFirst: true })
+  function changeTaskListScope(targetId) {
+    if (targetId === activeTaskListId) return
+    if (currentView !== 'trash') {
+      previousTaskListScope = currentTaskListScope()
+      taskListPositions.set(previousTaskListScope, {
+        view: currentView,
+        taskId: currentTask?.id,
+        search: $('#task-search').val(),
+        tags: getSelectedTaskTagFilterValues(),
+        type: $('#task-type-filter').val(),
+        status: $('#task-status-filter').val(),
+        priority: $('#task-priority-filter').val(),
+        finishedExpanded: starredFinishedExpanded,
+        scrollTop: $('#task-list').scrollTop()
+      })
+    }
+    activeTaskListId = targetId
+    layoutPreference.taskListScope = currentTaskListScope()
+  }
+
+  function restoreListFilters(position) {
+    currentView = position?.view || 'active'
+    starredFinishedExpanded = !!position?.finishedExpanded
+    $('#task-search').val(position?.search || '')
+    $('#task-tag-filter').val(position?.tags || []).trigger('change.select2')
+    $('#task-type-filter').val(position?.type || '')
+    $('#task-status-filter').val(position?.status || '')
+    $('#task-priority-filter').val(position?.priority || '')
+  }
+
+  function activateTaskListScope(value) {
+    if (switchingTaskList || currentView === 'trash') return
+    if (value === currentTaskListScope()) {
+      if (!currentTask || !revealTaskRow(currentTask.id)) focusTaskList()
+      return
+    }
+
+    switchingTaskList = true
+    return trackAppActivity(async function () {
+      try {
+        const targetId = value === allTaskListsScope ? null : Number(value)
+        if (targetId != null && !getTaskListById(targetId)) {
+          throw new Error('The selected task list no longer exists.')
+        }
+        if (!await allowContextSwitch()) return
+        const position = taskListPositions.get(value) || {}
+        changeTaskListScope(targetId)
+        clearTaskTransitionReveal(false)
+        closeTaskActionMenu()
+        exitTaskSelectionMode()
+        setTaskFilterPopoverOpen(false, false)
+        restoreListFilters(position)
+        renderTaskListOptions()
+        await saveLayoutPreference()
+        await loadTasks({ listPosition: position })
+      } catch (error) {
+        setStatus(getErrorMessage(error, 'Could not switch list'), 'error')
+      } finally {
+        $('#task-list-switcher').val(currentTaskListScope())
+        switchingTaskList = false
+      }
     })
+  }
+
+  function positionListPicker() {
+    if ($('#list-picker-overlay').prop('hidden')) return
+    const anchor = document.querySelector('.task-list-switcher-group').getBoundingClientRect()
+    const width = Math.min(Math.max(320, anchor.width), window.innerWidth - 24)
+    const left = Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12))
+    const top = Math.max(12, Math.min(anchor.bottom + 6, window.innerHeight - 200))
+    $('.list-picker').css({ left, top, width, maxHeight: window.innerHeight - top - 12 })
+  }
+
+  function highlightListOption(option) {
+    $('#list-picker-options [aria-selected="true"]').attr('aria-selected', 'false')
+    if (!option) {
+      $('#list-picker-query').removeAttr('aria-activedescendant')
+      return
+    }
+    option.setAttribute('aria-selected', 'true')
+    $('#list-picker-query').attr('aria-activedescendant', option.id)
+    option.scrollIntoView({ block: 'nearest' })
+  }
+
+  function renderListPicker() {
+    const query = $('#list-picker-query').val().trim().toLocaleLowerCase()
+    const options = Array.from(document.getElementById('task-list-switcher').options)
+      .filter(option => option.text.toLocaleLowerCase().includes(query))
+    const active = currentTaskListScope()
+    $('#list-picker-options').html(options.map(function (option) {
+      const current = option.value === active
+      return `
+        <div role="option" id="list-option-${option.value}" data-scope="${option.value}"
+            aria-selected="false"${current ? ' aria-current="true"' : ''}>
+          <span class="fluent-icon" aria-hidden="true">${current ? '&#xE73E;' : ''}</span>
+          <span class="list-picker-name">${encodeText(option.text)}</span>
+          ${option.value === previousTaskListScope ? '<kbd>Ctrl+Tab</kbd>' : ''}
+        </div>`
+    }).join(''))
+    $('#list-picker-empty').prop('hidden', options.length > 0)
+    const highlighted = query
+      ? options.find(option => option.text.toLocaleLowerCase() === query) || options[0]
+      : options.find(option => option.value === active)
+    highlightListOption(highlighted && document.getElementById('list-option-' + highlighted.value))
+  }
+
+  function openListPicker() {
+    if (switchingTaskList || currentView === 'trash' || !taskLists.length || isApplicationModalOpen()) return
+    setTaskFilterPopoverOpen(false, false)
+    setTaskViewOverflowMenuOpen(false, false)
+    $('#list-picker-query').val('')
+    $('#list-picker-overlay').prop('hidden', false)
+    positionListPicker()
+    renderListPicker()
+  }
+
+  function closeListPicker() {
+    $('#list-picker-overlay').prop('hidden', true)
+  }
+
+  function chooseListOption(option) {
+    if (!option) return
+    closeListPicker()
+    // Let modal focus return before the unsaved-changes dialog can open.
+    queueMicrotask(() => activateTaskListScope(option.dataset.scope))
+  }
+
+  function handleListPickerKey(event) {
+    if (event.originalEvent?.isComposing) return
+    const selected = document.querySelector('#list-picker-options [aria-selected="true"]')
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (!event.repeat) chooseListOption(selected)
+    } else if (selected && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault()
+      const next = event.key === 'ArrowDown' ? selected.nextElementSibling : selected.previousElementSibling
+      if (next) highlightListOption(next)
+    }
   }
 
   function renderTaskListManager() {
@@ -3004,8 +3174,7 @@
       && currentTask.id === taskIds[0]
       && activeTaskListId != null
     if (shouldFollowMovedTask) {
-      activeTaskListId = destinationListId
-      layoutPreference.taskListScope = String(destinationListId)
+      changeTaskListScope(destinationListId)
       await saveLayoutPreference()
     }
     closeTaskListMoveDialog()
@@ -3533,8 +3702,7 @@
       && moveToUndo.items.find(function (item) { return item.taskId === currentTask.id })
     await sendBridgeMessage('taskList.undoMove', { items: moveToUndo.items })
     if (currentTaskMove && activeTaskListId != null) {
-      activeTaskListId = currentTaskMove.originalListId
-      layoutPreference.taskListScope = String(currentTaskMove.originalListId)
+      changeTaskListScope(currentTaskMove.originalListId)
       await saveLayoutPreference()
     }
     dismissTrashUndo()
@@ -6990,8 +7158,7 @@
 
   async function loadTaskDestination(task) {
     if (!task.deletedAt && activeTaskListId != null && task.taskListId !== activeTaskListId) {
-      activeTaskListId = task.taskListId
-      layoutPreference.taskListScope = String(task.taskListId)
+      changeTaskListScope(task.taskListId)
       await saveLayoutPreference()
     }
     selectViewForTask(task)
@@ -7929,24 +8096,36 @@
       }
     }
 
-    if (selectFirst) {
-      if (tasks.length > 0) {
-        const firstVisibleTask = getVisibleTasks()[0]
-        if (!firstVisibleTask) {
-          renderEmptyEditor()
-          focusTaskList()
-          return null
-        }
+    if (selectFirst || options?.listPosition) {
+      const position = options.listPosition
+      const rows = $('#task-list .task-row:visible')
+      const target = position?.taskId
+        ? rows.filter(`[data-task-id="${position.taskId}"]`)[0] || rows[0]
+        : rows[0]
+      if (!target) {
+        renderEmptyEditor()
+        focusTaskList()
+        return null
+      }
 
-        if (await selectTask(firstVisibleTask.id)) {
-          focusTaskRow(firstVisibleTask.id)
-        }
+      const id = Number(target.dataset.taskId)
+      if (!await selectTask(id) || isOutdated() || currentTask?.id !== id) return null
+      if (!position) {
+        focusTaskRow(id)
         return currentTask
       }
 
-      renderEmptyEditor()
-      focusTaskList()
-      return null
+      // Loading the editor rebuilds the queue. Focus the new row without losing the saved scroll offset.
+      const queue = document.getElementById('task-list')
+      const row = queue.querySelector('.task-row.is-selected')
+      queue.scrollTop = position.scrollTop || 0
+      if (row) {
+        row.focus({ preventScroll: true })
+        row.scrollIntoView({ block: 'nearest' })
+      } else {
+        focusTaskList()
+      }
+      return currentTask
     }
 
     renderTaskList()
@@ -8045,8 +8224,7 @@
       }
 
       if (!wasGlobalScope && previousTaskListId !== savedTask.taskListId) {
-        activeTaskListId = savedTask.taskListId
-        layoutPreference.taskListScope = String(savedTask.taskListId)
+        changeTaskListScope(savedTask.taskListId)
         await saveLayoutPreference()
       }
 
@@ -8281,11 +8459,7 @@
     return true
   }
 
-  function renderHelpDocument(topic, html, targetAnchor) {
-    if (topic !== activeHelpTopic) {
-      return
-    }
-
+  function createHelpArticle(html) {
     const article = document.createElement('article')
     article.className = 'help-document'
     article.innerHTML = html
@@ -8297,7 +8471,15 @@
       heading.id = count ? `${base}-${count}` : base
       heading.tabIndex = -1
     })
+    return article
+  }
 
+  function renderHelpDocument(topic, html, targetAnchor) {
+    if (topic !== activeHelpTopic) {
+      return
+    }
+
+    const article = createHelpArticle(html)
     article.querySelectorAll('a[href]').forEach(function (link) {
       const href = link.getAttribute('href') || ''
       const linkedTopic = href.includes('using-okf-todo.md')
@@ -8390,6 +8572,17 @@
     }
   }
 
+  async function getHelpHtml(topic, forceReload = false) {
+    if (!forceReload && helpDocumentCache.has(topic)) return helpDocumentCache.get(topic)
+
+    const response = await window.fetch(`${helpTopics[topic]}?v=${Date.now()}`, { cache: 'no-store' })
+    if (!response.ok) throw new Error(`Help request failed with status ${response.status}.`)
+    const markdown = await prepareHelpMarkdown(topic, await response.text())
+    const html = await window.Editor.renderMarkdown(markdown)
+    helpDocumentCache.set(topic, html)
+    return html
+  }
+
   async function loadHelpTopic(topic, forceReload, targetAnchor) {
     if (!Object.prototype.hasOwnProperty.call(helpTopics, topic)) {
       return
@@ -8403,24 +8596,10 @@
       .addClass('is-active')
       .attr('aria-current', 'page')
 
-    if (!forceReload && helpDocumentCache.has(topic)) {
-      renderHelpDocument(topic, helpDocumentCache.get(topic), targetAnchor)
-      return
-    }
-
     $('#help-content').html('<p class="help-loading">Loading help...</p>')
 
     try {
-      const helpUrl = `${helpTopics[topic]}?v=${Date.now()}`
-      const response = await window.fetch(helpUrl, { cache: 'no-store' })
-      if (!response.ok) {
-        throw new Error(`Help request failed with status ${response.status}.`)
-      }
-
-      const markdown = await response.text()
-      const preparedMarkdown = await prepareHelpMarkdown(topic, markdown)
-      const html = await window.Editor.renderMarkdown(preparedMarkdown)
-      helpDocumentCache.set(topic, html)
+      const html = await getHelpHtml(topic, forceReload)
       renderHelpDocument(topic, html, targetAnchor)
     } catch (error) {
       if (topic !== activeHelpTopic) {
@@ -8435,6 +8614,67 @@
         </div>
       `)
     }
+  }
+
+  function filterShortcuts() {
+    const groups = document.getElementById('shortcuts-groups')
+    if (!groups.children.length) return
+    const normalize = text => text.toLowerCase().replace(/\s*\+\s*/g, '+')
+    const query = normalize($('#shortcuts-query').val().trim())
+    for (const group of groups.children) {
+      const matchesGroup = normalize(group.querySelector('h3').textContent).includes(query)
+      for (const row of group.querySelectorAll('tbody tr')) {
+        row.hidden = !matchesGroup && !normalize(row.dataset.search).includes(query)
+      }
+      group.hidden = !group.querySelector('tbody tr:not([hidden])')
+    }
+    $('#shortcuts-status').text('No matching shortcuts').prop('hidden', !!groups.querySelector('section:not([hidden])'))
+    $('#shortcuts-body').scrollTop(0)
+  }
+
+  async function openShortcuts() {
+    if (isApplicationModalOpen()) return
+    setTaskFilterPopoverOpen(false, false)
+    setTaskViewOverflowMenuOpen(false, false)
+    $('#shortcuts-query').val('')
+    $('#shortcuts-overlay').prop('hidden', false)
+    const groups = document.getElementById('shortcuts-groups')
+    if (groups.children.length) return filterShortcuts()
+
+    $('#shortcuts-status').text('Loading shortcuts…').prop('hidden', false)
+    try {
+      // The offline guide owns the shortcut labels, groups and key combinations.
+      const article = createHelpArticle(await getHelpHtml('using-okf-todo'))
+      const headings = $(article).find('#hotkey-map').nextUntil('h2', 'h3')
+      const keyNames = { '↑': 'up', '↓': 'down', '←': 'left', '→': 'right', Esc: 'escape', Ctrl: 'control' }
+      const sections = headings.toArray().map(heading => {
+        const table = heading.nextElementSibling
+        const section = document.createElement('section')
+        heading.removeAttribute('id')
+        heading.removeAttribute('tabindex')
+        table.querySelector('thead').classList.add('sr-only')
+        table.querySelectorAll('tbody tr').forEach(row => {
+          const names = Array.from(row.querySelectorAll('strong'), key => keyNames[key.textContent] || '')
+          row.dataset.search = row.textContent + ' ' + names.join(' ')
+        })
+        table.querySelectorAll('strong').forEach(key => {
+          const cap = document.createElement('kbd')
+          cap.textContent = key.textContent
+          key.replaceWith(cap)
+        })
+        section.append(heading, table)
+        return section
+      })
+      if (!sections.length) throw new Error('Missing shortcut tables.')
+      groups.replaceChildren(...sections)
+      filterShortcuts()
+    } catch {
+      $('#shortcuts-status').text('Could not load the keyboard shortcuts. Close and reopen to try again.').prop('hidden', false)
+    }
+  }
+
+  function closeShortcuts() {
+    $('#shortcuts-overlay').prop('hidden', true)
   }
 
   function openHelp() {
@@ -8633,6 +8873,8 @@
     let lastFocusedElement = document.activeElement
     const focusable = 'button, a[href], input, select, textarea, [tabindex], [contenteditable="true"]'
     const cancelButtons = {
+      'shortcuts-overlay': '#shortcuts-close',
+      'list-picker-overlay': '#list-picker-cancel',
       'confirmation-overlay': '#confirmation-cancel-button',
       'lookup-edit-overlay': '#lookup-edit-cancel-button',
       'tag-edit-overlay': '#tag-edit-cancel-button',
@@ -8876,12 +9118,12 @@
   }
 
   function handleApplicationShortcut(event) {
-    if (!event || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    if (!event || event.altKey || event.metaKey) {
       return false
     }
 
-    const key = String(event.key || '').toUpperCase()
-    const supportedKeys = new Set(['F1', 'F2', 'F3', 'F4', 'F6', 'F7', 'F8', 'F9'])
+    const key = [event.ctrlKey && 'Ctrl', event.shiftKey && 'Shift', event.key].filter(Boolean).join('+')
+    const supportedKeys = new Set(['F1', 'Shift+F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'Ctrl+Tab'])
     if (!supportedKeys.has(key)) {
       return false
     }
@@ -8942,6 +9184,9 @@
     }
 
     switch (key) {
+      case 'Shift+F1':
+        openShortcuts()
+        break
       case 'F1':
         triggerShortcutButton('#help-button')
         break
@@ -8953,6 +9198,16 @@
         break
       case 'F4':
         triggerStarShortcut()
+        break
+      case 'F5':
+        openListPicker()
+        break
+      case 'Ctrl+Tab':
+        if (previousTaskListScope && previousTaskListScope !== currentTaskListScope()) {
+          activateTaskListScope(previousTaskListScope)
+        } else {
+          openListPicker()
+        }
         break
       case 'F6':
         triggerSelectTaskShortcut()
@@ -9006,18 +9261,18 @@
       }
     })
     $('#task-list-switcher').on('change', function () {
-      const requestedScope = $(this).val().toString()
-      allowContextSwitch().then(function (isAllowed) {
-        if (!isAllowed) {
-          renderTaskListOptions()
-          return
-        }
-        activateTaskListScope(requestedScope).catch(function (error) {
-          renderTaskListOptions()
-          setStatus(getErrorMessage(error, 'Could not switch list'), 'error')
-        })
-      })
+      activateTaskListScope(this.value)
     })
+    $('#list-picker-button').on('click', openListPicker)
+    $('#list-picker-cancel').on('click', closeListPicker)
+    $('#list-picker-overlay').on('click', function (event) {
+      if (event.target === this) closeListPicker()
+    })
+    $('#list-picker-query').on('input', renderListPicker).on('keydown', handleListPickerKey)
+    $('#list-picker-options').on('click', '[role="option"]', function () {
+      chooseListOption(this)
+    })
+    $(window).on('resize', positionListPicker)
     $('#manage-task-lists-button').on('click', function () {
       allowContextSwitch().then(function (isAllowed) {
         if (!isAllowed) {
@@ -9222,6 +9477,12 @@
       })
     })
 
+    $('#shortcuts-button').on('click', openShortcuts)
+    $('#shortcuts-close').on('click', closeShortcuts)
+    $('#shortcuts-query').on('input', filterShortcuts)
+    $('#shortcuts-overlay').on('click', function (event) {
+      if (event.target === this) closeShortcuts()
+    })
     $('#help-button').on('click', openHelp)
     $('#help-close-button').on('click', closeHelp)
     $('#help-overlay').on('click', function (event) {

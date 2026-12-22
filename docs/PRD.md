@@ -96,6 +96,8 @@ The header list switcher contains the concrete lists plus synthetic **All lists*
 
 The selected concrete or global scope persists. First launch selects **Default list**. On narrow screens the list switcher occupies its own full-width header row.
 
+Outside **Trash**, **F5** opens a searchable list picker at the header switcher. **↑** and **↓** highlight options, **Enter** chooses one and **Esc** cancels. **Ctrl+Tab** toggles the two most recent scopes or opens the picker if there is no previous scope. Both shortcuts work from the body editors. Switching from the header or keyboard follows the unsaved changes preference and returns focus to the queue. Each scope, including **All lists**, remembers its view, search text, field filters, Finished group expansion, selected task and queue scroll position for this session. A new scope starts in **Active** without filters.
+
 Task creation and automation use one central resolution order:
 
 1. Use an explicit list reference.
@@ -665,6 +667,8 @@ The compact control exposes the selected sort explanation through a visible, foc
 Task browsing uses a compact responsive command strip. Search, a **Filters** button, and sorting share one row and wrap only when the task queue becomes narrow. The visible result count sits beside the current view name. **Filters** opens an anchored panel for tags, task type, lifecycle status, and priority, and its badge reports the number of selected field filters. Tags remain a multi-select with OR semantics. Active field filters appear as removable chips in a slim contextual row that is absent when no field filters are selected.
 
 Primary workspace actions use function keys that remain available from the main page and while either the HTML or Markdown body editor has focus: **F1** opens Help, **F2** opens New task, **F3** focuses task search, **F8** activates the visible enabled Save action, and **F9** completes the current task. F8 applies to the main task Save button and Save or Save changes buttons in dialogs. Disabled actions do nothing. Other shortcuts are suppressed while an application dialog is open, and all shortcuts ignore held-key repeat events. **Ctrl+K** is reserved for editor behavior and is not an application shortcut.
+
+**Shift+F1** or the keyboard button beside **Help** opens **Keyboard shortcuts**. The popup uses the offline guide's hotkey tables, filters by action or key, and returns focus to the previous control when dismissed.
 
 In **Search tasks**, press **↓** or **Enter** to open the first visible text match and return keyboard focus to the queue without clearing the search. With no visible match, focus stays in search. For an exact task number such as `#123`, **↓** stays within the displayed results and **Enter** opens the task across lists and views, including Trash. A successful jump clears the query and removes field filters only if they hide the task. A missing number leaves the current task and unsaved edits intact.
 
