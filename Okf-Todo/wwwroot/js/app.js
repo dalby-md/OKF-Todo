@@ -8669,6 +8669,7 @@
       groups.replaceChildren(...sections)
       filterShortcuts()
     } catch {
+      helpDocumentCache.delete('using-okf-todo')
       $('#shortcuts-status').text('Could not load the keyboard shortcuts. Close and reopen to try again.').prop('hidden', false)
     }
   }

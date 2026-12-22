@@ -39,7 +39,23 @@ public sealed partial class NewTaskDialogUiTests
             foreach (var selector in fields)
             {
                 var field = page.Locator(selector);
-                await field.FocusAsync();
+                await field.FillAsync(selector == "#task-source-url" ? "https://example.org/" : "Example");
+                await AssertDarkFieldAsync(field);
+            }
+            await page.Keyboard.PressAsync("F8");
+            await WaitForAppIdleAsync(page);
+            await page.ReloadAsync();
+            await WaitForAppStartedAsync(page);
+            foreach (var selector in fields)
+            {
+                var field = page.Locator(selector);
+                Assert.True(await field.IsVisibleAsync(), selector);
+                Assert.NotEmpty(await field.InputValueAsync());
+                await AssertDarkFieldAsync(field);
+            }
+
+            static async Task AssertDarkFieldAsync(ILocator field)
+            {
                 Assert.Equal("rgb(17, 25, 34)", await field.EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor"));
                 Assert.Equal("rgb(237, 243, 246)", await field.EvaluateAsync<string>("el => getComputedStyle(el).color"));
             }

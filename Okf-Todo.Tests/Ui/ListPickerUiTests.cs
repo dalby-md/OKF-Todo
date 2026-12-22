@@ -4,6 +4,76 @@ namespace Okf_Todo.UiTests;
 
 public sealed partial class NewTaskDialogUiTests
 {
+    [Fact]
+    public async Task ListPicker_AutoSaveBlocksInvalidSwitchAndPersistsCorrectedDraft()
+    {
+        await RunWorkspaceTestAsync("list-autosave", prepare: CreateSupportListAsync, test: async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await page.Locator("#settings-button").ClickAsync();
+            await page.Locator("[data-preference-select='unsaved-changes-action'] [data-value='SAVE']").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            await page.Locator("#settings-close-button").ClickAsync();
+            await CreateTaskThroughDialogAsync(page, "Original draft");
+            var original = await fixture.ReadTaskEvidenceAsync("Original draft");
+            await page.Locator("#task-title").FillAsync("");
+            await page.Keyboard.PressAsync("F5");
+            var query = page.Locator("#list-picker-query");
+            await query.FillAsync(SupportListName);
+            await query.PressAsync("Enter");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Title is required", await page.Locator("#save-status").TextContentAsync());
+            Assert.Equal("Default list", await page.Locator("#task-list-switcher option:checked").TextContentAsync());
+            Assert.Equal("task-title", await page.EvaluateAsync<string>("document.activeElement.id"));
+
+            await page.Locator("#task-title").FillAsync("Corrected draft");
+            await page.Keyboard.PressAsync("Control+Tab");
+            await query.WaitForAsync();
+            Assert.Empty(await page.Locator("#list-picker-options kbd").AllAsync());
+            await query.FillAsync(SupportListName);
+            await query.PressAsync("Enter");
+            await WaitForAppIdleAsync(page);
+            await page.WaitForFunctionAsync("() => document.activeElement.id === 'task-list'");
+            Assert.True(await page.Locator("#unsaved-changes-overlay").IsHiddenAsync());
+            Assert.Equal(original.TaskId, (await fixture.ReadTaskEvidenceAsync("Corrected draft")).TaskId);
+            await page.Keyboard.PressAsync("Control+Tab");
+            await WaitForFocusedTaskAsync(page, "Corrected draft");
+        });
+    }
+
+    [Fact]
+    public async Task ListPicker_DeletedPreviousListFallsBackToPicker()
+    {
+        await RunWorkspaceTestAsync("list-deleted", prepare: CreateSupportListAsync, test: async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Keep selected");
+            await page.Locator("#task-list-switcher").SelectOptionAsync(new SelectOptionValue { Label = SupportListName });
+            await WaitForAppIdleAsync(page);
+            await page.Keyboard.PressAsync("Control+Tab");
+            await WaitForFocusedTaskAsync(page, "Keep selected");
+            await page.Keyboard.PressAsync("F5");
+            var options = page.Locator("#list-picker-options");
+            Assert.Contains(SupportListName, await options.Locator("[role=option]:has(kbd)").InnerTextAsync());
+            await page.Keyboard.PressAsync("Escape");
+            await OpenTaskListManagerAsync(page);
+            await TaskListManagerRow(page, SupportListName).Locator(".task-list-manager-select").ClickAsync();
+            await page.Locator("#task-list-delete-button").ClickAsync();
+            await page.Locator("#task-list-delete-confirm").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            await page.Locator("#task-lists-close-button").ClickAsync();
+            await page.Keyboard.PressAsync("Control+Tab");
+            var query = page.Locator("#list-picker-query");
+            await query.WaitForAsync();
+            Assert.DoesNotContain(SupportListName, await options.InnerTextAsync());
+            Assert.Empty(await options.Locator("kbd").AllAsync());
+            Assert.Equal(await options.Locator("[aria-current=true]").GetAttributeAsync("id"),
+                await query.GetAttributeAsync("aria-activedescendant"));
+            await query.PressAsync("Enter");
+            await WaitForFocusedTaskAsync(page, "Keep selected");
+        });
+    }
+
     [Theory]
     [InlineData("HTML")]
     [InlineData("MARKDOWN")]
@@ -66,6 +136,46 @@ public sealed partial class NewTaskDialogUiTests
     }
 
     [Fact]
+    public async Task ListPicker_RestoresFinishedGroupAndFallsBackWhenRememberedTaskIsGone()
+    {
+        await RunWorkspaceTestAsync("list-finished", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Finished star");
+            var finishedId = (await fixture.ReadTaskEvidenceAsync("Finished star")).TaskId;
+            await fixture.SendBridgeAsync("task.star.set", new { id = finishedId, isStarred = true });
+            await fixture.SendBridgeAsync("task.complete", new { id = finishedId });
+            await CreateTaskThroughDialogAsync(page, "Active star");
+            var activeId = (await fixture.ReadTaskEvidenceAsync("Active star")).TaskId;
+            await fixture.SendBridgeAsync("task.star.set", new { id = activeId, isStarred = true });
+            await OpenTaskViewAsync(page, "starred", "Starred");
+            var toggle = page.Locator("#starred-finished-toggle");
+            Assert.Equal("false", await toggle.GetAttributeAsync("aria-expanded"));
+            var search = page.Locator("#task-search");
+            await search.FillAsync($"#{finishedId}");
+            await search.PressAsync("ArrowDown");
+            Assert.Equal("task-search", await page.EvaluateAsync<string>("document.activeElement.id"));
+            await search.PressAsync("Enter");
+            await WaitForFocusedTaskAsync(page, "Finished star");
+            Assert.Equal("true", await toggle.GetAttributeAsync("aria-expanded"));
+            await SelectAllListsScopeAsync(page);
+            Assert.Equal("Active", await page.Locator("#task-list-title").TextContentAsync());
+            await page.Keyboard.PressAsync("Control+Tab");
+            await WaitForFocusedTaskAsync(page, "Finished star");
+            Assert.Equal("Starred", await page.Locator("#task-list-title").TextContentAsync());
+            Assert.Equal("true", await toggle.GetAttributeAsync("aria-expanded"));
+            await page.Keyboard.PressAsync("Control+Tab");
+            await WaitForFocusedTaskAsync(page, "Active star");
+            await fixture.SendBridgeAsync("task.star.set", new { id = finishedId, isStarred = false });
+            await page.Keyboard.PressAsync("Control+Tab");
+            await WaitForListScopeAndTaskAsync(page, "Default list", "Active star");
+            await WaitForFocusedTaskAsync(page, "Active star");
+            Assert.Equal("Starred", await page.Locator("#task-list-title").TextContentAsync());
+            Assert.True(await toggle.IsHiddenAsync());
+        });
+    }
+
+    [Fact]
     public async Task ListPicker_RestoresQueuePositionAndFiltersAcrossAllLists()
     {
         await RunWorkspaceTestAsync("list-positions", seedSampleTasks: true, height: 780, test: async (page, _) =>
@@ -119,7 +229,10 @@ public sealed partial class NewTaskDialogUiTests
             Assert.Equal("Trash", await page.Locator("#task-list-title").TextContentAsync());
             Assert.True(await page.Locator("#list-picker-button").IsDisabledAsync());
             await page.Keyboard.PressAsync("F5");
+            await page.Keyboard.PressAsync("Control+Tab");
+            await WaitForAppIdleAsync(page);
             Assert.True(await page.Locator("#list-picker-overlay").IsHiddenAsync());
+            Assert.Equal("Trash", await page.Locator("#task-list-title").TextContentAsync());
         });
     }
 

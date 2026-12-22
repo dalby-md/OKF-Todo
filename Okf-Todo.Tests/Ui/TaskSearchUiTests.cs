@@ -4,6 +4,64 @@ namespace Okf_Todo.UiTests;
 
 public sealed partial class NewTaskDialogUiTests
 {
+    [Fact]
+    public async Task TaskSearch_RejectsInvalidNumbersAndReturnsToAnEmptyQueue()
+    {
+        await RunWorkspaceTestAsync("search-invalid", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            var search = page.Locator("#task-search");
+            foreach (var query in new[] { "#0", "#2147483648", "#99999999999999999999" })
+            {
+                await search.FillAsync(query);
+                await search.PressAsync("Enter");
+                await WaitForAppIdleAsync(page);
+                Assert.Contains("valid task number", await page.Locator("#task-list").InnerTextAsync());
+                Assert.Equal(query, await search.InputValueAsync());
+                Assert.Equal("task-search", await page.EvaluateAsync<string>("document.activeElement.id"));
+            }
+            Assert.DoesNotContain("task.get", fixture.BridgeMessageTypes);
+            await page.Keyboard.PressAsync("Escape");
+            await page.WaitForFunctionAsync("() => document.activeElement.id === 'task-list'");
+            Assert.Empty(await search.InputValueAsync());
+            Assert.Empty(await page.Locator("#task-list .task-row").AllAsync());
+        });
+    }
+
+    [Fact]
+    public async Task TaskSearch_NumberUsesExactIdAndPreservesCompatibleFilters()
+    {
+        await RunWorkspaceTestAsync("search-local-number", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            var id = (await fixture.ReadTaskEvidenceAsync("Original")).TaskId;
+            var reference = $"See #{id} for details";
+            await CreateTaskThroughDialogAsync(page, reference);
+            await page.Locator("#task-filter-button").ClickAsync();
+            await page.Locator("#task-status-filter").SelectOptionAsync("ACTIVE");
+            await page.Locator("#task-filter-button").ClickAsync();
+            var search = page.Locator("#task-search");
+            await search.FillAsync($"#{id} for");
+            await search.PressAsync("Enter");
+            await WaitForFocusedTaskAsync(page, reference);
+            await search.FillAsync($"  #{id}  ");
+            Assert.Equal("Original", await page.Locator("#task-list .task-row-title").InnerTextAsync());
+            await search.PressAsync("ArrowDown");
+            await WaitForFocusedTaskAsync(page, "Original");
+            Assert.Equal($"  #{id}  ", await search.InputValueAsync());
+            await page.Keyboard.PressAsync("Escape");
+            await WaitForFocusedTaskAsync(page, "Original");
+            await TaskRowShell(page, reference).Locator(".task-row").ClickAsync();
+            await WaitForFocusedTaskAsync(page, reference);
+            await search.FillAsync($"#{id}");
+            await search.PressAsync("Enter");
+            await WaitForFocusedTaskAsync(page, "Original");
+            Assert.Empty(await search.InputValueAsync());
+            Assert.Equal("ACTIVE", await page.Locator("#task-status-filter").InputValueAsync());
+        });
+    }
+
     [Theory]
     [InlineData("Enter")]
     [InlineData("ArrowDown")]

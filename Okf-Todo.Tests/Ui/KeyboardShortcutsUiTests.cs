@@ -4,6 +4,43 @@ namespace Okf_Todo.UiTests;
 
 public sealed partial class NewTaskDialogUiTests
 {
+    [Fact]
+    public async Task KeyboardShortcuts_RetriesAnIncompleteGuideAndKeepsFocusInsideThePopup()
+    {
+        await RunWorkspaceTestAsync("shortcuts-retry", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await page.RouteAsync("**/help/using-okf-todo.md*", route =>
+                route.FulfillAsync(new() { Body = "# Incomplete guide" }), new() { Times = 1 });
+            var search = page.Locator("#task-search");
+            await search.FillAsync("invoice");
+            await search.PressAsync("Shift+F1");
+            await page.Locator("#shortcuts-status").Filter(new() { HasText = "reopen" }).WaitForAsync();
+            await page.Keyboard.PressAsync("Escape");
+            Assert.Equal("task-search", await page.EvaluateAsync<string>("document.activeElement.id"));
+
+            await page.Keyboard.PressAsync("Shift+F1");
+            await page.WaitForFunctionAsync(
+                "() => document.querySelector('#shortcuts-status').textContent !== 'Loading shortcuts…'");
+            var groups = page.Locator("#shortcuts-groups section:visible");
+            Assert.Contains("List navigation", await groups.Locator("h3").AllTextContentsAsync());
+            await page.Keyboard.PressAsync("Shift+Tab");
+            Assert.Equal("shortcuts-body", await page.EvaluateAsync<string>("document.activeElement.id"));
+            await page.Keyboard.PressAsync("Tab");
+            Assert.Equal("shortcuts-query", await page.EvaluateAsync<string>("document.activeElement.id"));
+            await page.Keyboard.TypeAsync("LIST navigation");
+            Assert.Single(await groups.AllAsync());
+            Assert.Contains("Ctrl", await groups.InnerTextAsync());
+            Assert.Contains("F5", await groups.InnerTextAsync());
+            await page.Keyboard.PressAsync("F5");
+            await page.Keyboard.PressAsync("Control+Tab");
+            Assert.True(await page.Locator("#list-picker-overlay").IsHiddenAsync());
+            await page.Keyboard.PressAsync("Escape");
+            Assert.Equal("invoice", await search.InputValueAsync());
+            Assert.Equal("task-search", await page.EvaluateAsync<string>("document.activeElement.id"));
+        });
+    }
+
     [Theory]
     [InlineData("HTML")]
     [InlineData("MARKDOWN")]
@@ -53,8 +90,12 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("[data-preference-select='color-scheme'] [data-value='DARK']").ClickAsync();
             await WaitForAppIdleAsync(page);
             await page.Locator("#settings-close-button").ClickAsync();
-            await page.SetViewportSizeAsync(620, 740);
             await page.Locator("#shortcuts-button").ClickAsync();
+            var dialog = page.Locator(".shortcuts-dialog");
+            Assert.Equal("rgb(17, 25, 34)", await dialog.EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor"));
+            Assert.Equal("rgb(237, 243, 246)", await rows.First.Locator("td").First.EvaluateAsync<string>("el => getComputedStyle(el).color"));
+            await CaptureViewportAsync(page, $"keyboard-shortcuts-desktop-dark-{format}.png");
+            await page.SetViewportSizeAsync(620, 740);
             Assert.Empty(await search.InputValueAsync());
             Assert.Equal(total, await rows.CountAsync());
             Assert.True(await page.Locator("#shortcuts-body").EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth"));

@@ -49,6 +49,8 @@ Select a link to jump to that part of this guide. Keyboard users can Tab to a li
 
 Press **Shift+F1** or select the keyboard icon beside **Help** to open **Keyboard shortcuts**. Type an action or key, such as `list` or `F8`, to narrow the results. Press **Esc** to return to your work.
 
+If the shortcuts fail to load, press **Esc** and then **Shift+F1** to reload them from the offline guide.
+
 ### Task actions
 
 | Action | Keys |
