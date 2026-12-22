@@ -1367,7 +1367,7 @@
               <label class="task-search-field" for="task-search">
                 <span class="sr-only">Search tasks</span>
                 <span class="task-search-icon fluent-icon" aria-hidden="true">&#xE721;</span>
-                <input id="task-search" class="task-search" type="search" placeholder="Search tasks" autocomplete="off" aria-keyshortcuts="F3">
+                <input id="task-search" class="task-search" type="search" placeholder="Search tasks" autocomplete="off" aria-keyshortcuts="F3" title="Press ↓ to open the first match. Type #123 and press Enter to jump to a task across lists and views.">
                 <kbd aria-hidden="true">F3</kbd>
               </label>
             </div>
@@ -5493,6 +5493,10 @@
     return $('#task-search').val().toString().trim().toLowerCase()
   }
 
+  function taskNumberFromQuery(query) {
+    return /^#\d+$/.test(query) ? Number(query.slice(1)) : null
+  }
+
   function getSelectedTaskTagFilters() {
     return getSelectedTaskTagFilterValues().map(function (tag) {
       return String(tag).toLocaleLowerCase()
@@ -5755,6 +5759,7 @@
 
   function getVisibleTasks() {
     const query = getTaskSearchQuery()
+    const taskNumber = taskNumberFromQuery(query)
     const selectedTags = getSelectedTaskTagFilters()
     const taskTypeCode = getTaskListFilterValue('#task-type-filter')
     const taskStatusCode = getTaskListFilterValue('#task-status-filter')
@@ -5764,8 +5769,9 @@
       const taskTags = (task.tags || []).map(function (tag) {
         return String(tag).toLocaleLowerCase()
       })
-      const matchesSearch = !query
-        || task.title.toLowerCase().includes(query)
+      const matchesSearch = taskNumber !== null
+        ? task.id === taskNumber
+        : !query || task.title.toLowerCase().includes(query)
           || task.taskTypeName.toLowerCase().includes(query)
           || task.taskStatusName.toLowerCase().includes(query)
           || (task.taskPriorityName || '').toLowerCase().includes(query)
@@ -5980,15 +5986,16 @@
         return
       }
 
+      const isTaskNumber = taskNumberFromQuery(query) !== null
       const title = hasFilters
-        ? 'No matching tasks'
+        ? (isTaskNumber ? 'Go to task' : 'No matching tasks')
         : currentView === 'trash'
           ? 'Trash is empty'
         : currentView === 'actnow'
           ? 'Nothing needs action now'
           : `No ${viewLabels[currentView].toLowerCase()} tasks`
       const detail = hasFilters
-        ? 'Adjust the search or filters'
+        ? (isTaskNumber ? `Press Enter to find ${query} across all lists and views.` : 'Adjust the search or filters')
         : currentView === 'trash'
           ? 'Tasks moved to Trash appear here. You can restore them whenever you need them.'
         : currentView === 'actnow'
@@ -5996,7 +6003,7 @@
           : 'Create a task or switch view'
 
       $('#task-list').html(`
-        <div class="empty-list">
+        <div class="empty-list" role="status">
           <strong>${encodeText(title)}</strong>
           <span>${encodeText(detail)}</span>
         </div>
@@ -6811,6 +6818,10 @@
     }, 0)
   }
 
+  function focusTaskSearch() {
+    $('#task-search').trigger('focus').trigger('select')
+  }
+
   function focusTaskSearchWithKey(key) {
     const search = $('#task-search')
     const currentValue = search.val().toString()
@@ -6828,31 +6839,97 @@
     return event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey
   }
 
-  function selectVisibleTaskByIndex(index) {
-    const visibleTasks = getNavigableTasks()
-    if (visibleTasks.length === 0) {
-      return
+  function clearSearchAndFocusQueue() {
+    $('#task-search').val('')
+    if (currentView === 'starred' && currentTask && isFinishedTask(currentTask)) {
+      starredFinishedExpanded = true
     }
-
-    const clampedIndex = Math.max(0, Math.min(visibleTasks.length - 1, index))
-    selectTaskWithUnsavedCheck(visibleTasks[clampedIndex].id)
+    renderTaskList()
+    if (!currentTask || !revealTaskRow(currentTask.id)) {
+      focusTaskList()
+    }
   }
 
-  function selectRelativeTask(offset) {
-    const visibleTasks = getNavigableTasks()
-    if (visibleTasks.length === 0) {
+  async function submitTaskSearch() {
+    const query = getTaskSearchQuery()
+    const taskId = taskNumberFromQuery(query)
+    if (taskId === null) {
+      return selectVisibleTaskByIndex(0)
+    }
+
+    // Resolve the number before asking the user to save or discard any edits.
+    const alreadyOpen = currentTask?.id === taskId
+    let task = currentTask
+    if (!alreadyOpen) {
+      const generation = ++taskSelectionGeneration
+      try {
+        if (taskId < 1 || taskId > 2147483647) {
+          throw new Error('Enter a valid task number.')
+        }
+        task = await sendBridgeMessage('task.get', { id: taskId })
+      } catch (error) {
+        if (generation === taskSelectionGeneration && query === getTaskSearchQuery()) {
+          const message = getErrorMessage(error, 'Could not open task.')
+          if ($('#task-list .empty-list').length) {
+            $('#task-list .empty-list strong').text(message)
+            $('#task-list .empty-list span').text('Check the task number and try again.')
+          } else {
+            setStatus(message, 'error')
+          }
+        }
+        return
+      }
+      if (generation !== taskSelectionGeneration || query !== getTaskSearchQuery()) {
+        return
+      }
+      if (!await allowContextSwitch()) {
+        return
+      }
+    }
+
+    $('#task-search').val('')
+    if (!alreadyOpen) {
+      clearTaskTransitionReveal(false)
+    }
+    exitTaskSelectionMode()
+    if (!tasks.some(item => item.id === taskId)) {
+      await loadTaskDestination(task)
+    }
+    if (currentView === 'starred' && isFinishedTask(task)) {
+      starredFinishedExpanded = true
+    }
+    ensureTaskVisibleForTransition(taskId)
+    if (alreadyOpen) {
+      renderTaskList()
+    } else {
+      await renderTaskEditor(task)
+    }
+    revealTaskRow(taskId)
+  }
+
+  // Follow the displayed group order and skip collapsed rows for both search and arrow keys.
+  function selectVisibleTaskByIndex(index, rows = $('#task-list .task-row:visible')) {
+    if (!rows.length) {
       return
     }
 
-    const currentIndex = currentTask && currentTask.id
-      ? visibleTasks.findIndex(function (task) {
-        return task.id === currentTask.id
-      })
-      : -1
-    const fallbackIndex = offset > 0 ? 0 : visibleTasks.length - 1
+    const clampedIndex = Math.max(0, Math.min(rows.length - 1, index))
+    return selectTaskWithUnsavedCheck(Number(rows[clampedIndex].dataset.taskId))
+  }
+
+  function navigateTaskRows(key, target) {
+    const rows = $('#task-list .task-row:visible')
+    if (key === 'ArrowUp' && target === rows[0]) {
+      focusTaskSearch()
+      return
+    }
+
+    const offset = key === 'ArrowDown' || key === 'ArrowRight' ? 1 : -1
+    const currentIndex = rows.index(rows.filter('.is-selected'))
+    const fallbackIndex = offset > 0 ? 0 : rows.length - 1
     const nextIndex = currentIndex < 0 ? fallbackIndex : currentIndex + offset
 
-    selectVisibleTaskByIndex(nextIndex)
+    selectVisibleTaskByIndex(nextIndex, rows)
   }
 
   function selectTaskWithUnsavedCheck(taskId) {
@@ -6905,8 +6982,14 @@
     }
 
     const task = await sendBridgeMessage('task.get', { id: taskId })
-    const remainGlobal = activeTaskListId == null
-    if (!remainGlobal && task.taskListId !== activeTaskListId) {
+    await loadTaskDestination(task)
+    await renderTaskEditor(task)
+    revealTaskRow(task.id)
+    focusTaskRow(task.id)
+  }
+
+  async function loadTaskDestination(task) {
+    if (!task.deletedAt && activeTaskListId != null && task.taskListId !== activeTaskListId) {
       activeTaskListId = task.taskListId
       layoutPreference.taskListScope = String(task.taskListId)
       await saveLayoutPreference()
@@ -6914,9 +6997,6 @@
     selectViewForTask(task)
     renderTaskListOptions()
     await loadTasks({ keepSelection: false })
-    await renderTaskEditor(task)
-    revealTaskRow(task.id)
-    focusTaskRow(task.id)
   }
 
   function switchTaskView(targetView) {
@@ -8869,7 +8949,7 @@
         triggerShortcutButton('#new-task-button')
         break
       case 'F3':
-        $('#task-search').trigger('focus').trigger('select')
+        focusTaskSearch()
         break
       case 'F4':
         triggerStarShortcut()
@@ -9486,15 +9566,9 @@
         return
       }
 
-      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      if (['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) {
         event.preventDefault()
-        selectRelativeTask(1)
-        return
-      }
-
-      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-        event.preventDefault()
-        selectRelativeTask(-1)
+        navigateTaskRows(event.key, event.target)
         return
       }
 
@@ -9506,7 +9580,7 @@
 
       if (event.key === 'End') {
         event.preventDefault()
-        selectVisibleTaskByIndex(getNavigableTasks().length - 1)
+        selectVisibleTaskByIndex(Infinity)
         return
       }
 
@@ -9684,6 +9758,19 @@
     $('#task-undo-dismiss').on('click', dismissTrashUndo)
 
     $('#task-search').on('input', renderTaskList)
+    $('#task-search').on('keydown', function (event) {
+      if ((event.key !== 'Enter' && event.key !== 'ArrowDown')
+          || event.originalEvent?.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return
+      }
+      event.preventDefault()
+      if (!event.repeat) {
+        const action = event.key === 'ArrowDown' ? () => selectVisibleTaskByIndex(0) : submitTaskSearch
+        trackAppActivity(action).catch(function (error) {
+          setStatus(getErrorMessage(error, 'Could not open task'), 'error')
+        })
+      }
+    })
     $('#task-tag-filter').on('change', renderTaskList)
     $('#task-type-filter, #task-status-filter, #task-priority-filter').on('change', renderTaskList)
     $('#task-filter-button').on('click', function () {
@@ -9745,6 +9832,18 @@
       if (event.key === 'Escape' && isTaskSelectionMode) {
         event.preventDefault()
         exitTaskSelectionMode()
+        return
+      }
+
+      if (event.key === 'Escape' && !event.originalEvent?.isComposing) {
+        const inSearch = event.target.id === 'task-search'
+        const inResults = event.target.closest('#task-list') && $('#task-search').val()
+        if (inSearch || inResults) {
+          event.preventDefault()
+          if (!event.repeat) {
+            clearSearchAndFocusQueue()
+          }
+        }
         return
       }
 

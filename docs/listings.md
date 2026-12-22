@@ -20,6 +20,12 @@ form.
 - **Short (100 characters):** Local desktop task manager. AI assistants propose
   tasks you approve before anything is saved.
 
+For listings that describe keyboard navigation, use this example after the
+next desktop release. Press **F3**, type `#123` and press **Enter** to open
+task 123 across lists and views. For a text search, press **↓** or **Enter**
+to open the first visible match. Press **↑** on the first task to return
+to search. **Esc** clears the search and keeps the selected task in view.
+
 ## Official pages
 
 DalbyWeb is the maintainer's private repository behind dalby.md. The

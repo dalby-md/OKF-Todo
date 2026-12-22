@@ -666,6 +666,12 @@ Task browsing uses a compact responsive command strip. Search, a **Filters** but
 
 Primary workspace actions use function keys that remain available from the main page and while either the HTML or Markdown body editor has focus: **F1** opens Help, **F2** opens New task, **F3** focuses task search, **F8** activates the visible enabled Save action, and **F9** completes the current task. F8 applies to the main task Save button and Save or Save changes buttons in dialogs. Disabled actions do nothing. Other shortcuts are suppressed while an application dialog is open, and all shortcuts ignore held-key repeat events. **Ctrl+K** is reserved for editor behavior and is not an application shortcut.
 
+In **Search tasks**, press **↓** or **Enter** to open the first visible text match and return keyboard focus to the queue without clearing the search. With no visible match, focus stays in search. For an exact task number such as `#123`, **↓** stays within the displayed results and **Enter** opens the task across lists and views, including Trash. A successful jump clears the query and removes field filters only if they hide the task. A missing number leaves the current task and unsaved edits intact.
+
+On the first visible task, **↑** returns focus to **Search tasks** and selects the existing search text without changing the open task. On other rows, **↑** opens the preceding visible task.
+
+**Esc** in search or the search results clears the search text, preserves field filters and returns keyboard focus to the selected row, scrolling it into view. If the row is unavailable, the queue receives focus.
+
 ## Out of scope for first version
 
 - Multi-user support.

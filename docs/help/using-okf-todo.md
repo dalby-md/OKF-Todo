@@ -54,6 +54,10 @@ The primary workspace actions use function keys so they remain available without
 | **F1** | Main workspace and body editors | Open Help. |
 | **F2** | Main workspace and body editors | Open the New task dialog. |
 | **F3** | Main workspace and body editors | Focus and select task search. |
+| **↓** | **Search tasks** | Move focus to the first visible match and open it. |
+| **↑** | First visible task in the queue | Return to **Search tasks** and select the search text. |
+| **Enter** | **Search tasks** | Open the first visible match or jump to a task by number, such as `#123`. |
+| **Esc** | **Search tasks** or the filtered task queue | Clear the search and return keyboard focus to the selected task. |
 | **F4** | Main workspace and body editors | Star or unstar the current task (or the menu's target task while a task's `…` menu is open), outside **Trash**. |
 | **F6** | Main workspace and body editors | Enter selection mode with the current task selected (or the menu's target task while a task's `…` menu is open). Press **F6** again (or **Escape**) to exit selection mode. |
 | **F7** | Main workspace and body editors | Open (or close) the selected task's `…` action menu. (**Shift+F10** or the Windows **Menu** key also opens it when a task row has focus.) |
@@ -186,7 +190,13 @@ Use **Search tasks** to match:
 
 When **All lists** is selected, search also matches list names.
 
-Press **F3** to move directly to task search, including while the HTML or Markdown editor has focus.
+Start typing while the task queue has focus, or press **F3** to select the search text from anywhere in the workspace, including either body editor. Press **↓** or **Enter** to open the first visible match. If there are no matches, you can keep typing.
+
+Use **↓** and **↑** to browse the results. Press **↑** on the first task to return to **Search tasks**. The search text is selected so you can type a new query or press **↓** to return to the same results.
+
+Press **Esc** in the search box or the results to clear the search. The queue scrolls to the selected task so you can keep using the arrow keys. Other filters stay in place. If they hide the selected task, the queue itself gets focus.
+
+To open a task by number, press **F3**, type `#123` and press **Enter**. OKF Todo looks for that exact task across all lists and views, including **Trash**. When it finds the task, it clears the search, switches lists or views as needed and clears field filters only if they hide the task. **All lists** stays selected if you were already using it. Entering `123` without the `#` searches for text.
 
 ### Filter
 
