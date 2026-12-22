@@ -980,6 +980,7 @@ public sealed partial class NewTaskDialogUiTests
         var okfPrompt = page.Locator(".help-copy-block pre");
         await okfPrompt.WaitForAsync();
         var okfPromptText = await okfPrompt.TextContentAsync();
+        Assert.NotNull(okfPromptText);
         Assert.Contains(
             Path.Combine("docs", "okf", "todo-database", "index.md"),
             okfPromptText);
@@ -990,7 +991,8 @@ public sealed partial class NewTaskDialogUiTests
         await copyPromptButton.ClickAsync();
         await page.WaitForFunctionAsync(
             "() => document.querySelector('.help-copy-button')?.textContent === 'Copied'");
-        Assert.Equal("Copied", await copyPromptButton.TextContentAsync());
+        // The confirmation resets after 1.5 seconds. Check the durable clipboard result next.
+        Assert.Equal(okfPromptText.TrimEnd(), await page.EvaluateAsync<string>("window.__clipboardWrite.plainText"));
 
         await page.Locator("[data-help-topic='mcp-server']").ClickAsync();
         await page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions
@@ -1009,6 +1011,7 @@ public sealed partial class NewTaskDialogUiTests
         var mcpConfiguration = page.Locator(".help-copy-block pre");
         await mcpConfiguration.WaitForAsync();
         var mcpConfigurationText = await mcpConfiguration.TextContentAsync();
+        Assert.NotNull(mcpConfigurationText);
         Assert.Contains("mcpServers", mcpConfigurationText);
         Assert.Contains("okf-todo", mcpConfigurationText);
         Assert.DoesNotContain("{{OKF_TODO_", mcpConfigurationText);
@@ -1017,7 +1020,7 @@ public sealed partial class NewTaskDialogUiTests
         await copyConfigurationButton.ClickAsync();
         await page.WaitForFunctionAsync(
             "() => document.querySelector('.help-copy-button')?.textContent === 'Copied'");
-        Assert.Equal("Copied", await copyConfigurationButton.TextContentAsync());
+        Assert.Equal(mcpConfigurationText.TrimEnd(), await page.EvaluateAsync<string>("window.__clipboardWrite.plainText"));
 
         await page.Locator("[data-help-topic='using-okf-todo']").ClickAsync();
         await page.Locator("#help-content h1").WaitForAsync();
