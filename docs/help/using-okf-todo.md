@@ -374,7 +374,9 @@ Every task row's `…` menu (and the task-details `…` menu shown on compact or
 
 ## Work with several tasks at once
 
-Select **Select tasks** beside the result count (or press **F6** to enter selection mode with the current task selected). You can then:
+Select **Select tasks** beside the result count or press **F6** to start with the current task selected. Press **F6** again to leave selection mode and return keyboard focus to the current task. If the task is outside the visible results, focus returns to **Select tasks**.
+
+Selection mode lets you do the following.
 
 - select individual visible tasks or **Select all**;
 - star or unstar the selection;

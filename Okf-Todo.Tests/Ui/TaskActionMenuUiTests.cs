@@ -379,8 +379,25 @@ public sealed partial class NewTaskDialogUiTests
                 Assert.Equal("1 selected", await page.Locator("#task-list-header-count").TextContentAsync());
                 Assert.True(await TaskRowShell(page, secondTitle).Locator(".task-row-select").IsCheckedAsync());
                 Assert.False(await TaskRowShell(page, firstTitle).Locator(".task-row-select").IsCheckedAsync());
-                await page.Keyboard.PressAsync("F6");
+                // Check within the same event turn. A pending row focus can steal focus from the next F7 menu.
+                Assert.True(await page.EvaluateAsync<bool>(
+                    """
+                    () => {
+                      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+                        key: 'F6', bubbles: true, cancelable: true
+                      }))
+                      return document.activeElement.matches('#task-list .task-row.is-selected')
+                    }
+                    """), "F6 should return focus to the current task before the next shortcut.");
                 Assert.True(await page.Locator("#task-selection-bar").IsHiddenAsync());
+
+                var search = page.Locator("#task-search");
+                await search.FillAsync(secondTitle);
+                await page.Keyboard.PressAsync("F6");
+                Assert.True(await page.Locator("#task-selection-bar").IsVisibleAsync());
+                await page.Keyboard.PressAsync("F6");
+                Assert.Equal("task-select-mode-button", await page.EvaluateAsync<string>("document.activeElement.id"));
+                await search.FillAsync("");
 
                 // Pressing F9 while secondTitle's menu is open completes secondTitle (not firstTitle),
                 // stays in Active with firstTitle selected, and shows the Undo toast.

@@ -9041,8 +9041,10 @@
   function triggerSelectTaskShortcut() {
     if (isTaskSelectionMode) {
       exitTaskSelectionMode()
-      if (currentTask && currentTask.id) {
-        focusTaskRow(currentTask.id)
+      // The rows are already rendered. A delayed focus can interrupt the next shortcut.
+      const row = $('#task-list .task-row.is-selected:visible').first()
+      if (row.length) {
+        row.trigger('focus')
       } else {
         $('#task-select-mode-button').trigger('focus')
       }
