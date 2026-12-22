@@ -8,6 +8,45 @@ namespace Okf_Todo.UiTests;
 public sealed partial class NewTaskDialogUiTests
 {
     [Fact]
+    public async Task TaskDetailInputs_UseTheSelectedColorScheme()
+    {
+        await RunWorkspaceTestAsync("task-detail-colors", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Check task field colors");
+            await OpenTaskDetailsPreferencesAsync(page);
+            foreach (var toggle in new[] { "#show-owner", "#show-responsible", "#show-source-fields" })
+            {
+                await page.Locator(toggle).CheckAsync();
+                await WaitForAppIdleAsync(page);
+            }
+            await page.Locator("#settings-close-button").ClickAsync();
+
+            var fields = new[] { "#waiting-text", "#task-owner", "#task-responsible", "#task-source-reference", "#task-source-url" };
+            foreach (var selector in fields)
+            {
+                var field = page.Locator(selector);
+                Assert.True(await field.IsVisibleAsync(), selector);
+                await AssertEnabledAsync(page, selector);
+                Assert.Equal("rgb(255, 255, 255)", await field.EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor"));
+            }
+
+            await OpenAppearancePreferencesAsync(page);
+            await page.Locator("[data-preference-select='color-scheme'] [data-value='DARK']").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            await page.Locator("#settings-close-button").ClickAsync();
+
+            foreach (var selector in fields)
+            {
+                var field = page.Locator(selector);
+                await field.FocusAsync();
+                Assert.Equal("rgb(17, 25, 34)", await field.EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor"));
+                Assert.Equal("rgb(237, 243, 246)", await field.EvaluateAsync<string>("el => getComputedStyle(el).color"));
+            }
+        });
+    }
+
+    [Fact]
     public async Task TaskSort_OffersTriageAndStatusOrderWithMatchingHelp()
     {
         await RunWorkspaceTestAsync("triage-sort", seedSampleTasks: true, test: async (page, fixture) =>

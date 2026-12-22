@@ -380,7 +380,7 @@ Preference changes apply immediately and persist between application restarts.
 
 OKF Todo remembers its window size and position. On startup, a restored window is resized or moved if needed to fit the available desktop, keeping the right-hand scrollbar and bottom controls on screen. Maximized windows remain maximized. If you manually move or resize the window beyond the screen edge, maximize it using the title bar to bring all controls back into view.
 
-The selected color scheme also applies to the complete in-app **Help** content, including headings, paragraphs, lists, links, tables, inline code, and copyable code blocks.
+Choose **Dark** under **Settings → Appearance → Color scheme** for light text on a dark background in task fields. The selected color scheme also applies to in-app **Help**, including headings, paragraphs, lists, links, tables, inline code, and copyable code blocks.
 
 The **Auto** layout adapts to the available window size. Use **Side by side** when you want the task queue and details visible together on a large screen. Use **Stacked** when you prefer the queue above the selected task.
 

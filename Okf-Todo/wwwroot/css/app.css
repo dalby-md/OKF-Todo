@@ -3421,9 +3421,8 @@ body.is-resizing-editor * {
 .metadata-grid input,
 .metadata-grid select {
   min-height: 38px;
-  border-color: #d5dde2;
+  border-color: var(--theme-border-strong, #d5dde2);
   border-radius: 6px;
-  background: #ffffff;
 }
 
 .editor-host {
