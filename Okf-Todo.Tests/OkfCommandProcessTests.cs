@@ -37,8 +37,11 @@ public sealed class OkfCommandProcessTests
 
         try
         {
-            using var mutex = new NamedMutexLease("OkfTodoSingleInstance");
-            Assert.True(mutex.Acquired);
+            // Desktop startup checks whether the named mutex already exists. Keep the
+            // default name alive even when a running desktop app owns that mutex.
+            using var desktopMutex = new Mutex(false, Program.DefaultSingleInstanceMutexName);
+            using var databaseMutex = new NamedMutexLease(Program.GetSingleInstanceMutexName(databasePath));
+            Assert.True(databaseMutex.Acquired);
 
             var request = JsonSerializer.Serialize(new
             {
