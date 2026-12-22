@@ -1331,7 +1331,11 @@ public sealed class InstalledDesktopShowcaseCases
     private static async Task OpenViewAsync(DesktopGuiPacer pacer, string viewCode, string expectedHeading)
     {
         var button = pacer.Page.Locator($".task-view-rail-button[data-task-view='{viewCode}']");
-        await pacer.ClickAsync(button, $"Switching view to {expectedHeading}");
+        var description = $"Switching view to {expectedHeading}";
+        if (await button.IsVisibleAsync())
+            await pacer.ClickAsync(button, description);
+        else
+            await pacer.SelectByValueAsync(pacer.Page.Locator("#task-view"), viewCode, description);
         Assert.Equal(expectedHeading, await pacer.Page.Locator("#task-list-title").TextContentAsync());
     }
 

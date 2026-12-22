@@ -45,6 +45,8 @@ public sealed class InstalledDesktopSmokeCases
                 "Okf-Todo.InstalledContractTests",
                 $"desktop-smoke-{Guid.NewGuid():N}");
             var databasePath = Path.Combine(testRoot, "installed-desktop-smoke.db");
+            // Startup can record a daily backup before the window closes.
+            var preferencesPath = Path.Combine(testRoot, "app-preferences.json");
             var webViewProfilePath = Path.Combine(testRoot, "webview2-profile");
             Directory.CreateDirectory(testRoot);
             Directory.CreateDirectory(webViewProfilePath);
@@ -66,6 +68,8 @@ public sealed class InstalledDesktopSmokeCases
                 };
                 startInfo.ArgumentList.Add("--database-path");
                 startInfo.ArgumentList.Add(databasePath);
+                startInfo.ArgumentList.Add("--preferences-path");
+                startInfo.ArgumentList.Add(preferencesPath);
                 startInfo.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = $"--remote-debugging-port={cdpPort}";
                 startInfo.Environment["WEBVIEW2_USER_DATA_FOLDER"] = webViewProfilePath;
 
@@ -119,7 +123,7 @@ public sealed class InstalledDesktopSmokeCases
                         UseShellExecute = false,
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
-                        ArgumentList = { "--database-path", databasePath }
+                        ArgumentList = { "--database-path", databasePath, "--preferences-path", preferencesPath }
                     }
                 })
                 {
