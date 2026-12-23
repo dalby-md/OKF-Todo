@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\TestSupport\DesktopTestSession.cs" Link="DesktopTestSession.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(ScreenshotCapture)' == 'true'">

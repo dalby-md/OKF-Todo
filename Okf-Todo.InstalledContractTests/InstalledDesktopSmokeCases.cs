@@ -5,12 +5,12 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using OkfTodo.TestSupport;
 
 namespace OkfTodo.InstalledContractTests;
 
 public sealed class InstalledDesktopSmokeCases
 {
-    private const string DesktopSingleInstanceMutexName = "OkfTodoSingleInstance";
     private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
 
     [Fact]
@@ -28,29 +28,9 @@ public sealed class InstalledDesktopSmokeCases
 
         try
         {
-            var personalWindowMutexHeld = Mutex.TryOpenExisting(DesktopSingleInstanceMutexName, out var existingMutex);
-            existingMutex?.Dispose();
-
             var product = InstalledProduct.Load();
-            var personalPreferencesPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Okf-Todo",
-                "app-preferences.json");
-            var personalPreferencesBefore = File.Exists(personalPreferencesPath)
-                ? await File.ReadAllBytesAsync(personalPreferencesPath)
-                : null;
-
-            var testRoot = Path.Combine(
-                Path.GetTempPath(),
-                "Okf-Todo.InstalledContractTests",
-                $"desktop-smoke-{Guid.NewGuid():N}");
-            var databasePath = Path.Combine(testRoot, "installed-desktop-smoke.db");
-            // Startup can record a daily backup before the window closes.
-            var preferencesPath = Path.Combine(testRoot, "app-preferences.json");
-            var webViewProfilePath = Path.Combine(testRoot, "webview2-profile");
-            Directory.CreateDirectory(testRoot);
-            Directory.CreateDirectory(webViewProfilePath);
-
+            using var session = new DesktopTestSession(product.ApplicationPath);
+            var databasePath = session.DatabasePath;
             var cdpPort = ReserveLoopbackPort();
             var logLines = new ConcurrentQueue<string>();
             var uiLoadingTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -58,21 +38,7 @@ public sealed class InstalledDesktopSmokeCases
 
             try
             {
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = product.ApplicationPath,
-                    WorkingDirectory = product.RootPath,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
-                startInfo.ArgumentList.Add("--database-path");
-                startInfo.ArgumentList.Add(databasePath);
-                startInfo.ArgumentList.Add("--preferences-path");
-                startInfo.ArgumentList.Add(preferencesPath);
-                startInfo.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = $"--remote-debugging-port={cdpPort}";
-                startInfo.Environment["WEBVIEW2_USER_DATA_FOLDER"] = webViewProfilePath;
-
+                var startInfo = session.CreateStartInfo(cdpPort);
                 appProcess = new Process { StartInfo = startInfo };
                 DataReceivedEventHandler onOutput = (_, args) =>
                 {
@@ -98,11 +64,8 @@ public sealed class InstalledDesktopSmokeCases
                 var completed = await Task.WhenAny(uiLoadingTcs.Task, exitedTask, Task.Delay(TimeSpan.FromSeconds(45)));
                 if (completed == exitedTask)
                 {
-                    var hint = personalWindowMutexHeld && appProcess.ExitCode == 0 && logLines.IsEmpty
-                        ? " (An open personal OKF Todo window is holding OkfTodoSingleInstance, and the currently installed build predates per-database mutex scoping.)"
-                        : string.Empty;
                     Assert.Fail(
-                        $"Installed Okf-Todo.exe exited prematurely with code 0x{appProcess.ExitCode:X8}{hint}.\n"
+                        $"Installed Okf-Todo.exe exited prematurely with code 0x{appProcess.ExitCode:X8}.\n"
                         + string.Join(Environment.NewLine, logLines));
                 }
 
@@ -114,18 +77,7 @@ public sealed class InstalledDesktopSmokeCases
                 await WaitForVisibleWindowAndLoadedPageAsync(appProcess, cdpPort);
 
                 // Confirm a second desktop launch against the same database exits immediately without starting a UI server.
-                using (var secondGui = new Process
-                {
-                    StartInfo = new ProcessStartInfo
-                    {
-                        FileName = product.ApplicationPath,
-                        WorkingDirectory = product.RootPath,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        ArgumentList = { "--database-path", databasePath, "--preferences-path", preferencesPath }
-                    }
-                })
+                using (var secondGui = new Process { StartInfo = session.CreateStartInfo(secondInstance: true) })
                 {
                     Assert.True(secondGui.Start());
                     var secondStdoutTask = secondGui.StandardOutput.ReadToEndAsync();
@@ -133,6 +85,7 @@ public sealed class InstalledDesktopSmokeCases
                     await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
                     var secondOutput = (await secondStdoutTask) + (await secondStderrTask);
                     Assert.Equal(0, secondGui.ExitCode);
+                    Assert.False(Directory.Exists(session.SecondPreferencesDirectory));
                     Assert.DoesNotContain("Static UI is ready at", secondOutput, StringComparison.Ordinal);
                 }
 
@@ -140,8 +93,6 @@ public sealed class InstalledDesktopSmokeCases
             }
             finally
             {
-                // Terminate without triggering WindowClosing so older installed versions without
-                // --preferences-path never overwrite %LOCALAPPDATA%\Okf-Todo\app-preferences.json.
                 if (appProcess is { HasExited: false })
                 {
                     appProcess.Kill(entireProcessTree: true);
@@ -150,13 +101,6 @@ public sealed class InstalledDesktopSmokeCases
 
                 appProcess?.Dispose();
                 SqliteConnection.ClearAllPools();
-                DeleteDirectoryWithRetry(testRoot);
-
-                if (personalPreferencesBefore is not null)
-                {
-                    var personalPreferencesAfter = await File.ReadAllBytesAsync(personalPreferencesPath);
-                    Assert.Equal(personalPreferencesBefore, personalPreferencesAfter);
-                }
             }
         }
         finally
@@ -224,21 +168,4 @@ public sealed class InstalledDesktopSmokeCases
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-    private static void DeleteDirectoryWithRetry(string path)
-    {
-        for (var attempt = 1; attempt <= 12 && Directory.Exists(path); attempt++)
-        {
-            try
-            {
-                Directory.Delete(path, recursive: true);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                if (attempt < 12)
-                {
-                    Thread.Sleep(500);
-                }
-            }
-        }
-    }
 }

@@ -44,6 +44,8 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="Okf-Todo.Tests" />
+		<!-- Desktop runners check this capability before starting even the first process. -->
+		<AssemblyMetadata Include="OkfTodo.DesktopTestIsolation" Value="1" />
 	</ItemGroup>
 
 	<ItemGroup>

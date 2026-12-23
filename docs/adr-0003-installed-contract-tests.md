@@ -17,14 +17,15 @@ Add a separate Windows installed-contract test project. The test project is a te
 - `{install}\okf\todo-database\index.md` and the installed files reachable from it.
 - `{install}\Okf-Todo.exe`, invoked either with `--okf-command` and `--okf-database-path` as directed by the installed OKF application-command reference, or with `--mcp` and `--database-path` for MCP stdio.
 - Fresh temporary SQLite databases created separately through the installed OKF command adapter and the installed MCP server.
+- For desktop tests, the executable version and the public `OkfTodo.DesktopTestIsolation` assembly metadata in the matching installed DLL. Version `1` requires support for separate database and preferences paths, per-database instance locks and backup destinations from those isolated preferences. Read the marker without loading product code. Reject unmarked builds before launch.
 
 The tests must not reference `Okf-Todo` or another application project. They must not read the repository's `docs\okf` directory, installer staging directory, publish output, application database, or user preferences.
 
 The installed executable's OKF command and MCP modes are hard preconditions. A missing `{install}\Okf-Todo.exe` fails environment validation and does not skip tests.
 
-Use xUnit, the official .NET MCP client, and `Microsoft.Data.Sqlite`. Do not use Playwright for these tests. The suite is deterministic and offline; no AI model, network service, or additional organizational context participates.
+Use xUnit, the official .NET MCP client, and `Microsoft.Data.Sqlite` for the headless contract tests. Only the desktop checks use WebView2 automation. The suite runs offline without an AI model or external service.
 
-Each test receives an isolated temporary directory and database. It launches and terminates only the installed command process required for that test, uses bounded timeouts, and removes temporary data after completion. Tests must never discover or open the user's normal OKF Todo database.
+Each test receives an isolated temporary directory and database. It launches and terminates only the installed processes required for that test, uses bounded timeouts, and removes temporary data after completion. Desktop tests monitor file metadata in the personal OKF Todo data directory to detect unexpected changes. They must never open the personal database or preferences, restore earlier copies, or delete personal files.
 
 Implement every core business case through both supported installed paths:
 
@@ -56,4 +57,4 @@ The installation root is supplied through `OKF_TODO_INSTALL_DIR`. When it is abs
 - The Windows installer must be built and installed before running the suite.
 - Because MCP is part of the core executable, every supported installation exposes the same command surface.
 - The tests run only on Windows and require no administrator rights, network access, AI credentials, or existing OKF Todo data.
-- GUI behavior remains covered separately; adding GUI automation later does not change this contract-test boundary.
+- Desktop checks share the isolation code with the built-code tests. They exercise the installed application through its public interface.

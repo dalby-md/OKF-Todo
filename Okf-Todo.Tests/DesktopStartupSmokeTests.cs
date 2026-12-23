@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OkfTodo.TestSupport;
 using System.Text;
 using Microsoft.Data.Sqlite;
 
@@ -41,29 +42,14 @@ public sealed class DesktopStartupSmokeTests
         using var simulatedPersonalMutex = new DedicatedThreadMutexLease(SingleInstanceMutexName);
 
         var applicationPath = GetWindowsApplicationPath();
-        var testDirectory = Path.Combine(Path.GetTempPath(), "Okf-Todo.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(testDirectory);
-        var databasePath = Path.Combine(testDirectory, "desktop-smoke.db");
-        var preferencesPath = Path.Combine(testDirectory, "desktop-preferences.json");
+        using var session = new DesktopTestSession(applicationPath);
         var output = new StringBuilder();
         var uiReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Process? process = null;
 
         try
         {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = applicationPath,
-                WorkingDirectory = Path.GetDirectoryName(applicationPath)!,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            startInfo.ArgumentList.Add("--database-path");
-            startInfo.ArgumentList.Add(databasePath);
-            startInfo.ArgumentList.Add("--preferences-path");
-            startInfo.ArgumentList.Add(preferencesPath);
-
+            var startInfo = session.CreateStartInfo();
             process = new Process { StartInfo = startInfo };
             DataReceivedEventHandler collect = (_, line) =>
             {
@@ -117,7 +103,6 @@ public sealed class DesktopStartupSmokeTests
 
             process?.Dispose();
             SqliteConnection.ClearAllPools();
-            DeleteTestDirectory(testDirectory);
         }
         }
         finally
@@ -143,26 +128,6 @@ public sealed class DesktopStartupSmokeTests
         lock (output)
         {
             return output.ToString();
-        }
-    }
-
-    private static void DeleteTestDirectory(string path)
-    {
-        // WebView2 can hold files briefly after its process tree is killed.
-        for (var attempt = 1; attempt <= 5 && Directory.Exists(path); attempt++)
-        {
-            try
-            {
-                Directory.Delete(path, recursive: true);
-            }
-            catch (IOException) when (attempt < 5)
-            {
-                Thread.Sleep(500);
-            }
-            catch (UnauthorizedAccessException) when (attempt < 5)
-            {
-                Thread.Sleep(500);
-            }
         }
     }
 

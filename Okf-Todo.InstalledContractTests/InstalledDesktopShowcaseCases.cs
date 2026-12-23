@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using OkfTodo.TestSupport;
 using Microsoft.Playwright;
 
 namespace OkfTodo.InstalledContractTests;
@@ -14,7 +15,6 @@ namespace OkfTodo.InstalledContractTests;
 public sealed class InstalledDesktopShowcaseCases
 {
     private const int TotalChapters = 16;
-    private const string DesktopSingleInstanceMutexName = "OkfTodoSingleInstance";
     private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
 
     // 24x24 teal badge with gold border so human viewers in Watch mode see a real image inside TinyMCE.
@@ -49,36 +49,17 @@ public sealed class InstalledDesktopShowcaseCases
 
         try
         {
-            var personalWindowMutexHeld = Mutex.TryOpenExisting(DesktopSingleInstanceMutexName, out var existingMutex);
-            existingMutex?.Dispose();
-
             var product = InstalledProduct.Load();
-            var personalPreferencesPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Okf-Todo",
-                "app-preferences.json");
-            var personalPreferencesBefore = File.Exists(personalPreferencesPath)
-                ? await File.ReadAllBytesAsync(personalPreferencesPath)
-                : null;
-
-            var testRoot = Path.Combine(
-                Path.GetTempPath(),
-                "Okf-Todo.InstalledContractTests",
-                $"desktop-showcase-{Guid.NewGuid():N}");
-            var databasePath = Path.Combine(testRoot, "installed-desktop-showcase.db");
-            var preferencesPath = Path.Combine(testRoot, "installed-desktop-preferences.json");
-            var webViewProfilePath = Path.Combine(testRoot, "webview2-profile");
+            using var session = new DesktopTestSession(product.ApplicationPath, windowed: true);
+            var testRoot = session.Root;
+            var databasePath = session.DatabasePath;
+            var preferencesPath = session.PreferencesPath;
             var attachmentFilePath = Path.Combine(testRoot, "release-diagnostics.log");
             const string attachmentContent = "2026-12-21T10:55:00Z gateway=node-2 status=504 elapsed_ms=30012\n";
             var expectedAttachmentBytes = Encoding.UTF8.GetBytes(attachmentContent);
             var expectedAttachmentSha256 = Convert.ToHexString(SHA256.HashData(expectedAttachmentBytes)).ToLowerInvariant();
 
-            Directory.CreateDirectory(testRoot);
-            Directory.CreateDirectory(webViewProfilePath);
             await File.WriteAllBytesAsync(attachmentFilePath, expectedAttachmentBytes);
-            await File.WriteAllTextAsync(
-                preferencesPath,
-                "{\"windowWidth\":1480,\"windowHeight\":940,\"windowIsMaximized\":false}");
 
             var cdpPort = ReserveLoopbackPort();
             var logLines = new ConcurrentQueue<string>();
@@ -89,21 +70,7 @@ public sealed class InstalledDesktopShowcaseCases
 
             try
             {
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = product.ApplicationPath,
-                    WorkingDirectory = product.RootPath,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
-                startInfo.ArgumentList.Add("--database-path");
-                startInfo.ArgumentList.Add(databasePath);
-                startInfo.ArgumentList.Add("--preferences-path");
-                startInfo.ArgumentList.Add(preferencesPath);
-                startInfo.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = $"--remote-debugging-port={cdpPort}";
-                startInfo.Environment["WEBVIEW2_USER_DATA_FOLDER"] = webViewProfilePath;
-
+                var startInfo = session.CreateStartInfo(cdpPort);
                 appProcess = new Process { StartInfo = startInfo };
                 DataReceivedEventHandler onOutput = (_, args) =>
                 {
@@ -129,11 +96,8 @@ public sealed class InstalledDesktopShowcaseCases
                 var completed = await Task.WhenAny(uiLoadingTcs.Task, exitedTask, Task.Delay(TimeSpan.FromSeconds(45)));
                 if (completed == exitedTask)
                 {
-                    var hint = personalWindowMutexHeld && appProcess.ExitCode == 0 && logLines.IsEmpty
-                        ? " (Close any open personal OKF Todo window before running the showcase.)"
-                        : string.Empty;
                     Assert.Fail(
-                        $"Installed Okf-Todo.exe exited prematurely with code 0x{appProcess.ExitCode:X8}{hint}.\n"
+                        $"Installed Okf-Todo.exe exited prematurely with code 0x{appProcess.ExitCode:X8}.\n"
                         + string.Join(Environment.NewLine, logLines));
                 }
 
@@ -189,7 +153,7 @@ public sealed class InstalledDesktopShowcaseCases
                       && ((typeof window.external?.sendMessage === 'function') || Boolean(window.chrome?.webview))
                     """));
 
-                await AssertSecondGuiBlockedAndOkfCommandAllowedAsync(product, databasePath, testRoot);
+                await AssertSecondGuiBlockedAndOkfCommandAllowedAsync(product, session);
 
                 await page.Locator("#first-run-overlay:not([hidden])").WaitForAsync();
                 await pacer.ClickAsync(
@@ -212,11 +176,9 @@ public sealed class InstalledDesktopShowcaseCases
                 await pacer.ClickAsync(
                     page.Locator("[data-preference-section='database']"),
                     "Opening Data & maintenance");
-                if (await page.Locator("#auto-backup-directory").CountAsync() > 0)
-                {
-                    await page.WaitForFunctionAsync(
-                        "() => (document.querySelector('#auto-backup-directory')?.textContent?.trim()?.length ?? 0) > 0");
-                }
+                await page.WaitForFunctionAsync(
+                    "() => (document.querySelector('#auto-backup-directory')?.textContent?.trim()?.length ?? 0) > 0");
+                Assert.Equal(session.BackupDirectory, await page.Locator("#auto-backup-directory").TextContentAsync());
 
                 await pacer.ClickAsync(
                     page.Locator("#reset-empty-database-button"),
@@ -1176,36 +1138,9 @@ public sealed class InstalledDesktopShowcaseCases
                 Assert.Equal(0, appProcess.ExitCode);
                 Assert.True(File.Exists(preferencesPath), $"Expected isolated preferences file at {preferencesPath}.");
 
-                using (var isolatedPrefsDoc = JsonDocument.Parse(await File.ReadAllTextAsync(preferencesPath)))
-                {
-                    if (isolatedPrefsDoc.RootElement.TryGetProperty("colorScheme", out var isolatedScheme))
-                    {
-                        // Installed build supports --preferences-path: personal preferences must remain untouched.
-                        Assert.Equal("DARK", isolatedScheme.GetString());
-                        Assert.True(isolatedPrefsDoc.RootElement.TryGetProperty("windowIsMaximized", out _));
-                        if (personalPreferencesBefore is not null)
-                        {
-                            var personalPreferencesAfter = await File.ReadAllBytesAsync(personalPreferencesPath);
-                            Assert.Equal(personalPreferencesBefore, personalPreferencesAfter);
-                        }
-                    }
-                    else if (File.Exists(personalPreferencesPath))
-                    {
-                        // Installed build predates --preferences-path (e.g. v1.0.5): verify persistence, then restore snapshot.
-                        using var fallbackPrefsDoc = JsonDocument.Parse(await File.ReadAllTextAsync(personalPreferencesPath));
-                        Assert.Equal("DARK", fallbackPrefsDoc.RootElement.GetProperty("colorScheme").GetString());
-                        Assert.True(fallbackPrefsDoc.RootElement.TryGetProperty("windowIsMaximized", out _));
-                        if (personalPreferencesBefore is not null)
-                        {
-                            await File.WriteAllBytesAsync(personalPreferencesPath, personalPreferencesBefore);
-                            Assert.Equal(personalPreferencesBefore, await File.ReadAllBytesAsync(personalPreferencesPath));
-                        }
-                        else
-                        {
-                            File.Delete(personalPreferencesPath);
-                        }
-                    }
-                }
+                using var isolatedPrefsDoc = JsonDocument.Parse(await File.ReadAllTextAsync(preferencesPath));
+                Assert.Equal("DARK", isolatedPrefsDoc.RootElement.GetProperty("colorScheme").GetString());
+                Assert.True(isolatedPrefsDoc.RootElement.TryGetProperty("windowIsMaximized", out _));
             }
             finally
             {
@@ -1253,16 +1188,6 @@ public sealed class InstalledDesktopShowcaseCases
 
                 appProcess?.Dispose();
                 SqliteConnection.ClearAllPools();
-                DeleteDirectoryWithRetry(testRoot);
-
-                if (personalPreferencesBefore is not null && File.Exists(personalPreferencesPath))
-                {
-                    var currentBytes = await File.ReadAllBytesAsync(personalPreferencesPath);
-                    if (!currentBytes.AsSpan().SequenceEqual(personalPreferencesBefore))
-                    {
-                        await File.WriteAllBytesAsync(personalPreferencesPath, personalPreferencesBefore);
-                    }
-                }
             }
         }
         finally
@@ -1431,24 +1356,10 @@ public sealed class InstalledDesktopShowcaseCases
             """);
 
     private static async Task AssertSecondGuiBlockedAndOkfCommandAllowedAsync(
-        InstalledProduct product,
-        string databasePath,
-        string testRoot)
+        InstalledProduct product, DesktopTestSession session)
     {
-        var blockedPrefsDir = Path.Combine(testRoot, "blocked-second-gui-prefs");
-        var blockedPrefsPath = Path.Combine(blockedPrefsDir, "prefs.json");
-        using (var secondGui = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = product.ApplicationPath,
-                WorkingDirectory = product.RootPath,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                ArgumentList = { "--database-path", databasePath, "--preferences-path", blockedPrefsPath }
-            }
-        })
+        var databasePath = session.DatabasePath;
+        using (var secondGui = new Process { StartInfo = session.CreateStartInfo(secondInstance: true) })
         {
             Assert.True(secondGui.Start());
             var stdoutTask = secondGui.StandardOutput.ReadToEndAsync();
@@ -1457,7 +1368,7 @@ public sealed class InstalledDesktopShowcaseCases
             var output = (await stdoutTask) + (await stderrTask);
             Assert.Equal(0, secondGui.ExitCode);
             Assert.DoesNotContain("Static UI is ready at", output, StringComparison.Ordinal);
-            Assert.False(Directory.Exists(blockedPrefsDir));
+            Assert.False(Directory.Exists(session.SecondPreferencesDirectory));
         }
 
         using (var okfCli = new Process
@@ -1470,7 +1381,7 @@ public sealed class InstalledDesktopShowcaseCases
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                ArgumentList = { "--okf-command", "--okf-database-path", databasePath }
+                ArgumentList = { "--okf-command", "--okf-database-path", databasePath, "--preferences-path", session.PreferencesPath }
             }
         })
         {
@@ -1580,21 +1491,4 @@ public sealed class InstalledDesktopShowcaseCases
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-    private static void DeleteDirectoryWithRetry(string path)
-    {
-        for (var attempt = 1; attempt <= 12 && Directory.Exists(path); attempt++)
-        {
-            try
-            {
-                Directory.Delete(path, recursive: true);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                if (attempt < 12)
-                {
-                    Thread.Sleep(500);
-                }
-            }
-        }
-    }
 }

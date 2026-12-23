@@ -23,7 +23,11 @@ The project has no references to OKF Todo application projects and never opens r
 
 ## Run against the default installation
 
-Tests pass isolated `--database-path` and `--preferences-path` arguments, so your personal OKF Todo window can stay open:
+Before a desktop test starts OKF Todo, the runner checks that the executable matches the installed DLL and that the DLL declares `OkfTodo.DesktopTestIsolation` version `1`. An older or mismatched installation fails this check before the runner opens a window. Use a current build for desktop tests.
+
+Each desktop test uses a new temporary directory for SQLite, settings, backups and WebView2. You can leave your personal window open. Avoid editing personal tasks or settings during the run. Changes to the personal database, its SQLite sidecars, preferences, pending database operations or files in the default **Backups** folder fail the test, even when another process made the change. The runner checks file metadata and never restores or deletes personal files. It does not read your preferences to locate custom backup folders.
+
+Run the standard checks from the repository root.
 
 ```powershell
 dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.csproj -c Release

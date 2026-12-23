@@ -235,6 +235,8 @@ public sealed class OkfCommandProcessTests
         startInfo.ArgumentList.Add("--okf-command");
         startInfo.ArgumentList.Add("--okf-database-path");
         startInfo.ArgumentList.Add(databasePath);
+        startInfo.ArgumentList.Add("--preferences-path");
+        startInfo.ArgumentList.Add(Path.ChangeExtension(databasePath, ".preferences.json"));
 
         using var process = new Process { StartInfo = startInfo };
         Assert.True(process.Start());

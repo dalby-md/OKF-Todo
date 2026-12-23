@@ -104,6 +104,8 @@ internal sealed class OkfCommandClient(InstalledProduct product, string database
         startInfo.ArgumentList.Add("--okf-command");
         startInfo.ArgumentList.Add("--okf-database-path");
         startInfo.ArgumentList.Add(databasePath);
+        startInfo.ArgumentList.Add("--preferences-path");
+        startInfo.ArgumentList.Add(Path.ChangeExtension(databasePath, ".preferences.json"));
 
         using var process = new Process { StartInfo = startInfo };
         if (!process.Start())

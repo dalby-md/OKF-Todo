@@ -501,7 +501,7 @@ if (-not $SkipDesktopSmoke -and $effectiveFilter -notmatch 'Category!=DesktopSmo
         catch { $false }
     })
     if ($openWindows.Count -gt 0) {
-        Write-Warning 'An OKF Todo desktop window is currently open. Close it if desktop GUI tests fail on single-instance checks.'
+        Write-Warning 'OKF Todo can stay open. Changes to personal data or settings during a desktop test will fail its isolation check.'
     }
 }
 
