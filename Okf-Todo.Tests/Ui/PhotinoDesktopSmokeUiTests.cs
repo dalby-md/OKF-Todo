@@ -111,6 +111,7 @@ public sealed partial class NewTaskDialogUiTests
             };
 
             await WaitForAppStartedAsync(page);
+            await HoldUndoTimerAsync(page);
 
             // 1. Confirm genuine native Photino WebView2 IPC (no Kestrel fetch bridge adapter).
             Assert.True(await page.EvaluateAsync<bool>(
@@ -123,11 +124,9 @@ public sealed partial class NewTaskDialogUiTests
             // exits cleanly before initializing preferences or UI, while --okf-command bypasses the mutex.
             using (var secondGui = session.Start(executablePath, secondInstance: true))
             {
-                var secondStdoutTask = secondGui.StandardOutput.ReadToEndAsync();
-                var secondStderrTask = secondGui.StandardError.ReadToEndAsync();
-                await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-                var secondOutput = (await secondStdoutTask) + (await secondStderrTask);
-                Assert.Equal(0, secondGui.ExitCode);
+                var second = await TestProcess.CollectAsync(secondGui, TimeSpan.FromSeconds(10));
+                var secondOutput = second.Stdout + second.Stderr;
+                Assert.Equal(0, second.ExitCode);
                 Assert.DoesNotContain("Static UI is ready at", secondOutput, StringComparison.Ordinal);
                 Assert.False(Directory.Exists(session.SecondPreferencesDirectory));
             }
@@ -342,8 +341,7 @@ public sealed partial class NewTaskDialogUiTests
 
             if (appProcess is { HasExited: false })
             {
-                appProcess.Kill(entireProcessTree: true);
-                await appProcess.WaitForExitAsync();
+                await TestProcess.StopAsync(appProcess);
             }
 
             appProcess?.Dispose();

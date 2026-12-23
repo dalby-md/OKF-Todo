@@ -564,6 +564,7 @@ public sealed partial class NewTaskDialogUiTests
             $"{fixture.BaseUrl}/index.html?v=function-key-shortcuts-{bodyFormatCode.ToLowerInvariant()}",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         await WaitForAppStartedAsync(page);
+        await HoldUndoTimerAsync(page);
         await DismissFirstRunPromptAsync(page);
 
         Assert.Equal("F1", await page.Locator("#help-button").GetAttributeAsync("aria-keyshortcuts"));
@@ -1382,6 +1383,7 @@ public sealed partial class NewTaskDialogUiTests
             $"{fixture.BaseUrl}/index.html?v=semantic-task-detail-slots",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         await WaitForAppStartedAsync(page);
+        await HoldUndoTimerAsync(page);
 
         Assert.Equal(taskTitle, await page.Locator("#task-title").InputValueAsync());
 
@@ -2019,6 +2021,7 @@ public sealed partial class NewTaskDialogUiTests
             $"{fixture.BaseUrl}/index.html?v=view-wide-trash-actions-contract",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         await WaitForAppStartedAsync(page);
+        await HoldUndoTimerAsync(page);
 
         Assert.Equal(4, await page.Locator("#task-list .task-row").CountAsync());
 

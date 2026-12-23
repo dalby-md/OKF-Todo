@@ -87,8 +87,7 @@ public sealed class DesktopStartupSmokeTests
             {
                 if (process is { HasExited: false })
                 {
-                    process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync();
+                    await TestProcess.StopAsync(process);
                 }
 
                 process?.Dispose();

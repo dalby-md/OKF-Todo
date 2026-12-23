@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using OkfTodo.TestSupport;
 using Photino.Okf_Todo.Data;
 using Photino.Okf_Todo.Mcp;
 using Photino.Okf_Todo.Services;
@@ -338,19 +339,12 @@ public sealed class McpServerProcessTests
             using var reopenResponse = await ReadResponseAsync(process, 11);
             Assert.Equal("ACTIVE", ReadTextContent(reopenResponse).GetProperty("taskStatusCode").GetString());
 
-            process.StandardInput.Close();
-            using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await process.WaitForExitAsync(exitTimeout.Token);
-            Assert.Equal(0, process.ExitCode);
-            Assert.Contains("OKF Todo MCP server is using database", await standardErrorTask);
+            var stderr = await FinishAsync(process, standardErrorTask);
+            Assert.Contains("OKF Todo MCP server is using database", stderr);
         }
         finally
         {
-            if (process is { HasExited: false })
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
+            if (process is { HasExited: false }) await TestProcess.StopAsync(process);
 
             process?.Dispose();
             SqliteConnection.ClearAllPools();
@@ -428,7 +422,7 @@ public sealed class McpServerProcessTests
 
             process = new Process { StartInfo = startInfo };
             Assert.True(process.Start());
-            _ = process.StandardError.ReadToEndAsync();
+            var standardErrorTask = process.StandardError.ReadToEndAsync();
 
             var nextRequestId = 1;
             await SendAsync(process, new
@@ -508,16 +502,11 @@ public sealed class McpServerProcessTests
             });
             Assert.Equal(danishTaskId, Assert.Single(tagCaseSearch.EnumerateArray()).GetProperty("id").GetInt32());
 
-            process.StandardInput.Close();
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            await FinishAsync(process, standardErrorTask);
         }
         finally
         {
-            if (process is { HasExited: false })
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
+            if (process is { HasExited: false }) await TestProcess.StopAsync(process);
 
             process?.Dispose();
             SqliteConnection.ClearAllPools();
@@ -1050,19 +1039,11 @@ public sealed class McpServerProcessTests
             var postErrorCheck = await CallToolAsync("task_get", new { id = primaryTaskId });
             Assert.Equal("Investigate webhook timeout", postErrorCheck.GetProperty("title").GetString());
 
-            process.StandardInput.Close();
-            using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await process.WaitForExitAsync(exitTimeout.Token);
-            Assert.Equal(0, process.ExitCode);
-            _ = await standardErrorTask;
+            await FinishAsync(process, standardErrorTask);
         }
         finally
         {
-            if (process is { HasExited: false })
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
+            if (process is { HasExited: false }) await TestProcess.StopAsync(process);
 
             process?.Dispose();
             SqliteConnection.ClearAllPools();
@@ -1158,10 +1139,21 @@ public sealed class McpServerProcessTests
         return ("dotnet", [dllPath]);
     }
 
+    private static async Task<string> FinishAsync(Process process, Task<string> stderr)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        process.StandardInput.Close();
+        var remaining = process.StandardOutput.ReadToEndAsync(timeout.Token);
+        await process.WaitForExitAsync(timeout.Token);
+        await Task.WhenAll(remaining, stderr).WaitAsync(timeout.Token);
+        Assert.Equal(0, process.ExitCode);
+        return await stderr;
+    }
+
     private static async Task SendAsync(Process process, object message)
     {
-        await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(message, JsonOptions));
-        await process.StandardInput.FlushAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await TestProcess.WriteAsync(process, JsonSerializer.Serialize(message, JsonOptions) + "\n", timeout.Token);
     }
 
     private static async Task<JsonDocument> ReadResponseAsync(Process process, int id)
@@ -1169,7 +1161,7 @@ public sealed class McpServerProcessTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {
-            var line = await process.StandardOutput.ReadLineAsync(timeout.Token);
+            var line = await process.StandardOutput.ReadLineAsync(timeout.Token).AsTask().WaitAsync(timeout.Token);
             if (line is null)
             {
                 throw new InvalidOperationException($"MCP server stdout closed before response {id}.");

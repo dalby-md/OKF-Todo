@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OkfTodo.TestSupport;
 using System.Text.Json;
 
 namespace OkfTodo.InstalledContractTests;
@@ -107,32 +108,8 @@ internal sealed class OkfCommandClient(InstalledProduct product, string database
         startInfo.ArgumentList.Add("--preferences-path");
         startInfo.ArgumentList.Add(Path.ChangeExtension(databasePath, ".preferences.json"));
 
-        using var process = new Process { StartInfo = startInfo };
-        if (!process.Start())
-        {
-            throw new InvalidOperationException($"Could not start installed application '{product.ApplicationPath}'.");
-        }
-
-        var standardOutputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var standardErrorTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.StandardInput.WriteAsync(request.AsMemory(), cancellationToken);
-        process.StandardInput.Close();
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(45));
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"Installed OKF command '{commandType}' did not exit within 45 seconds.");
-        }
-
-        var standardOutput = await standardOutputTask;
-        var standardError = await standardErrorTask;
-        return (process.ExitCode, messageId, standardOutput, standardError);
+        var result = await TestProcess.RunAsync(startInfo, TimeSpan.FromSeconds(45), request, cancellationToken);
+        return (result.ExitCode, messageId, result.Stdout, result.Stderr);
     }
 }
 

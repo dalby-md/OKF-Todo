@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OkfTodo.TestSupport;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,7 @@ public sealed class OkfBundleAndCiTests
             await AssertPureCSharpTableAndColumnParityAsync(databasePath, bundleDirectory);
 
             // 2. Execute the Python OKF validator and live schema drift checker used by CI.
-            var pythonCommand = TryResolvePythonCommand();
+            var pythonCommand = await TryResolvePythonCommandAsync();
             if (pythonCommand is not null)
             {
                 var validateScript = Path.Combine(
@@ -226,7 +227,7 @@ public sealed class OkfBundleAndCiTests
     private static string ResolveRepoRoot() =>
         Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
 
-    private static (string Executable, string[] PrefixArgs)? TryResolvePythonCommand()
+    private static async Task<(string Executable, string[] PrefixArgs)?> TryResolvePythonCommandAsync()
     {
         (string Executable, string[] PrefixArgs)[] candidates = OperatingSystem.IsWindows()
             ? [("python", []), ("py", ["-3"])]
@@ -236,24 +237,11 @@ public sealed class OkfBundleAndCiTests
         {
             try
             {
-                using var probe = new Process
-                {
-                    StartInfo = new ProcessStartInfo
-                    {
-                        FileName = candidate.Executable,
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true
-                    }
-                };
-                foreach (var arg in candidate.PrefixArgs)
-                {
-                    probe.StartInfo.ArgumentList.Add(arg);
-                }
-
-                probe.StartInfo.ArgumentList.Add("--version");
-                if (probe.Start() && probe.WaitForExit(5000) && probe.ExitCode == 0)
+                var probe = new ProcessStartInfo(candidate.Executable) { CreateNoWindow = true };
+                foreach (var arg in candidate.PrefixArgs) probe.ArgumentList.Add(arg);
+                probe.ArgumentList.Add("--version");
+                var result = await TestProcess.RunAsync(probe, TimeSpan.FromSeconds(5));
+                if (result.ExitCode == 0)
                 {
                     return candidate;
                 }
@@ -272,36 +260,25 @@ public sealed class OkfBundleAndCiTests
         IReadOnlyList<string> args,
         string workingDirectory)
     {
-        using var process = new Process
+        var info = new ProcessStartInfo(python.Executable)
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = python.Executable,
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            }
+            WorkingDirectory = workingDirectory,
+            CreateNoWindow = true
         };
         foreach (var prefix in python.PrefixArgs)
         {
-            process.StartInfo.ArgumentList.Add(prefix);
+            info.ArgumentList.Add(prefix);
         }
 
-        process.StartInfo.ArgumentList.Add("-B");
-        process.StartInfo.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
+        info.ArgumentList.Add("-B");
+        info.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
 
         foreach (var arg in args)
         {
-            process.StartInfo.ArgumentList.Add(arg);
+            info.ArgumentList.Add(arg);
         }
 
-        Assert.True(process.Start());
-        var stdOutTask = process.StandardOutput.ReadToEndAsync();
-        var stdErrTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
-        return (process.ExitCode, await stdOutTask, await stdErrTask);
+        return await TestProcess.RunAsync(info, TimeSpan.FromSeconds(30));
     }
 
     private static void CopyDirectory(string sourceDir, string destinationDir)

@@ -22,7 +22,8 @@ public sealed partial class NewTaskDialogUiTests
         int height = 1058,
         Func<UiAppFixture, Task>? prepare = null,
         bool failOnConsoleErrors = true,
-        DateTime? fixedLocalTime = null)
+        DateTime? fixedLocalTime = null,
+        bool installClock = false)
     {
         var clock = fixedLocalTime is DateTime time
             ? new Okf_Todo.Tests.FixedTimeProvider(time.ToUniversalTime(), TimeZoneInfo.Local)
@@ -42,6 +43,7 @@ public sealed partial class NewTaskDialogUiTests
         await context.AddInitScriptAsync(BridgeAdapterScript);
 
         var page = await context.NewPageAsync();
+        if (installClock) await page.Clock.InstallAsync();
         if (fixedLocalTime.HasValue)
         {
             await page.Clock.SetFixedTimeAsync(fixedLocalTime.Value);

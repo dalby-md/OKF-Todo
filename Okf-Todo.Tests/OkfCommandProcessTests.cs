@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OkfTodo.TestSupport;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -236,29 +237,8 @@ public sealed class OkfCommandProcessTests
         startInfo.ArgumentList.Add("--preferences-path");
         startInfo.ArgumentList.Add(Path.ChangeExtension(databasePath, ".preferences.json"));
 
-        using var process = new Process { StartInfo = startInfo };
-        Assert.True(process.Start());
-
-        var standardOutputTask = process.StandardOutput.ReadToEndAsync();
-        var standardErrorTask = process.StandardError.ReadToEndAsync();
-        await process.StandardInput.WriteAsync(standardInput);
-        process.StandardInput.Close();
-
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw new TimeoutException("The OKF command process did not exit within 30 seconds.");
-        }
-
-        return new CommandProcessResult(
-            process.ExitCode,
-            await standardOutputTask,
-            await standardErrorTask);
+        var result = await TestProcess.RunAsync(startInfo, TimeSpan.FromSeconds(30), standardInput);
+        return new CommandProcessResult(result.ExitCode, result.Stdout, result.Stderr);
     }
 
     private static string GetWindowsApplicationPath()

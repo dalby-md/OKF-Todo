@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using OkfTodo.TestSupport;
 
 namespace Okf_Todo.Tests;
 
@@ -55,34 +56,21 @@ public sealed class InstallerMcpConfigTests
             await File.WriteAllTextAsync(Path.Combine(okfStaging, "index.md"), "# OKF stub");
             await File.WriteAllTextAsync(Path.Combine(integrationStaging, "README.md"), "# Integration stub");
 
-            using (var compile = new Process
+            var compiler = new ProcessStartInfo(isccPath!)
             {
-                StartInfo = new ProcessStartInfo
+                WorkingDirectory = installerDir,
+                CreateNoWindow = true,
+                ArgumentList =
                 {
-                    FileName = isccPath!,
-                    WorkingDirectory = installerDir,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    ArgumentList =
-                    {
-                        "/Q",
-                        "/DAppVersion=1.0.5",
-                        "/DTestNoSystemChanges=1",
-                        Path.Combine(installerDir, "Okf-Todo.iss")
-                    }
+                    "/Q",
+                    "/DAppVersion=1.0.5",
+                    "/DTestNoSystemChanges=1",
+                    Path.Combine(installerDir, "Okf-Todo.iss")
                 }
-            })
-            {
-                Assert.True(compile.Start());
-                var stdout = compile.StandardOutput.ReadToEndAsync();
-                var stderr = compile.StandardError.ReadToEndAsync();
-                await compile.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
-                Assert.True(
-                    compile.ExitCode == 0,
-                    $"ISCC.exe failed with code {compile.ExitCode}:\n{await stdout}\n{await stderr}");
-            }
+            };
+            var compile = await TestProcess.RunAsync(compiler, TimeSpan.FromSeconds(60));
+            Assert.True(compile.ExitCode == 0,
+                $"ISCC.exe failed with code {compile.ExitCode}:\n{compile.Stdout}\n{compile.Stderr}");
 
             var compiledSetup = Path.Combine(
                 miniRepo,
@@ -92,30 +80,22 @@ public sealed class InstallerMcpConfigTests
             Assert.True(File.Exists(compiledSetup), $"Compiled setup executable not found at {compiledSetup}.");
 
             var installLogPath = Path.Combine(tempRoot, "inno-install.log");
-            using (var install = new Process
+            var setup = new ProcessStartInfo(compiledSetup)
             {
-                StartInfo = new ProcessStartInfo
+                WorkingDirectory = tempRoot,
+                CreateNoWindow = true,
+                ArgumentList =
                 {
-                    FileName = compiledSetup,
-                    WorkingDirectory = tempRoot,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    ArgumentList =
-                    {
-                        "/VERYSILENT",
-                        "/SUPPRESSMSGBOXES",
-                        "/NORESTART",
-                        $"/LOG={installLogPath}",
-                        $"/DIR={installTarget}"
-                    }
+                    "/VERYSILENT",
+                    "/SUPPRESSMSGBOXES",
+                    "/NORESTART",
+                    $"/LOG={installLogPath}",
+                    $"/DIR={installTarget}"
                 }
-            })
-            {
-                Assert.True(install.Start());
-                await install.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
-                var installLog = File.Exists(installLogPath) ? await File.ReadAllTextAsync(installLogPath) : "(no log)";
-                Assert.True(install.ExitCode == 0, $"Silent test install exited with {install.ExitCode}:\n{installLog}");
-            }
+            };
+            var install = await TestProcess.RunAsync(setup, TimeSpan.FromSeconds(60));
+            var installLog = File.Exists(installLogPath) ? await File.ReadAllTextAsync(installLogPath) : "(no log)";
+            Assert.True(install.ExitCode == 0, $"Silent test install exited with {install.ExitCode}:\n{installLog}");
 
             var mcpConfigPath = Path.Combine(installTarget, "integration", "mcp-config.json");
             Assert.True(File.Exists(mcpConfigPath), $"Expected mcp-config.json at {mcpConfigPath}.");

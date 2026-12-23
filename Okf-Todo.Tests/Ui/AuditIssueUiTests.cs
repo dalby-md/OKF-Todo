@@ -145,6 +145,7 @@ public sealed partial class NewTaskDialogUiTests
     {
         await RunAuditCheckAsync(async (page, fixture) =>
         {
+            await HoldUndoTimerAsync(page);
             await page.Locator("#task-search").FillAsync("Follow up on ServiceDesk incident");
             await page.Locator("#task-list .task-row").First.ClickAsync();
             await page.Locator("#task-hidden-context-toggle").WaitForAsync();

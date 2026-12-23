@@ -216,6 +216,9 @@ public sealed class Slice1And3BackendHardeningTests
         await using var begin = writer.CreateCommand();
         begin.CommandText = "BEGIN IMMEDIATE;";
         await begin.ExecuteNonQueryAsync();
+        // Do not start the release timer until the contender has actually hit SQLITE_BUSY.
+        var busy = await Assert.ThrowsAsync<SqliteException>(contend);
+        Assert.Equal(5, busy.SqliteErrorCode);
         var release = ReleaseAfterContentionAsync();
         try
         {
@@ -304,15 +307,16 @@ public sealed class Slice1And3BackendHardeningTests
                     Assert.Equal(1L, Convert.ToInt64(await udfAfterDirectReopenCmd.ExecuteScalarAsync()));
                 }
 
-                // Hold a write lock briefly on a separate raw connection and confirm AppDbContext
-                // waits via busy_timeout instead of failing immediately with SQLITE_BUSY.
+                // The first save must hit a real lock. Retry on the same connection while the
+                // writer releases the lock within the configured busy timeout.
                 await using var rawWriter = new SqliteConnection(
                     DatabasePathProvider.CreateConnectionString(databasePath, pooling: false));
                 await rawWriter.OpenAsync();
+                await using var contenderContext = CreateFileContext(databasePath, pooling: true);
+                await contenderContext.Database.OpenConnectionAsync();
+                var contenderService = CreateTaskService(contenderContext, loggerFactory);
                 await WithWriteLockAsync(rawWriter, async () =>
                 {
-                    await using var contenderContext = CreateFileContext(databasePath, pooling: true);
-                    var contenderService = CreateTaskService(contenderContext, loggerFactory);
                     var createdUnderContention = await contenderService.CreateAsync(
                         new TaskSaveRequest(
                             null,

@@ -120,6 +120,7 @@ public sealed class InstalledDesktopShowcaseCases
 
                 var pacer = new DesktopGuiPacer(page, guiMode, TotalChapters);
                 await pacer.WaitForAppIdleAsync();
+                await HoldUndoTimerAsync(page);
                 Assert.True(
                     await page.Locator("#task-type option").CountAsync() > 0,
                     "Expected task lookups to be loaded on startup.");
@@ -311,7 +312,7 @@ public sealed class InstalledDesktopShowcaseCases
                 await pacer.SelectByValueAsync(page.Locator("#task-type"), "ERROR", "Setting Task type to Error", waitForIdle: false);
                 await pacer.SelectByValueAsync(page.Locator("#task-priority"), "URGENT", "Setting Priority to Urgent", waitForIdle: false);
 
-                var yesterdayIso = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd");
+                var yesterdayIso = IsoDate(DateTime.Today.AddDays(-1));
                 await pacer.FillOrTypeAsync(
                     page.Locator("#task-deadline"),
                     yesterdayIso,
@@ -1341,11 +1342,9 @@ public sealed class InstalledDesktopShowcaseCases
         var databasePath = session.DatabasePath;
         using (var secondGui = session.Start(product.ApplicationPath, secondInstance: true))
         {
-            var stdoutTask = secondGui.StandardOutput.ReadToEndAsync();
-            var stderrTask = secondGui.StandardError.ReadToEndAsync();
-            await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            var output = (await stdoutTask) + (await stderrTask);
-            Assert.Equal(0, secondGui.ExitCode);
+            var second = await TestProcess.CollectAsync(secondGui, TimeSpan.FromSeconds(10));
+            var output = second.Stdout + second.Stderr;
+            Assert.Equal(0, second.ExitCode);
             Assert.DoesNotContain("Static UI is ready at", output, StringComparison.Ordinal);
             Assert.False(Directory.Exists(session.SecondPreferencesDirectory));
         }

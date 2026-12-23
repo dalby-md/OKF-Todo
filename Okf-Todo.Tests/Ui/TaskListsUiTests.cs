@@ -126,6 +126,7 @@ public sealed partial class NewTaskDialogUiTests
         await RunWorkspaceTestAsync("task-list-move", width: 1600, height: 1000,
             prepare: fixture => SeedSupportTaskAsync(fixture, title), test: async (page, fixture) =>
         {
+            await HoldUndoTimerAsync(page);
             await SelectAllListsScopeAsync(page);
             await WaitForSelectedTaskListPillAsync(page, SupportListName);
 
@@ -161,9 +162,10 @@ public sealed partial class NewTaskDialogUiTests
     [Fact]
     public async Task BulkMoveToList_CanBeUndone()
     {
-        await RunWorkspaceTestAsync("task-list-bulk-move", width: 1600, height: 1000,
+        await RunWorkspaceTestAsync("task-list-bulk-move", width: 1600, height: 1000, installClock: true,
             prepare: fixture => SeedSupportTaskAsync(fixture, "Bulk move support task"), test: async (page, fixture) =>
         {
+            await HoldUndoTimerAsync(page);
             await SelectAllListsScopeAsync(page);
             await WaitForSelectedTaskListPillAsync(page, SupportListName);
 
@@ -173,6 +175,9 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-list-move-destination").SelectOptionAsync(new SelectOptionValue { Label = "Default list" });
             await page.Locator("#task-list-move-confirm").ClickAsync();
             await WaitForSelectedTaskListPillAsync(page, "Default list");
+            await WaitForAppIdleAsync(page);
+            await page.Clock.FastForwardAsync(16_000);
+            Assert.True(await page.Locator("#task-undo-button").IsVisibleAsync());
             await page.Locator("#task-undo-button").ClickAsync();
             await WaitForSelectedTaskListPillAsync(page, SupportListName);
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Playwright;
 
 namespace Okf_Todo.UiTests;
@@ -20,6 +21,8 @@ public sealed partial class NewTaskDialogUiTests
             {
                 await DismissFirstRunPromptAsync(page);
 
+                // The wire format always uses Gregorian dates, including under a Buddhist calendar.
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
                 var today = DeadlineTestTime.Date;
                 const string overdueTitle = "Deadline overdue yesterday";
                 const string dueTodayTitle = "Deadline due today";
@@ -121,6 +124,8 @@ public sealed partial class NewTaskDialogUiTests
             {
                 await DismissFirstRunPromptAsync(page);
 
+                // The wire format always uses Gregorian dates, including under a Buddhist calendar.
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
                 var today = DeadlineTestTime.Date;
                 const string overdueTitle = "Overdue stays red";
                 const string dueTodayTitle = "Due today toggles with N";
@@ -217,7 +222,7 @@ public sealed partial class NewTaskDialogUiTests
             taskPriorityCode = "NORMAL",
             body = "",
             bodyFormatCode = "HTML",
-            deadline = localDeadline.ToString("yyyy-MM-dd")
+            deadline = IsoDate(localDeadline)
         });
         return (await fixture.ReadTaskEvidenceAsync(title)).TaskId;
     }

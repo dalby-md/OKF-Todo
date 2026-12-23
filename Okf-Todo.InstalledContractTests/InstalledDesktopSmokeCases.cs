@@ -67,11 +67,9 @@ public sealed class InstalledDesktopSmokeCases
                 // Confirm a second desktop launch against the same database exits immediately without starting a UI server.
                 using (var secondGui = session.Start(product.ApplicationPath, secondInstance: true))
                 {
-                    var secondStdoutTask = secondGui.StandardOutput.ReadToEndAsync();
-                    var secondStderrTask = secondGui.StandardError.ReadToEndAsync();
-                    await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-                    var secondOutput = (await secondStdoutTask) + (await secondStderrTask);
-                    Assert.Equal(0, secondGui.ExitCode);
+                    var second = await TestProcess.CollectAsync(secondGui, TimeSpan.FromSeconds(10));
+                    var secondOutput = second.Stdout + second.Stderr;
+                    Assert.Equal(0, second.ExitCode);
                     Assert.False(Directory.Exists(session.SecondPreferencesDirectory));
                     Assert.DoesNotContain("Static UI is ready at", secondOutput, StringComparison.Ordinal);
                 }
@@ -82,8 +80,7 @@ public sealed class InstalledDesktopSmokeCases
             {
                 if (appProcess is { HasExited: false })
                 {
-                    appProcess.Kill(entireProcessTree: true);
-                    await appProcess.WaitForExitAsync();
+                    await TestProcess.StopAsync(appProcess);
                 }
 
                 appProcess?.Dispose();

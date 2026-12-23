@@ -6,6 +6,22 @@ namespace OkfTodo.TestSupport;
 // for correction counts as idle, so inspect its error instead of waiting for closure.
 internal static class WorkspaceChecks
 {
+    // Hold only the Undo dismissal. Bridge timeouts also use 15 seconds and must keep running.
+    // The test owns this page and navigation discards the wrapper.
+    public static Task HoldUndoTimerAsync(IPage page) =>
+        page.EvaluateAsync("""
+            () => {
+              const schedule = window.setTimeout.bind(window)
+              window.setTimeout = (callback, delay, ...args) =>
+                callback?.name === 'dismissTrashUndo' && delay === 15000
+                  ? 0
+                  : schedule(callback, delay, ...args)
+            }
+            """);
+
+    public static string IsoDate(DateTime date) =>
+        date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
     public static Task WaitForAppIdleAsync(IPage page) =>
         page.WaitForFunctionAsync("() => document.body?.hasAttribute('data-app-idle')");
 

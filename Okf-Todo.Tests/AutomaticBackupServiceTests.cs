@@ -424,17 +424,26 @@ public sealed class AutomaticBackupServiceTests
         using (var coordinator = harness.Services.GetRequiredService<AutomaticBackupCoordinator>())
         {
             coordinator.Start(
-                initialDelay: TimeSpan.FromMilliseconds(20),
-                checkInterval: TimeSpan.FromSeconds(30));
+                initialDelay: TimeSpan.Zero,
+                checkInterval: TimeSpan.FromHours(1));
 
             var expectedDaily = Path.Combine(harness.RootDirectory, "Backups", "okf-todo-daily-2026-12-21.db");
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-            while (!File.Exists(expectedDaily) && DateTime.UtcNow < deadline)
+            await using var statusScope = harness.Services.CreateAsyncScope();
+            var preferences = statusScope.ServiceProvider.GetRequiredService<AppPreferenceService>();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            // The file is published before pruning and recording the completed backup.
+            AutomaticBackupPreferenceDto recorded;
+            while (true)
             {
-                await Task.Delay(40);
+                recorded = await preferences.GetAutomaticBackupPreferenceAsync(timeout.Token);
+                Assert.Null(recorded.LastError);
+                if (recorded.LastBackupFileName == Path.GetFileName(expectedDaily)) break;
+                await Task.Delay(40, timeout.Token);
             }
 
-            Assert.True(File.Exists(expectedDaily), "Expected AutomaticBackupCoordinator startup check to write daily snapshot.");
+            Assert.Equal(harness.TimeProvider.GetUtcNow(), recorded.LastBackupAtUtc);
+            Assert.False(string.IsNullOrEmpty(recorded.LastBackupFingerprint));
+            Assert.True(File.Exists(expectedDaily));
 
             await using (var editScope = harness.Services.CreateAsyncScope())
             {
@@ -444,6 +453,10 @@ public sealed class AutomaticBackupServiceTests
             }
 
             coordinator.RunWindowClosingBackup(timeout: TimeSpan.FromSeconds(5));
+            var closed = await preferences.GetAutomaticBackupPreferenceAsync(CancellationToken.None);
+            Assert.Equal(AutomaticBackupService.LatestFileName, closed.LastBackupFileName);
+            Assert.NotEqual(recorded.LastBackupFingerprint, closed.LastBackupFingerprint);
+            Assert.Null(closed.LastError);
             Assert.True(File.Exists(Path.Combine(harness.RootDirectory, "Backups", AutomaticBackupService.LatestFileName)));
         }
 
@@ -535,19 +548,53 @@ public sealed class AutomaticBackupServiceTests
         var manualTarget = Path.Combine(harness.RootDirectory, "manual-concurrent.db");
         await using var scopeA = harness.Services.CreateAsyncScope();
         await using var scopeB = harness.Services.CreateAsyncScope();
-        var manualTask = scopeA.ServiceProvider
-            .GetRequiredService<DatabaseBackupService>()
-            .CreateSafetyBackupAsync(manualTarget, CancellationToken.None);
-        var autoTask = scopeB.ServiceProvider
-            .GetRequiredService<AutomaticBackupService>()
-            .RunScheduledCheckAsync(CancellationToken.None);
+        var manual = scopeA.ServiceProvider.GetRequiredService<DatabaseBackupService>();
+        var automatic = scopeB.ServiceProvider.GetRequiredService<DatabaseBackupService>();
+        var autoTarget = Path.Combine(harness.RootDirectory, "automatic-concurrent.db");
+        var source = scopeA.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetDbConnection();
 
-        await Task.WhenAll(manualTask, autoTask);
+        // Pause inside the manual backup, after it has acquired the gate and opened SQLite.
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        source.StateChange += (_, change) =>
+        {
+            if (change.CurrentState != System.Data.ConnectionState.Open) return;
+            opened.TrySetResult();
+            if (!release.Wait(TimeSpan.FromSeconds(30))) throw new TimeoutException("Manual backup was never released.");
+        };
 
-        Assert.False((await manualTask).Cancelled);
-        Assert.True(File.Exists(manualTarget));
-        Assert.Equal(AutomaticBackupRunOutcome.Created, (await autoTask).Outcome);
-        Assert.True(File.Exists((await autoTask).FilePath));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var manualTask = Task.Run(() => manual.CreateSafetyBackupAsync(manualTarget, timeout.Token));
+        Task<DatabaseBackupResult> autoTask;
+        try
+        {
+            await Task.WhenAny(opened.Task, manualTask).WaitAsync(timeout.Token);
+            Assert.True(opened.Task.IsCompletedSuccessfully);
+            autoTask = automatic.CreateAutomaticSnapshotAsync(autoTarget, timeout.Token);
+            Assert.False(manualTask.IsCompleted);
+            Assert.False(autoTask.IsCompleted);
+            Assert.False(File.Exists(autoTarget));
+        }
+        finally
+        {
+            release.Set();
+            Assert.False((await manualTask).Cancelled);
+        }
+
+        Assert.False((await autoTask).Cancelled);
+        foreach (var target in new[] { manualTarget, autoTarget })
+        {
+            await using var snapshot = new SqliteConnection($"Data Source={target};Mode=ReadOnly;Pooling=False");
+            await snapshot.OpenAsync();
+            await using var check = snapshot.CreateCommand();
+            check.CommandText = "SELECT Title FROM TaskItems;";
+            Assert.Equal("Concurrent backup task", await check.ExecuteScalarAsync());
+        }
+
+        var scheduled = await scopeB.ServiceProvider.GetRequiredService<AutomaticBackupService>()
+            .RunScheduledCheckAsync(timeout.Token);
+        Assert.Equal(AutomaticBackupRunOutcome.Created, scheduled.Outcome);
+        Assert.True(File.Exists(scheduled.FilePath));
     }
 
     private sealed class AutomaticBackupTestHarness : IDisposable

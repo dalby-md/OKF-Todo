@@ -38,11 +38,40 @@ public sealed partial class NewTaskDialogUiTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Undo_OnlyExpiresWhenTheDismissalTimerRuns(bool holdUndo)
+    {
+        await RunWorkspaceTestAsync("undo-expiration", installClock: true, test: async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            const string title = "Undo expiration";
+            await CreateTaskThroughDialogAsync(page, title);
+            if (holdUndo) await HoldUndoTimerAsync(page);
+            await TaskRowShell(page, title).Locator(".task-row-more").ClickAsync();
+            await page.Locator("#task-action-menu [data-task-action='trash']").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            var toast = page.Locator("#task-undo-toast");
+            Assert.True(await toast.IsVisibleAsync());
+            await page.Clock.FastForwardAsync(16_000);
+            Assert.Equal(holdUndo, await toast.IsVisibleAsync());
+            if (holdUndo)
+            {
+                await page.Locator("#task-undo-button").ClickAsync();
+                await WaitForAppIdleAsync(page);
+                Assert.True(await toast.IsHiddenAsync());
+                Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
+            }
+        });
+    }
+
     [Fact]
     public async Task RowTrash_CanBeUndoneFromTheToast()
     {
         await RunWorkspaceTestAsync("row-trash-undo", async (page, fixture) =>
         {
+            await HoldUndoTimerAsync(page);
             await DismissFirstRunPromptAsync(page);
             const string title = "Trash and undo browser contract";
             await CreateTaskThroughDialogAsync(page, title);
@@ -54,7 +83,7 @@ public sealed partial class NewTaskDialogUiTests
             Assert.Contains("task.trash", fixture.BridgeMessageTypes);
 
             Assert.False(await page.Locator("#task-undo-button").IsDisabledAsync());
-            await page.Locator("#task-undo-button").DispatchEventAsync("click");
+            await page.Locator("#task-undo-button").ClickAsync();
             await page.Locator(".task-row").Filter(new LocatorFilterOptions { HasText = title }).WaitForAsync();
             Assert.Contains("task.trash.restore", fixture.BridgeMessageTypes);
         });

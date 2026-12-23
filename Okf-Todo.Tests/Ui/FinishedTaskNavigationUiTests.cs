@@ -14,6 +14,7 @@ public sealed partial class NewTaskDialogUiTests
             failOnConsoleErrors: true,
             test: async (page, _) =>
             {
+                await HoldUndoTimerAsync(page);
                 await DismissFirstRunPromptAsync(page);
                 const string firstTitle = "Alpha active task";
                 const string secondTitle = "Beta active task";
@@ -95,6 +96,7 @@ public sealed partial class NewTaskDialogUiTests
             failOnConsoleErrors: true,
             test: async (page, fixture) =>
             {
+                await HoldUndoTimerAsync(page);
                 await DismissFirstRunPromptAsync(page);
                 const string title = "Blocked vendor patch";
                 await CreateTaskThroughDialogAsync(page, title);
@@ -153,6 +155,7 @@ public sealed partial class NewTaskDialogUiTests
             failOnConsoleErrors: true,
             test: async (page, _) =>
             {
+                await HoldUndoTimerAsync(page);
                 await DismissFirstRunPromptAsync(page);
                 const string openTitle = "Open task with unsaved edits";
                 const string otherTitle = "Unselected task to finish";
@@ -216,6 +219,7 @@ public sealed partial class NewTaskDialogUiTests
             failOnConsoleErrors: true,
             test: async (page, _) =>
             {
+                await HoldUndoTimerAsync(page);
                 await DismissFirstRunPromptAsync(page);
                 const string title = "All view mixed lifecycle task";
                 await CreateTaskThroughDialogAsync(page, title);
@@ -252,6 +256,7 @@ public sealed partial class NewTaskDialogUiTests
     {
         await RunWorkspaceTestAsync(
             "finished-task-switch-preference",
+            installClock: true,
             width: 1440,
             height: 900,
             failOnConsoleErrors: true,
@@ -284,14 +289,17 @@ public sealed partial class NewTaskDialogUiTests
                 // Complete switches to Completed view with transition reveal and no Undo toast.
                 await TaskRowShell(page, title).Locator(".task-row").ClickAsync();
                 await WaitForAppIdleAsync(page);
+                var reveal = TaskRowShell(page, title).Locator(".task-row.is-transition-reveal").WaitForAsync();
                 await page.Locator("#complete-button").ClickAsync();
+                await reveal;
                 await WaitForAppIdleAsync(page);
+                await page.Clock.FastForwardAsync(5_000);
 
                 Assert.Equal("Completed", await page.Locator("#task-list-title").TextContentAsync());
                 Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
                 Assert.Equal("Reopen", await page.Locator("#complete-button").TextContentAsync());
                 Assert.True(await page.Locator("#task-undo-toast").IsHiddenAsync());
-                Assert.True(await TaskRowShell(page, title).Locator(".task-row").EvaluateAsync<bool>(
+                Assert.False(await TaskRowShell(page, title).Locator(".task-row").EvaluateAsync<bool>(
                     "el => el.classList.contains('is-transition-reveal')"));
 
                 // Reopen returns to Active; Cancel switches to All view.

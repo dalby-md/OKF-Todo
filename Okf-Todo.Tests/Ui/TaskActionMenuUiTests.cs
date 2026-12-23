@@ -136,11 +136,13 @@ public sealed partial class NewTaskDialogUiTests
     {
         await RunWorkspaceTestAsync(
             "task-action-menu-unselected-row",
+            installClock: true,
             width: 1500,
             height: 960,
             failOnConsoleErrors: true,
             test: async (page, fixture) =>
             {
+                await HoldUndoTimerAsync(page);
                 await DismissFirstRunPromptAsync(page);
                 const string primaryTitle = "Primary editor task";
                 const string secondaryTitle = "Secondary queue task";
@@ -213,6 +215,8 @@ public sealed partial class NewTaskDialogUiTests
                 // Save primaryTitle, then Undo secondaryTitle completion from toast (also restores waiting target!).
                 await page.Locator("#save-button").ClickAsync();
                 await WaitForAppIdleAsync(page);
+                await page.Clock.FastForwardAsync(16_000);
+                Assert.True(await page.Locator("#task-undo-button").IsVisibleAsync());
                 await page.Locator("#task-undo-button").ClickAsync();
                 await WaitForAppIdleAsync(page);
                 Assert.Equal(1, await TaskRowShell(page, secondaryTitle).CountAsync());
@@ -317,6 +321,7 @@ public sealed partial class NewTaskDialogUiTests
             failOnConsoleErrors: true,
             test: async (page, _) =>
             {
+                await HoldUndoTimerAsync(page);
                 await DismissFirstRunPromptAsync(page);
                 const string firstTitle = "Selected task stays active";
                 const string secondTitle = "Menu target completed via F9";
