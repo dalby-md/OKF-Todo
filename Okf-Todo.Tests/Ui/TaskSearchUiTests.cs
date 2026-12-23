@@ -184,17 +184,16 @@ public sealed partial class NewTaskDialogUiTests
     [Fact]
     public async Task TaskSearch_NumberJumpsAcrossListsAndViewsAfterUnsavedChangesCheck()
     {
-        await RunWorkspaceTestAsync("search-number", prepare: CreateSupportListAsync, test: async (page, fixture) =>
+        const string target = "Closed support ticket";
+        await RunWorkspaceTestAsync("search-number", prepare: async fixture =>
         {
-            await DismissFirstRunPromptAsync(page);
-            await SelectAllListsScopeAsync(page);
-            const string target = "Closed support ticket";
-            await CreateTaskInListThroughDialogAsync(page, target, SupportListName);
-            var id = (await fixture.ReadTaskEvidenceAsync(target)).TaskId;
+            var id = await SeedSupportTaskAsync(fixture, target);
             await fixture.SendBridgeAsync("task.complete", new { id });
-            await page.Locator("#task-list-switcher").SelectOptionAsync(new SelectOptionValue { Label = "Default list" });
-            await WaitForAppIdleAsync(page);
-            await CreateTaskThroughDialogAsync(page, $"See #{id}");
+            await fixture.SeedTaskAsync($"See #{id}");
+        }, test: async (page, fixture) =>
+        {
+            var id = (await fixture.ReadTaskEvidenceAsync(target)).TaskId;
+            await WaitForListScopeAndTaskAsync(page, "Default list", $"See #{id}");
             await page.Locator("#task-title").FillAsync("Unfinished draft");
             await page.Locator("#task-filter-button").ClickAsync();
             await page.Locator("#task-status-filter").SelectOptionAsync("ACTIVE");

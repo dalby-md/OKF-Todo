@@ -85,15 +85,6 @@ public sealed partial class NewTaskDialogUiTests
     }
 
     /// <summary>
-    /// Waits until the app is idle: no bridge request, task load, list reload, save or lifecycle
-    /// action is in flight. Call it after each action whose result the test depends on.
-    /// The app starts the work synchronously when a click or key press arrives, so the signal
-    /// cannot report the state from before the action.
-    /// </summary>
-    private static Task WaitForAppIdleAsync(IPage page) =>
-        page.WaitForFunctionAsync("() => document.body.hasAttribute('data-app-idle')");
-
-    /// <summary>
     /// Waits until a freshly opened page has finished starting: lookups, lists, tasks and the
     /// first task are loaded.
     /// </summary>
@@ -114,18 +105,7 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator("#new-task-button").ClickAsync();
         await page.Locator("#new-task-title-input").FillAsync(title);
         await page.Locator("#new-task-save-button").ClickAsync();
-        // A failed save leaves the dialog open for correction. Waiting for it to close
-        // would hide the actual failure behind a Playwright timeout.
-        await WaitForAppIdleAsync(page);
-        var status = await page.Locator("#save-status").TextContentAsync();
-        if (await page.Locator("#new-task-overlay").IsVisibleAsync())
-        {
-            var validation = page.Locator("#new-task-error");
-            var reason = await validation.IsVisibleAsync() ? await validation.TextContentAsync() : status;
-            throw new InvalidOperationException($"New task dialog stayed open after Create task. {reason}");
-        }
-
-        Assert.Equal("Saved", status);
+        await AssertTaskCreatedAsync(page);
     }
 
     /// <summary>

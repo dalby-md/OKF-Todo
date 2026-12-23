@@ -57,8 +57,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list-switcher option').length === 3");
 
             await TaskListManagerRow(page, SupportListName).DragToAsync(TaskListManagerRow(page, "Default list"));
-            await WaitForAppIdleAsync(page);
-            await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'List order saved'");
+            await AssertStatusAsync(page, "List order saved");
             Assert.Equal(
                 SupportListName,
                 await page.Locator(".task-list-manager-row").First.Locator(".task-list-manager-name").TextContentAsync());
@@ -105,9 +104,7 @@ public sealed partial class NewTaskDialogUiTests
             Assert.False(await page.Locator("#new-task-list-field").IsHiddenAsync());
             await page.Locator("#new-task-list-select").SelectOptionAsync(new SelectOptionValue { Label = SupportListName });
             await page.Locator("#new-task-save-button").ClickAsync();
-            await page.Locator("#new-task-overlay").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Hidden });
-            await WaitForAppIdleAsync(page);
-            Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
+            await AssertTaskCreatedAsync(page);
 
             Assert.Equal(SupportListName, await page.Locator("#task-list-owner option:checked").TextContentAsync());
             Assert.Equal(SupportListName, await page.Locator(".task-row.is-selected .task-list-pill").TextContentAsync());
@@ -125,12 +122,12 @@ public sealed partial class NewTaskDialogUiTests
     [Fact]
     public async Task MoveToList_FromTheRowMenuCanBeUndoneInAllListsAndSingleListScope()
     {
-        await RunWorkspaceTestAsync("task-list-move", width: 1600, height: 1000, failOnConsoleErrors: true, prepare: CreateSupportListAsync, test: async (page, fixture) =>
+        const string title = "List-aware support task";
+        await RunWorkspaceTestAsync("task-list-move", width: 1600, height: 1000,
+            prepare: fixture => SeedSupportTaskAsync(fixture, title), test: async (page, fixture) =>
         {
-            await DismissFirstRunPromptAsync(page);
-            const string title = "List-aware support task";
             await SelectAllListsScopeAsync(page);
-            await CreateTaskInListThroughDialogAsync(page, title, SupportListName);
+            await WaitForSelectedTaskListPillAsync(page, SupportListName);
 
             await TaskRowShell(page, title).Locator(".task-row-more").ClickAsync();
             var moveToListAction = page.Locator("#task-action-menu [data-task-action='move-list']");
@@ -164,11 +161,11 @@ public sealed partial class NewTaskDialogUiTests
     [Fact]
     public async Task BulkMoveToList_CanBeUndone()
     {
-        await RunWorkspaceTestAsync("task-list-bulk-move", width: 1600, height: 1000, failOnConsoleErrors: true, prepare: CreateSupportListAsync, test: async (page, fixture) =>
+        await RunWorkspaceTestAsync("task-list-bulk-move", width: 1600, height: 1000,
+            prepare: fixture => SeedSupportTaskAsync(fixture, "Bulk move support task"), test: async (page, fixture) =>
         {
-            await DismissFirstRunPromptAsync(page);
             await SelectAllListsScopeAsync(page);
-            await CreateTaskInListThroughDialogAsync(page, "Bulk move support task", SupportListName);
+            await WaitForSelectedTaskListPillAsync(page, SupportListName);
 
             await page.Locator("#task-select-mode-button").ClickAsync();
             await page.Locator(".task-row-select").CheckAsync();
@@ -263,15 +260,10 @@ public sealed partial class NewTaskDialogUiTests
             "() => document.querySelector('#task-list-switcher')?.value === 'ALL' && !document.querySelector('#task-list').hasAttribute('aria-busy')");
     }
 
-    private static async Task CreateTaskInListThroughDialogAsync(IPage page, string title, string listName)
+    private static async Task<int> SeedSupportTaskAsync(UiAppFixture fixture, string title)
     {
-        await page.Locator("#new-task-button").ClickAsync();
-        await page.Locator("#new-task-title-input").FillAsync(title);
-        await page.Locator("#new-task-list-select").SelectOptionAsync(new SelectOptionValue { Label = listName });
-        await page.Locator("#new-task-save-button").ClickAsync();
-        await page.Locator("#new-task-overlay").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Hidden });
-        await WaitForAppIdleAsync(page);
-        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
+        var list = await fixture.SendBridgeAsync("taskList.create", new { name = SupportListName });
+        return await fixture.SeedTaskAsync(title, taskListId: list.GetProperty("id").GetInt32());
     }
 
     private static ILocator TaskListManagerRow(IPage page, string listName) =>

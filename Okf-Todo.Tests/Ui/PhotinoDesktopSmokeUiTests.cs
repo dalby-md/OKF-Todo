@@ -304,9 +304,7 @@ public sealed partial class NewTaskDialogUiTests
             // 9. Save a preference (Dark color scheme) to the isolated --preferences-path file.
             await OpenAppearancePreferencesAsync(page);
             await page.Locator("[data-preference-select='color-scheme'] .preference-choice[data-value='DARK']").ClickAsync();
-            await page.WaitForFunctionAsync(
-                "() => document.querySelector('#save-status')?.textContent === 'Color scheme saved'");
-            await WaitForAppIdleAsync(page);
+            await AssertStatusAsync(page, "Color scheme saved");
             Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.classList.contains('theme-dark')"));
             await page.Locator("#settings-close-button").ClickAsync();
 

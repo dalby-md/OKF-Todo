@@ -7,22 +7,15 @@ public sealed partial class NewTaskDialogUiTests
     [Fact]
     public async Task Slice4_MarkdownWysiwygToolbarAndInlineLinkPopover_FormatAndPersistMarkdown()
     {
-        await RunAuditCheckAsync(async (page, fixture) =>
+        const string title = "Slice 4 WYSIWYG toolbar check";
+        await RunAuditCheckAsync(async (page, _) =>
         {
-            await fixture.SendBridgeAsync(
-                "editor.preference.save",
-                new { bodyFormatCode = "MARKDOWN", markdownEditType = "WYSIWYG", editorHeight = 380 });
-            await page.ReloadAsync();
-            await WaitForAppIdleAsync(page);
-
             await page.EvaluateAsync(
                 "() => { window.prompt = () => { throw new Error('Synchronous window.prompt must not be called.'); }; }");
 
-            await page.Locator("#new-task-button").ClickAsync();
-            await page.Locator("#new-task-title-input").FillAsync("Slice 4 WYSIWYG toolbar check");
-            await page.Locator("#new-task-save-button").ClickAsync();
-            await page.Locator("#new-task-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            await TaskRowShell(page, title).Locator(".task-row").ClickAsync();
             await WaitForAppIdleAsync(page);
+            Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
 
             await page.WaitForFunctionAsync(
                 "() => window.Editor && window.Editor.getMode() === 'markdown' && window.Editor.getMarkdownEditType() === 'WYSIWYG'");
@@ -154,6 +147,12 @@ public sealed partial class NewTaskDialogUiTests
             Assert.Contains("Column 1", markdown);
             Assert.Contains("https://dalby.md/projects/okf-todo", markdown);
             Assert.Contains("[link text](https://github.com/dalby-md/OKF-Todo)", markdown);
+        }, prepare: async fixture =>
+        {
+            await fixture.SendBridgeAsync(
+                "editor.preference.save",
+                new { bodyFormatCode = "MARKDOWN", markdownEditType = "WYSIWYG", editorHeight = 380 });
+            await fixture.SeedTaskAsync(title, "MARKDOWN");
         });
     }
 

@@ -14,26 +14,15 @@ public sealed partial class NewTaskDialogUiTests
     [InlineData(1273, 722, 16)]
     public async Task TaskDetails_MouseWheelReachesCommentsWithinTheWindow(int width, int height, int fontSize)
     {
-        await RunAuditCheckAsync(async (page, fixture) =>
+        const string title = "CHECK — scrolling to comments";
+        await RunAuditCheckAsync(async (page, _) =>
         {
             await page.EmulateMediaAsync(new() { ReducedMotion = ReducedMotion.Reduce });
             await page.SetViewportSizeAsync(width, height);
-            if (fontSize == 16)
-            {
-                await fixture.SendBridgeAsync("editor.preference.save", new { bodyFormatCode = "MARKDOWN", markdownEditType = "MARKDOWN", editorHeight = 360 });
-                await page.ReloadAsync();
-                await WaitForAppIdleAsync(page);
-                Assert.Equal("Loaded", await page.Locator("#save-status").TextContentAsync());
-            }
             await page.EvaluateAsync("size => document.documentElement.style.setProperty('--app-font-size', `${size}px`)", fontSize);
-            await page.Locator("#new-task-button").ClickAsync();
-            await page.Locator("#new-task-title-input").FillAsync("CHECK — scrolling to comments");
-            await page.Locator("#new-task-save-button").ClickAsync();
-            await page.Locator("#new-task-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
-            // The dialog closes before the app reloads the task list. Wait until creation
-            // has finished, so that reload cannot redraw the checklist under the test.
+            await TaskRowShell(page, title).Locator(".task-row").ClickAsync();
             await WaitForAppIdleAsync(page);
-            Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
+            Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
             foreach (var item in new[] { "One", "Two" })
             {
                 await page.Locator("#checklist-new-text").FillAsync(item);
@@ -44,8 +33,8 @@ public sealed partial class NewTaskDialogUiTests
             const string comment = "This saved comment must be reachable by scrolling.";
             await page.Locator("#comment-text").FillAsync(comment);
             await page.Locator("#comment-add-button").ClickAsync();
-            await page.Locator(".timeline-entry-comment").Filter(new() { HasText = comment }).WaitForAsync();
-            await page.WaitForFunctionAsync("() => document.querySelector('#save-status').textContent === 'Comment added'");
+            await AssertStatusAsync(page, "Comment added");
+            Assert.True(await page.Locator(".timeline-entry-comment").Filter(new() { HasText = comment }).IsVisibleAsync());
 
             var panel = page.Locator(".task-editor-panel");
             var bounds = await panel.BoundingBoxAsync();
@@ -78,6 +67,14 @@ public sealed partial class NewTaskDialogUiTests
             await page.EvaluateAsync("() => { document.documentElement.classList.add('theme-dark'); document.getElementById('dark-theme-stylesheet').disabled = false; }");
             Assert.True(await panel.EvaluateAsync<bool>("el => el.offsetWidth - el.clientWidth >= 10"));
             await CaptureViewportAsync(page, $"task-details-scroll-dark-{width}-{height}-{fontSize}.png");
+        }, prepare: async fixture =>
+        {
+            var format = fontSize == 16 ? "MARKDOWN" : "HTML";
+            if (fontSize == 16)
+            {
+                await fixture.SendBridgeAsync("editor.preference.save", new { bodyFormatCode = format, markdownEditType = "MARKDOWN", editorHeight = 360 });
+            }
+            await fixture.SeedTaskAsync(title, format);
         });
     }
 
@@ -225,7 +222,7 @@ public sealed partial class NewTaskDialogUiTests
             Assert.DoesNotContain("List,", await page.Locator("#task-export-included-fields").TextContentAsync());
             await CaptureViewportAsync(page, "audit-export-presets.png");
             await page.Locator("#task-export-confirm-button").ClickAsync();
-            await page.Locator("#task-export-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            await AssertExportCompletedAsync(page);
             var markdown = await fixture.ReadTaskExportAsync();
             Assert.Contains("| Title | Status | Deadline |", markdown);
             Assert.DoesNotContain("| Body |", markdown);
@@ -233,7 +230,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-export-button").ClickAsync();
             await page.Locator("#task-export-preset").SelectOptionAsync("support");
             await page.Locator("#task-export-copy-html-button").ClickAsync();
-            await page.Locator("#task-export-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            await AssertExportCompletedAsync(page);
             using var clipboard = JsonDocument.Parse(await page.EvaluateAsync<string>("JSON.stringify(window.__clipboardWrite)"));
             var html = clipboard.RootElement.GetProperty("html").GetString()!;
             Assert.Contains(">Waiting for</th>", html);
@@ -264,9 +261,7 @@ public sealed partial class NewTaskDialogUiTests
                 Assert.True(await stayChoice.IsVisibleAsync());
                 Assert.Equal("true", await stayChoice.GetAttributeAsync("aria-pressed"));
                 await switchChoice.ClickAsync();
-                await page.WaitForFunctionAsync(
-                    "() => document.querySelector('#save-status')?.textContent === 'Finishing preference saved'");
-                await WaitForAppIdleAsync(page);
+                await AssertStatusAsync(page, "Finishing preference saved");
                 Assert.Equal("true", await switchChoice.GetAttributeAsync("aria-pressed"));
                 await page.Locator("#settings-close-button").ClickAsync();
 
@@ -327,9 +322,7 @@ public sealed partial class NewTaskDialogUiTests
                 await page.Locator("#settings-button").ClickAsync();
                 Assert.Equal("General", await page.Locator("#preferences-panel-title").TextContentAsync());
                 await saveChoice.ClickAsync();
-                await page.WaitForFunctionAsync(
-                    "() => document.querySelector('#save-status')?.textContent === 'Unsaved changes preference saved'");
-                await WaitForAppIdleAsync(page);
+                await AssertStatusAsync(page, "Unsaved changes preference saved");
                 Assert.Equal("true", await saveChoice.GetAttributeAsync("aria-pressed"));
                 await page.Locator("#settings-close-button").ClickAsync();
 
@@ -402,9 +395,10 @@ public sealed partial class NewTaskDialogUiTests
             failOnConsoleErrors: true);
     }
 
-    private static async Task RunAuditCheckAsync(Func<IPage, UiAppFixture, Task> check)
+    private static async Task RunAuditCheckAsync(Func<IPage, UiAppFixture, Task> check, Func<UiAppFixture, Task>? prepare = null)
     {
         await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks: true);
+        if (prepare is not null) await prepare(fixture);
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(CreateHeadlessBrowserLaunchOptions(ignoreDefaultArgs: ["--hide-scrollbars"]));
         await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 1280, Height = 720 } });

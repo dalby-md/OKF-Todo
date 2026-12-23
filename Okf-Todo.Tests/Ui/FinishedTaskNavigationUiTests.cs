@@ -269,9 +269,7 @@ public sealed partial class NewTaskDialogUiTests
                 Assert.Equal("false", await switchChoice.GetAttributeAsync("aria-pressed"));
 
                 await switchChoice.ClickAsync();
-                await page.WaitForFunctionAsync(
-                    "() => document.querySelector('#save-status')?.textContent === 'Finishing preference saved'");
-                await WaitForAppIdleAsync(page);
+                await AssertStatusAsync(page, "Finishing preference saved");
                 Assert.Equal("true", await switchChoice.GetAttributeAsync("aria-pressed"));
                 await page.Locator("#settings-close-button").ClickAsync();
 

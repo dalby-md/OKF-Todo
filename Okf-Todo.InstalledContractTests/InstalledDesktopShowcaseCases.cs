@@ -9,6 +9,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using OkfTodo.TestSupport;
 using Microsoft.Playwright;
+using static OkfTodo.TestSupport.WorkspaceChecks;
 
 namespace OkfTodo.InstalledContractTests;
 
@@ -274,8 +275,7 @@ public sealed class InstalledDesktopShowcaseCases
                 await page.WaitForFunctionAsync("() => document.querySelectorAll('#task-list-switcher option').length === 4");
 
                 await TaskListManagerRow(page, SupportListName).DragToAsync(TaskListManagerRow(page, "Default list"));
-                await pacer.WaitForAppIdleAsync();
-                await page.WaitForFunctionAsync("() => document.querySelector('#save-status')?.textContent === 'List order saved'");
+                await AssertStatusAsync(page, "List order saved");
                 Assert.Equal(
                     SupportListName,
                     await page.Locator(".task-list-manager-row").First.Locator(".task-list-manager-name").TextContentAsync());
@@ -871,7 +871,7 @@ public sealed class InstalledDesktopShowcaseCases
                 await pacer.ClickAsync(
                     page.Locator("#task-export-copy-html-button"),
                     "Copying formatted HTML + Markdown fallback table");
-                await page.Locator("#task-export-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+                await AssertExportCompletedAsync(page);
 
                 using (var clipboardJson = JsonDocument.Parse(
                     await page.EvaluateAsync<string>("() => JSON.stringify(window.__showcaseClipboard)")))
@@ -1238,9 +1238,7 @@ public sealed class InstalledDesktopShowcaseCases
             await pacer.ClickAsync(page.Locator("#new-task-save-button"), $"Creating task '{title}'");
         }
 
-        await page.Locator("#new-task-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
-        await pacer.WaitForAppIdleAsync();
-        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
+        await AssertTaskCreatedAsync(page);
     }
 
     private static async Task SelectTaskRowAsync(DesktopGuiPacer pacer, string title)

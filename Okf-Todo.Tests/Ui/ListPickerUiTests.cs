@@ -137,15 +137,7 @@ public sealed partial class NewTaskDialogUiTests
 
     private static async Task<int> CreateStarredTaskAsync(UiAppFixture fixture, string title)
     {
-        await fixture.SendBridgeAsync("task.create", new
-        {
-            title,
-            taskTypeCode = "REQUEST",
-            taskPriorityCode = "NORMAL",
-            body = "",
-            bodyFormatCode = "HTML"
-        });
-        var id = (await fixture.ReadTaskEvidenceAsync(title)).TaskId;
+        var id = await fixture.SeedTaskAsync(title);
         await fixture.SendBridgeAsync("task.star.set", new { id, isStarred = true });
         return id;
     }

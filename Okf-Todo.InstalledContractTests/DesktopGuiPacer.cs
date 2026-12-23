@@ -56,7 +56,7 @@ internal sealed class DesktopGuiPacer
     }
 
     public Task WaitForAppIdleAsync() =>
-        Page.WaitForFunctionAsync("() => document.body && document.body.hasAttribute('data-app-idle')");
+        OkfTodo.TestSupport.WorkspaceChecks.WaitForAppIdleAsync(Page);
 
     public async Task BeginChapterAsync(int chapterNumber, string title, string summary)
     {

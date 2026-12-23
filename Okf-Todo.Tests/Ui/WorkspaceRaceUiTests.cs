@@ -43,26 +43,125 @@ public sealed partial class NewTaskDialogUiTests
         });
     }
 
-    [Fact]
-    public async Task WorkspaceRace_RejectedCreateReportsTheBridgeError()
+    private static Task RejectBridgeRequestAsync(IPage page, string type) =>
+        page.EvaluateAsync("""
+            type => {
+              const send = window.chrome.webview.postMessage
+              window.chrome.webview.postMessage = message => {
+                if (JSON.parse(message).type === type)
+                  throw new Error('Test bridge rejected ' + type)
+                send(message)
+              }
+            }
+            """, type);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WorkspaceRace_RejectedCreateReportsTheBridgeError(bool useShortcut)
     {
         await RunWorkspaceTestAsync("create-rejected", async (page, _) =>
         {
             await DismissFirstRunPromptAsync(page);
+            await RejectBridgeRequestAsync(page, "task.create");
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            {
+                if (useShortcut)
+                {
+                    await page.Keyboard.PressAsync("F2");
+                    await page.Locator("#new-task-title-input").FillAsync("Rejected task");
+                    await page.Keyboard.PressAsync("F8");
+                    await AssertTaskCreatedAsync(page);
+                }
+                else
+                {
+                    await CreateTaskThroughDialogAsync(page, "Rejected task");
+                }
+            });
+            Assert.Contains("Test bridge rejected task.create", error.Message);
+            Assert.True(await page.Locator("#new-task-save-button").IsEnabledAsync());
+        });
+    }
+
+    [Theory]
+    [InlineData("task.export.markdown", "#task-export-confirm-button")]
+    [InlineData("task.export.html", "#task-export-copy-html-button")]
+    public async Task WorkspaceRace_RejectedExportReportsTheBridgeError(string type, string button)
+    {
+        await RunAuditCheckAsync(async (page, _) =>
+        {
+            await page.Locator("#task-export-button").ClickAsync();
+            await RejectBridgeRequestAsync(page, type);
+            await page.Locator(button).ClickAsync();
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => AssertExportCompletedAsync(page));
+            Assert.Contains($"Test bridge rejected {type}", error.Message);
+            Assert.True(await page.Locator(button).IsEnabledAsync());
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_ExportWaitsForClipboardAfterBridgeIsIdle()
+    {
+        await RunAuditCheckAsync(async (page, _) =>
+        {
             await page.EvaluateAsync("""
                 () => {
-                  const send = window.chrome.webview.postMessage
-                  window.chrome.webview.postMessage = message => {
-                    if (JSON.parse(message).type === 'task.create')
-                      throw new Error('Test bridge rejected task.create')
-                    send(message)
+                  navigator.clipboard.write = async () => {
+                    await new Promise(resolve => { window.releaseReply = resolve })
+                    throw new Error('Test clipboard rejected HTML')
                   }
                 }
                 """);
+            await page.Locator("#task-export-button").ClickAsync();
+            await page.Locator("#task-export-copy-html-button").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await WaitForAppIdleAsync(page);
+            var completion = AssertExportCompletedAsync(page);
+            Assert.True(await page.Locator("#task-export-cancel-button").IsDisabledAsync());
+            await ReleaseReplyAsync(page);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => completion);
+            Assert.Contains("Test clipboard rejected HTML", error.Message);
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_RejectedPreferenceReportsErrorAfterPreviousSuccess()
+    {
+        await RunWorkspaceTestAsync("preference-rejected", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await OpenAppearancePreferencesAsync(page);
+            var choices = page.Locator("[data-preference-select='font-size']");
+            await choices.Locator("[data-value='LARGE']").ClickAsync();
+            await AssertStatusAsync(page, "Font size saved");
+            await RejectBridgeRequestAsync(page, "layout.preference.save");
+            await choices.Locator("[data-value='STANDARD']").ClickAsync();
             var error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => CreateTaskThroughDialogAsync(page, "Rejected task"));
-            Assert.Contains("Test bridge rejected task.create", error.Message);
-            Assert.True(await page.Locator("#new-task-save-button").IsEnabledAsync());
+                () => AssertStatusAsync(page, "Font size saved"));
+            Assert.Contains("Test bridge rejected layout.preference.save", error.Message);
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_StarStatusWaitsForReplyAndReportsRejectedRemoval()
+    {
+        await RunWorkspaceTestAsync("star-status", prepare: fixture => fixture.SeedTaskAsync("Star status"), test: async (page, _) =>
+        {
+            var star = page.Locator(".task-row-star-button");
+            await HoldNextReplyAsync(page, "task.star.set");
+            await star.ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            var completion = AssertStatusAsync(page, "Task starred");
+            await ReleaseReplyAsync(page);
+            await completion;
+            Assert.Equal("true", await star.GetAttributeAsync("aria-pressed"));
+
+            await RejectBridgeRequestAsync(page, "task.star.set");
+            await star.ClickAsync();
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => AssertStatusAsync(page, "Star removed"));
+            Assert.Contains("Test bridge rejected task.star.set", error.Message);
+            Assert.Equal("true", await star.GetAttributeAsync("aria-pressed"));
         });
     }
 

@@ -245,8 +245,8 @@ public sealed partial class NewTaskDialogUiTests
             Assert.True(await page.Locator("[data-preference-select='task-filter-layout'] .preference-choice[data-value='COMPACT']")
                 .EvaluateAsync<bool>("button => button.classList.contains('is-selected')"));
             await page.Locator("[data-preference-select='task-filter-layout'] .preference-choice[data-value='EXPANDED']").ClickAsync();
-            await page.WaitForFunctionAsync(
-                "() => document.documentElement.classList.contains('task-filter-layout-expanded') && document.querySelector('#save-status').textContent === 'Task filter layout saved'");
+            await AssertStatusAsync(page, "Task filter layout saved");
+            Assert.True(await page.EvaluateAsync<bool>("document.documentElement.classList.contains('task-filter-layout-expanded')"));
             await page.Locator("#settings-close-button").ClickAsync();
 
             Assert.True(await page.Locator("#task-filter-button").IsHiddenAsync());
@@ -276,8 +276,8 @@ public sealed partial class NewTaskDialogUiTests
 
             await OpenAppearancePreferencesAsync(page);
             await page.Locator("[data-preference-select='task-filter-layout'] .preference-choice[data-value='COMPACT']").ClickAsync();
-            await page.WaitForFunctionAsync(
-                "() => !document.documentElement.classList.contains('task-filter-layout-expanded') && document.querySelector('#save-status').textContent === 'Task filter layout saved'");
+            await AssertStatusAsync(page, "Task filter layout saved");
+            Assert.False(await page.EvaluateAsync<bool>("document.documentElement.classList.contains('task-filter-layout-expanded')"));
         });
     }
 
@@ -289,8 +289,8 @@ public sealed partial class NewTaskDialogUiTests
             await WaitForFirstTaskLoadedAsync(page);
             await OpenAppearancePreferencesAsync(page);
             await page.Locator(".preferences-layout-control .preference-choice[data-value='STACKED']").ClickAsync();
-            await page.WaitForFunctionAsync(
-                "() => document.documentElement.classList.contains('layout-mode-stacked') && document.querySelector('#save-status').textContent === 'Layout preference saved'");
+            await AssertStatusAsync(page, "Layout preference saved");
+            Assert.True(await page.EvaluateAsync<bool>("document.documentElement.classList.contains('layout-mode-stacked')"));
             await page.Locator("#settings-close-button").ClickAsync();
 
             Assert.True(await page.Locator(".task-view-rail").IsHiddenAsync());

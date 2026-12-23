@@ -1,0 +1,54 @@
+using Microsoft.Playwright;
+
+namespace OkfTodo.TestSupport;
+
+// Both suites observe only the visible app and its idle signal. A dialog waiting
+// for correction counts as idle, so inspect its error instead of waiting for closure.
+internal static class WorkspaceChecks
+{
+    public static Task WaitForAppIdleAsync(IPage page) =>
+        page.WaitForFunctionAsync("() => document.body?.hasAttribute('data-app-idle')");
+
+    public static async Task AssertStatusAsync(IPage page, string expected)
+    {
+        await WaitForAppIdleAsync(page);
+        var status = await page.Locator("#save-status").TextContentAsync();
+        if (await page.Locator("#save-status.is-error").CountAsync() != 0)
+        {
+            throw new InvalidOperationException($"Expected '{expected}'. The app reported '{status}'.");
+        }
+
+        Assert.Equal(expected, status);
+    }
+
+    public static async Task AssertTaskCreatedAsync(IPage page)
+    {
+        await WaitForAppIdleAsync(page);
+        await AssertDialogClosedAsync(page, "new-task", "New task");
+        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
+    }
+
+    public static async Task AssertExportCompletedAsync(IPage page)
+    {
+        // The clipboard promise can outlive the bridge request. Cancel stays
+        // disabled until the export succeeds, fails or is cancelled.
+        await page.WaitForFunctionAsync("""
+            () => document.body.hasAttribute('data-app-idle') &&
+              (document.querySelector('#task-export-overlay').hidden ||
+               !document.querySelector('#task-export-cancel-button').disabled)
+            """);
+        await AssertDialogClosedAsync(page, "task-export", "Export");
+    }
+
+    private static async Task AssertDialogClosedAsync(IPage page, string id, string name)
+    {
+        if (await page.Locator($"#{id}-overlay").IsVisibleAsync())
+        {
+            var error = page.Locator($"#{id}-error");
+            var reason = await error.IsVisibleAsync()
+                ? await error.TextContentAsync()
+                : await page.Locator("#save-status").TextContentAsync();
+            throw new InvalidOperationException($"{name} dialog stayed open. {reason}");
+        }
+    }
+}
