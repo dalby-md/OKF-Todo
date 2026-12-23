@@ -167,6 +167,19 @@
     return html
   }
 
+  async function markdownToHtml(markdown) {
+    const input = String(markdown || '')
+    if (!input) {
+      return ''
+    }
+
+    const rendered = await renderMarkdown(input)
+    const template = document.createElement('template')
+    template.innerHTML = rendered
+    const contents = template.content.querySelector('.tui-editor-contents, .toastui-editor-contents')
+    return sanitizeHtml(contents ? contents.innerHTML : rendered).trim()
+  }
+
   function getElementId(selector) {
     return selector.replace(/^#/, '')
   }
@@ -1372,6 +1385,8 @@
     },
 
     renderMarkdown: renderMarkdown,
+
+    markdownToHtml: markdownToHtml,
 
     sanitizeHtml: sanitizeHtml,
 

@@ -7243,6 +7243,11 @@
       return initializeEditor(modeCode, '', body)
     }
 
+    if (modeCode === 'HTML' && storedModeCode === 'MARKDOWN') {
+      const renderedHtml = body ? await window.Editor.markdownToHtml(body) : ''
+      return initializeEditor(modeCode, renderedHtml, null)
+    }
+
     return initializeEditor(modeCode, body, null)
   }
 
