@@ -9,11 +9,35 @@ public sealed partial class NewTaskDialogUiTests
         page.EvaluateAsync("""
             type => {
               delete window.releaseReply
+              // sendBridgeMessageNow arms its deadline immediately before the synchronous
+              // postMessage -> fetch call. Only pair a timer from that same turn with the request.
+              const schedule = window.setTimeout
+              let deadline
+              window.setTimeout = (fn, delay, ...args) => {
+                const id = schedule.call(window, fn, delay, ...args)
+                deadline = delay === 15000 ? id : undefined
+                queueMicrotask(() => { deadline = undefined })
+                return id
+              }
               const send = window.fetch
               window.fetch = async (...args) => {
                 if (args[0] !== '/__ui-test/bridge' || JSON.parse(args[1].body).type !== type)
                   return send(...args)
                 window.fetch = send
+                window.setTimeout = schedule
+                const held = deadline
+                if (held === undefined) throw new Error('Missing bridge deadline for ' + type)
+                const cancel = window.clearTimeout
+                cancel.call(window, held)
+                // Only an accepted response clears this exact timer in the app.
+                window.heldReplyAccepted = false
+                window.clearTimeout = id => {
+                  if (id === held) {
+                    window.heldReplyAccepted = true
+                    window.clearTimeout = cancel
+                  }
+                  cancel.call(window, id)
+                }
                 const response = await send(...args)
                 await new Promise(resolve => { window.releaseReply = resolve })
                 return response
@@ -28,6 +52,14 @@ public sealed partial class NewTaskDialogUiTests
     {
         await page.EvaluateAsync("() => window.releaseReply()");
         await WaitForAppIdleAsync(page);
+    }
+
+    private static async Task ReleaseBridgeReplyAsync(IPage page)
+    {
+        Assert.Null(await page.Locator("body").GetAttributeAsync("data-app-idle"));
+        await ReleaseReplyAsync(page);
+        Assert.True(await page.EvaluateAsync<bool>("window.heldReplyAccepted"),
+            "The app did not consume the held bridge reply.");
     }
 
     [Fact]
@@ -105,7 +137,7 @@ public sealed partial class NewTaskDialogUiTests
             await WaitForHeldReplyAsync(page);
             Assert.True(await page.Locator("#task-selection-coachmark").IsHiddenAsync());
             Assert.Null(await page.Locator("body").GetAttributeAsync("data-app-idle"));
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             await page.ReloadAsync();
             await WaitForAppStartedAsync(page);
             Assert.True(await page.Locator("#task-selection-coachmark").IsHiddenAsync());
@@ -202,14 +234,15 @@ public sealed partial class NewTaskDialogUiTests
     [Fact]
     public async Task WorkspaceRace_StarStatusWaitsForReplyAndReportsRejectedRemoval()
     {
-        await RunWorkspaceTestAsync("star-status", prepare: fixture => fixture.SeedTaskAsync("Star status"), test: async (page, _) =>
+        await RunWorkspaceTestAsync("star-status", installClock: true, prepare: fixture => fixture.SeedTaskAsync("Star status"), test: async (page, _) =>
         {
             var star = page.Locator(".task-row-star-button");
             await HoldNextReplyAsync(page, "task.star.set");
             await star.ClickAsync();
             await WaitForHeldReplyAsync(page);
+            await page.Clock.FastForwardAsync(16_000);
             var completion = AssertStatusAsync(page, "Task starred");
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             await completion;
             Assert.Equal("true", await star.GetAttributeAsync("aria-pressed"));
 
@@ -219,6 +252,29 @@ public sealed partial class NewTaskDialogUiTests
                 () => AssertStatusAsync(page, "Star removed"));
             Assert.Contains("Test bridge rejected task.star.set", error.Message);
             Assert.Equal("true", await star.GetAttributeAsync("aria-pressed"));
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_ArmingAHoldDoesNotSuppressAnUnrelatedTimeout()
+    {
+        await RunWorkspaceTestAsync("unheld-timeout", installClock: true,
+            prepare: fixture => fixture.SeedTaskAsync("Timeout"), test: async (page, _) =>
+        {
+            await page.EvaluateAsync("""
+                () => {
+                  const send = window.fetch
+                  window.fetch = (...args) => args[0] === '/__ui-test/bridge'
+                    && JSON.parse(args[1].body).type === 'task.star.set'
+                      ? new Promise(() => {})
+                      : send(...args)
+                }
+                """);
+            await HoldNextReplyAsync(page, "task.get");
+            await page.Locator(".task-row-star-button").ClickAsync();
+            await page.Clock.FastForwardAsync(16_000);
+            await WaitForAppIdleAsync(page);
+            Assert.Contains("Timed out waiting for task.star.set.", await page.Locator("#save-status").TextContentAsync());
         });
     }
 
@@ -234,7 +290,7 @@ public sealed partial class NewTaskDialogUiTests
             Assert.True(await page.Locator("#new-task-overlay").IsVisibleAsync());
             Assert.True(await page.Locator("#new-task-save-button").IsDisabledAsync());
             Assert.False(creation.IsCompleted);
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             await creation;
             var id = (await fixture.ReadTaskEvidenceAsync("Delayed task")).TaskId;
             await fixture.SendBridgeAsync("task.star.set", new { id, isStarred = true });
@@ -289,7 +345,7 @@ public sealed partial class NewTaskDialogUiTests
             if (edit)
             {
                 await page.Locator("#task-title").FillAsync("Later edit");
-                await ReleaseReplyAsync(page);
+                await ReleaseBridgeReplyAsync(page);
                 Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
                 await page.Locator("#new-task-button").ClickAsync();
                 Assert.True(await page.Locator("#unsaved-changes-overlay").IsVisibleAsync());
@@ -298,7 +354,7 @@ public sealed partial class NewTaskDialogUiTests
             {
                 await page.Locator("#new-task-button").ClickAsync();
                 Assert.True(await page.Locator("#new-task-overlay").IsVisibleAsync());
-                await ReleaseReplyAsync(page);
+                await ReleaseBridgeReplyAsync(page);
                 Assert.True(await page.Locator("#new-task-title-input").IsEditableAsync());
             }
         });
@@ -320,7 +376,7 @@ public sealed partial class NewTaskDialogUiTests
             await WaitForHeldReplyAsync(page);
             await title.FillAsync("Later edit");
             Assert.Equal("Later edit", await title.InputValueAsync());
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             var saved = await fixture.ReadTaskEvidenceAsync(action == "task.update" ? "First save" : "Original");
             Assert.Equal("Later edit", await title.InputValueAsync());
             Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
@@ -348,7 +404,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-list-owner").SelectOptionAsync(new SelectOptionValue { Label = SupportListName });
             await FocusEditorAsync(page);
             await page.Keyboard.TypeAsync("Later body");
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             Assert.Equal(SupportListName, await page.Locator("#task-list-owner option:checked").TextContentAsync());
             Assert.Equal("Unsaved changes", await page.Locator("#save-status").TextContentAsync());
             Assert.DoesNotContain("Later body", await fixture.ReadTaskBodyAsync("First save"));
@@ -371,7 +427,7 @@ public sealed partial class NewTaskDialogUiTests
             await TaskRowShell(page, "One").Locator(".task-row").ClickAsync();
             await WaitForHeldReplyAsync(page);
             await page.Locator("#task-title").FillAsync("Later edit");
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             Assert.Equal("Later edit", await page.Locator("#task-title").InputValueAsync());
             Assert.Equal("Two", await page.Locator(".task-row.is-selected .task-row-title").InnerTextAsync());
             await TaskRowShell(page, "One").Locator(".task-row").ClickAsync();
@@ -412,7 +468,7 @@ public sealed partial class NewTaskDialogUiTests
                 () => document.querySelector('#timeline-list').innerText.includes('Comment Beta')
                    && document.querySelector('.checklist-text')?.value === 'Item Beta'
                 """);
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             Assert.Equal("Beta", await page.Locator("#task-title").InputValueAsync());
             Assert.Equal("Item Beta", await page.Locator(".checklist-text").InputValueAsync());
             Assert.Contains("Comment Beta", await page.Locator("#timeline-list").InnerTextAsync());
@@ -439,7 +495,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.WaitForFunctionAsync("() => document.querySelector('#task-title').value === 'Beta'");
             await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
             await page.Locator("#timeline-list").Filter(new() { HasText = "New entry" }).WaitForAsync();
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             Assert.Contains("New entry", await page.Locator("#timeline-list").InnerTextAsync());
         });
     }
@@ -456,7 +512,7 @@ public sealed partial class NewTaskDialogUiTests
             await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
             await WaitForHeldReplyAsync(page);
             await page.Keyboard.PressAsync("F3");
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             Assert.Equal("task-search", await page.EvaluateAsync<string>("document.activeElement.id"));
         });
     }
@@ -509,7 +565,7 @@ public sealed partial class NewTaskDialogUiTests
             await comment.PressAsync("Control+Enter");
             await WaitForHeldReplyAsync(page);
             await comment.FillAsync("Next comment");
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             Assert.Contains("Sent comment", await page.Locator("#timeline-list").InnerTextAsync());
             Assert.Equal("Next comment", await comment.InputValueAsync());
             await comment.PressAsync("Control+Enter");
@@ -531,7 +587,7 @@ public sealed partial class NewTaskDialogUiTests
             await TaskRowShell(page, "Alpha").Locator(".task-row").ClickAsync();
             await WaitForHeldReplyAsync(page);
             await TaskRowShell(page, "Beta").Locator(".task-row").ClickAsync();
-            await ReleaseReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
             Assert.Equal("Beta", await page.Locator("#task-title").InputValueAsync());
         });
     }

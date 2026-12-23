@@ -1366,9 +1366,9 @@ public sealed class InstalledDesktopShowcaseCases
     {
         using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
         var endpoint = $"http://127.0.0.1:{cdpPort}/json/version";
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        var deadline = new DesktopDeadline(TimeSpan.FromSeconds(30));
 
-        while (DateTime.UtcNow < deadline)
+        while (!deadline.Expired)
         {
             if (appProcess.HasExited)
             {
@@ -1397,8 +1397,8 @@ public sealed class InstalledDesktopShowcaseCases
 
     private static async Task<IPage> WaitForPhotinoPageAsync(IBrowser browser)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
-        while (DateTime.UtcNow < deadline)
+        var deadline = new DesktopDeadline(TimeSpan.FromSeconds(20));
+        while (!deadline.Expired)
         {
             var page = browser.Contexts
                 .SelectMany(context => context.Pages)

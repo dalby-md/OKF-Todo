@@ -1028,10 +1028,7 @@ public sealed class BridgeTaskMessageTests
             await services.DisposeAsync();
             await connection.DisposeAsync();
 
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 

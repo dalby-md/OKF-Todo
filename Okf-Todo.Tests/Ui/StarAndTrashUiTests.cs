@@ -85,6 +85,8 @@ public sealed partial class NewTaskDialogUiTests
             Assert.False(await page.Locator("#task-undo-button").IsDisabledAsync());
             await page.Locator("#task-undo-button").ClickAsync();
             await page.Locator(".task-row").Filter(new LocatorFilterOptions { HasText = title }).WaitForAsync();
+            await WaitForAppIdleAsync(page);
+            Assert.Equal(title, await page.Locator("#task-title").InputValueAsync());
             Assert.Contains("task.trash.restore", fixture.BridgeMessageTypes);
         });
     }

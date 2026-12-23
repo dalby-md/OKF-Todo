@@ -110,10 +110,7 @@ public sealed class Slice4PackagingAndDocsTests
         }
         finally
         {
-            if (Directory.Exists(tempDir))
-            {
-                Directory.Delete(tempDir, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(tempDir);
         }
     }
 

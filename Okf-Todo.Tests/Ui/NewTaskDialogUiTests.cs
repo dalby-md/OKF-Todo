@@ -2670,10 +2670,7 @@ public sealed partial class NewTaskDialogUiTests
             await application.StopAsync();
             await application.DisposeAsync();
 
-            if (Directory.Exists(testDirectory))
-            {
-                Directory.Delete(testDirectory, recursive: true);
-            }
+            await OkfTodo.TestSupport.TestDirectory.DeleteAsync(testDirectory);
         }
 
         private static string FindWorkspaceRoot()

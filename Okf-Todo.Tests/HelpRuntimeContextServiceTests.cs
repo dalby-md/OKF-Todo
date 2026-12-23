@@ -49,9 +49,6 @@ public sealed class HelpRuntimeContextServiceTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_testRoot))
-        {
-            Directory.Delete(_testRoot, recursive: true);
-        }
+        OkfTodo.TestSupport.TestDirectory.Delete(_testRoot);
     }
 }

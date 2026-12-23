@@ -1,3 +1,4 @@
+using OkfTodo.TestSupport;
 using Microsoft.Data.Sqlite;
 
 namespace OkfTodo.InstalledContractTests;
@@ -17,14 +18,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public string DirectoryPath { get; }
     public string DatabasePath { get; }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         SqliteConnection.ClearAllPools();
-        if (Directory.Exists(DirectoryPath))
-        {
-            Directory.Delete(DirectoryPath, recursive: true);
-        }
-
-        return ValueTask.CompletedTask;
+        await TestDirectory.DeleteAsync(DirectoryPath);
     }
 }

@@ -76,10 +76,7 @@ public sealed class DatabaseBackupServiceTests
         }
         finally
         {
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 
@@ -109,7 +106,7 @@ public sealed class DatabaseBackupServiceTests
         }
         finally
         {
-            Directory.Delete(preferenceDirectory, true);
+            OkfTodo.TestSupport.TestDirectory.Delete(preferenceDirectory);
         }
     }
 

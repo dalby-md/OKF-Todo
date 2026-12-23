@@ -91,10 +91,7 @@ public sealed class OkfBundleAndCiTests
         finally
         {
             SqliteConnection.ClearAllPools();
-            if (Directory.Exists(tempDirectory))
-            {
-                Directory.Delete(tempDirectory, recursive: true);
-            }
+            TestDirectory.Delete(tempDirectory);
         }
     }
 
@@ -159,10 +156,7 @@ public sealed class OkfBundleAndCiTests
         }
         finally
         {
-            if (Directory.Exists(tempDirectory))
-            {
-                Directory.Delete(tempDirectory, recursive: true);
-            }
+            TestDirectory.Delete(tempDirectory);
         }
     }
 

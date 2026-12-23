@@ -114,7 +114,10 @@ public sealed partial class NewTaskDialogUiTests
             await page.Locator("#task-search").FillAsync(string.Empty);
 
             await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-            await page.WaitForFunctionAsync("() => document.querySelector('#task-list-switcher')?.value === 'ALL'");
+            await WaitForAppStartedAsync(page);
+            Assert.Equal("ALL", await page.Locator("#task-list-switcher").InputValueAsync());
+            Assert.Equal("List-aware support task", await page.Locator("#task-title").InputValueAsync());
+            Assert.Equal(SupportListName, await page.Locator("#task-list-owner option:checked").TextContentAsync());
             Assert.Contains("layout.preference.save", fixture.BridgeMessageTypes);
         });
     }

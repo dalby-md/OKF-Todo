@@ -125,17 +125,7 @@ public sealed class InstallerMcpConfigTests
         }
         finally
         {
-            for (var attempt = 1; attempt <= 5 && Directory.Exists(tempRoot); attempt++)
-            {
-                try
-                {
-                    Directory.Delete(tempRoot, recursive: true);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 5)
-                {
-                    Thread.Sleep(200);
-                }
-            }
+            TestDirectory.Delete(tempRoot);
         }
     }
 

@@ -69,10 +69,7 @@ public sealed class DatabaseMaintenanceServiceTests
         finally
         {
             SqliteConnection.ClearAllPools();
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 
@@ -162,10 +159,7 @@ public sealed class DatabaseMaintenanceServiceTests
         finally
         {
             SqliteConnection.ClearAllPools();
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 

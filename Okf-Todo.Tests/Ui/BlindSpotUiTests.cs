@@ -206,7 +206,7 @@ public sealed partial class NewTaskDialogUiTests
         }
         finally
         {
-            DeleteTempDirectoryWithRetry(tempRoot);
+            await OkfTodo.TestSupport.TestDirectory.DeleteAsync(tempRoot);
         }
     }
 
@@ -309,21 +309,4 @@ public sealed partial class NewTaskDialogUiTests
         }
     }
 
-    private static void DeleteTempDirectoryWithRetry(string path)
-    {
-        for (var attempt = 1; attempt <= 12 && Directory.Exists(path); attempt++)
-        {
-            try
-            {
-                Directory.Delete(path, recursive: true);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                if (attempt < 12)
-                {
-                    Thread.Sleep(500);
-                }
-            }
-        }
-    }
 }

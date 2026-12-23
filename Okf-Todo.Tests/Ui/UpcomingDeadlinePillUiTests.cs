@@ -6,14 +6,20 @@ namespace Okf_Todo.UiTests;
 public sealed partial class NewTaskDialogUiTests
 {
     // Keep both clocks just before a date boundary across every reload.
-    private static readonly DateTime DeadlineTestTime = new(2026, 12, 31, 23, 59, 59, DateTimeKind.Local);
+    private static readonly DateTime DeadlineTestTime = new(2026, 12, 31, 23, 59, 59, DateTimeKind.Unspecified);
+
+    private static Okf_Todo.Tests.FixedTimeProvider DeadlineClock(string zoneId)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        return new Okf_Todo.Tests.FixedTimeProvider(TimeZoneInfo.ConvertTimeToUtc(DeadlineTestTime, zone), zone);
+    }
 
     [Fact]
     public async Task UpcomingDeadlinePills_HighlightLocalHorizonInLightAndDarkThemesOnlyForActiveTasks()
     {
         await RunWorkspaceTestAsync(
             "upcoming-deadline-pills",
-            fixedLocalTime: DeadlineTestTime,
+            clock: DeadlineClock("Pacific/Kiritimati"),
             width: 1500,
             height: 960,
             failOnConsoleErrors: true,
@@ -116,7 +122,7 @@ public sealed partial class NewTaskDialogUiTests
     {
         await RunWorkspaceTestAsync(
             "upcoming-deadline-setting",
-            fixedLocalTime: DeadlineTestTime,
+            clock: DeadlineClock("America/Los_Angeles"),
             width: 1500,
             height: 960,
             failOnConsoleErrors: true,

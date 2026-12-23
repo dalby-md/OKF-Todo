@@ -22,12 +22,9 @@ public sealed partial class NewTaskDialogUiTests
         int height = 1058,
         Func<UiAppFixture, Task>? prepare = null,
         bool failOnConsoleErrors = true,
-        DateTime? fixedLocalTime = null,
+        Okf_Todo.Tests.FixedTimeProvider? clock = null,
         bool installClock = false)
     {
-        var clock = fixedLocalTime is DateTime time
-            ? new Okf_Todo.Tests.FixedTimeProvider(time.ToUniversalTime(), TimeZoneInfo.Local)
-            : null;
         await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks, clock: clock);
         if (prepare is not null)
         {
@@ -38,15 +35,16 @@ public sealed partial class NewTaskDialogUiTests
         await using var browser = await playwright.Chromium.LaunchAsync(CreateHeadlessBrowserLaunchOptions());
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
+            TimezoneId = clock?.LocalTimeZone.Id,
             ViewportSize = new ViewportSize { Width = width, Height = height }
         });
         await context.AddInitScriptAsync(BridgeAdapterScript);
 
         var page = await context.NewPageAsync();
         if (installClock) await page.Clock.InstallAsync();
-        if (fixedLocalTime.HasValue)
+        if (clock is not null)
         {
-            await page.Clock.SetFixedTimeAsync(fixedLocalTime.Value);
+            await page.Clock.SetFixedTimeAsync(clock.GetUtcNow().UtcDateTime);
         }
         var browserErrors = new List<string>();
         page.Console += (_, message) =>
@@ -82,6 +80,7 @@ public sealed partial class NewTaskDialogUiTests
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         await WaitForAppStartedAsync(page);
         await test(page, fixture);
+        await WaitForAppIdleAsync(page);
 
         if (failOnConsoleErrors)
         {

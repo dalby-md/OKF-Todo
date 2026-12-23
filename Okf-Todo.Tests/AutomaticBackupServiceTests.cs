@@ -688,10 +688,7 @@ public sealed class AutomaticBackupServiceTests
         {
             Services.Dispose();
             SqliteConnection.ClearAllPools();
-            if (Directory.Exists(RootDirectory))
-            {
-                Directory.Delete(RootDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(RootDirectory);
         }
     }
 

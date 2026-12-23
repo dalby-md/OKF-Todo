@@ -24,10 +24,7 @@ public sealed class ProgramDatabasePathTests
         }
         finally
         {
-            if (Directory.Exists(testDirectory))
-            {
-                Directory.Delete(testDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(testDirectory);
         }
     }
 
@@ -60,10 +57,7 @@ public sealed class ProgramDatabasePathTests
         }
         finally
         {
-            if (Directory.Exists(testDirectory))
-            {
-                Directory.Delete(testDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(testDirectory);
         }
     }
 
@@ -87,10 +81,7 @@ public sealed class ProgramDatabasePathTests
         }
         finally
         {
-            if (Directory.Exists(testDirectory))
-            {
-                Directory.Delete(testDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(testDirectory);
         }
     }
 

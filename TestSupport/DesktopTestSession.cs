@@ -87,8 +87,8 @@ internal sealed class DesktopTestSession : IDisposable
     // this launch's new private profile, never from a machine-wide endpoint.
     public async Task<int> WaitForDebugPortAsync(Process process)
     {
-        var timer = Stopwatch.StartNew();
-        while (timer.Elapsed < TimeSpan.FromSeconds(30))
+        var deadline = new DesktopDeadline(TimeSpan.FromSeconds(30));
+        while (!deadline.Expired)
         {
             if (process.HasExited)
                 throw new InvalidOperationException($"Desktop exited with code {process.ExitCode} before WebView2 started.");
@@ -226,18 +226,17 @@ internal sealed class DesktopTestSession : IDisposable
         }
         finally
         {
-            // WebView2 can briefly hold files after its process exits.
-            for (var attempt = 1; Directory.Exists(Root); attempt++)
-            {
-                try
-                {
-                    Directory.Delete(Root, recursive: true);
-                }
-                catch (Exception ex) when (attempt < 12 && ex is IOException or UnauthorizedAccessException)
-                {
-                    Thread.Sleep(500);
-                }
-            }
+            TestDirectory.Delete(Root);
         }
     }
+}
+
+// CDP startup budgets must survive adjustments to the machine's wall clock.
+internal sealed class DesktopDeadline(TimeSpan timeout, TimeProvider clock)
+{
+    private readonly long start = clock.GetTimestamp();
+
+    public DesktopDeadline(TimeSpan timeout) : this(timeout, TimeProvider.System) { }
+
+    public bool Expired => clock.GetElapsedTime(start) >= timeout;
 }

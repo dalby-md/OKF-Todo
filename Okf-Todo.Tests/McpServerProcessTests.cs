@@ -348,7 +348,7 @@ public sealed class McpServerProcessTests
 
             process?.Dispose();
             SqliteConnection.ClearAllPools();
-            DeleteTestDirectoryWithRetry(testDirectory);
+            await TestDirectory.DeleteAsync(testDirectory);
         }
     }
 
@@ -510,7 +510,7 @@ public sealed class McpServerProcessTests
 
             process?.Dispose();
             SqliteConnection.ClearAllPools();
-            DeleteTestDirectoryWithRetry(testDirectory);
+            await TestDirectory.DeleteAsync(testDirectory);
         }
     }
 
@@ -1047,25 +1047,7 @@ public sealed class McpServerProcessTests
 
             process?.Dispose();
             SqliteConnection.ClearAllPools();
-            DeleteTestDirectoryWithRetry(testDirectory);
-        }
-    }
-
-    private static void DeleteTestDirectoryWithRetry(string path)
-    {
-        for (var attempt = 1; attempt <= 10 && Directory.Exists(path); attempt++)
-        {
-            try
-            {
-                Directory.Delete(path, recursive: true);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                if (attempt < 10)
-                {
-                    Thread.Sleep(200);
-                }
-            }
+            await TestDirectory.DeleteAsync(testDirectory);
         }
     }
 

@@ -10,6 +10,28 @@ public sealed class DesktopTestIsolationTests : IDisposable
     private readonly string root = Directory.CreateTempSubdirectory("Okf-Todo.GuardTests-").FullName;
 
     [Fact]
+    public void DesktopStartupBudgetIgnoresWallClockJumpsInBothDirections()
+    {
+        var clock = new AdjustableClock();
+        var deadline = new DesktopDeadline(TimeSpan.FromSeconds(30), clock);
+        clock.UtcNow = clock.UtcNow.AddDays(1);
+        clock.Elapsed += TimeSpan.FromSeconds(29);
+        Assert.False(deadline.Expired);
+        clock.UtcNow = clock.UtcNow.AddDays(-2);
+        clock.Elapsed += TimeSpan.FromSeconds(1);
+        Assert.True(deadline.Expired);
+    }
+
+    private sealed class AdjustableClock : TimeProvider
+    {
+        public DateTimeOffset UtcNow { get; set; } = DateTimeOffset.UnixEpoch;
+        public TimeSpan Elapsed { get; set; } = TimeSpan.FromMinutes(1);
+        public override DateTimeOffset GetUtcNow() => UtcNow;
+        public override long GetTimestamp() => Elapsed.Ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    }
+
+    [Fact]
     public void CurrentBuildAdvertisesIsolationWithoutLaunchingTheApp()
     {
         Assert.True(DesktopTestSession.HasIsolationMarker(Path.Combine(AppContext.BaseDirectory, "Okf-Todo.dll")));
@@ -195,5 +217,5 @@ public sealed class DesktopTestIsolationTests : IDisposable
         return info;
     }
 
-    public void Dispose() => Directory.Delete(root, recursive: true);
+    public void Dispose() => TestDirectory.Delete(root);
 }

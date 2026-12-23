@@ -93,9 +93,9 @@ public sealed class InstalledDesktopSmokeCases
     {
         using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
         var targetsUrl = $"http://127.0.0.1:{cdpPort}/json/list";
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        var deadline = new DesktopDeadline(TimeSpan.FromSeconds(30));
 
-        while (DateTime.UtcNow < deadline)
+        while (!deadline.Expired)
         {
             if (appProcess.HasExited)
             {

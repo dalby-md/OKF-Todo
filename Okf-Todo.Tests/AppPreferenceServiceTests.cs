@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -63,10 +65,7 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 
@@ -130,10 +129,7 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 
@@ -188,10 +184,7 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 
@@ -252,10 +245,7 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 
@@ -332,10 +322,7 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 
@@ -440,10 +427,7 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 
@@ -510,19 +494,13 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
         }
     }
 
     [Fact]
     public async Task ConcurrentPreferenceSaves_PreserveAllIndependentSettingsWithoutCorruptingFile()
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
-
         var preferencesDirectory = Path.Combine(
             Path.GetTempPath(),
             "Okf-Todo.Tests",
@@ -531,8 +509,14 @@ public sealed class AppPreferenceServiceTests
 
         try
         {
+            Directory.CreateDirectory(preferencesDirectory);
+            var connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(preferencesDirectory, "preferences-test.db"),
+                Pooling = false
+            }.ToString();
             var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(connection)
+                .UseSqlite(connectionString)
                 .Options;
 
             await using (var setupContext = new AppDbContext(options))
@@ -567,9 +551,15 @@ public sealed class AppPreferenceServiceTests
 
             var pathProvider = new TestAppPreferencePathProvider(preferencesPath);
 
+            var gate = new EditorConnectionGate();
+            var concurrentOptions = new DbContextOptionsBuilder<AppDbContext>(options)
+                .AddInterceptors(gate).Options;
+            var connections = new HashSet<DbConnection>();
+
             async Task RunWithScopedServiceAsync(Func<AppPreferenceService, Task> action)
             {
-                await using var scopedContext = new AppDbContext(options);
+                await using var scopedContext = new AppDbContext(concurrentOptions);
+                connections.Add(scopedContext.Database.GetDbConnection());
                 var scopedService = new AppPreferenceService(
                     scopedContext,
                     pathProvider,
@@ -577,11 +567,18 @@ public sealed class AppPreferenceServiceTests
                 await action(scopedService);
             }
 
-            await Task.WhenAll(
-                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveEditorPreferenceAsync(
-                    new EditorPreferenceSaveRequest("MARKDOWN", MarkdownEditTypes.Wysiwyg, 480),
-                    CancellationToken.None))),
-                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveLayoutPreferenceAsync(
+            // The editor validates the format while holding the preference file lock.
+            // Pause that query until the other writers and the reader have all queued.
+            var editorSave = RunWithScopedServiceAsync(service => service.SaveEditorPreferenceAsync(
+                new EditorPreferenceSaveRequest("MARKDOWN", MarkdownEditTypes.Wysiwyg, 480),
+                CancellationToken.None));
+            var pending = new List<Task> { editorSave };
+            try
+            {
+                var first = await Task.WhenAny(gate.Entered.Task, editorSave).WaitAsync(TimeSpan.FromSeconds(15));
+                await first;
+                Assert.Same(gate.Entered.Task, first);
+                pending.Add(RunWithScopedServiceAsync(service => service.SaveLayoutPreferenceAsync(
                     new LayoutPreferenceSaveRequest(
                         420,
                         300,
@@ -593,21 +590,29 @@ public sealed class AppPreferenceServiceTests
                         UnsavedChangesAction: UnsavedChangesActions.Save,
                         UpcomingDeadlineDays: 21,
                         FinishedTaskNavigation: FinishedTaskNavigationModes.SwitchToView),
-                    CancellationToken.None))),
-                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveWindowPreferenceAsync(
+                    CancellationToken.None)));
+                pending.Add(RunWithScopedServiceAsync(service => service.SaveWindowPreferenceAsync(
                     new WindowPreferenceSaveRequest(140, 90, 1440, 900, IsMaximized: false),
-                    CancellationToken.None))),
-                Task.Run(() => RunWithScopedServiceAsync(service => service.SaveTaskExportColumnPreferenceAsync(
+                    CancellationToken.None)));
+                pending.Add(RunWithScopedServiceAsync(service => service.SaveTaskExportColumnPreferenceAsync(
                     new TaskExportColumnPreferenceSaveRequest(["ID", "TITLE", "STATUS"]),
-                    CancellationToken.None))),
-                Task.Run(() => RunWithScopedServiceAsync(async service =>
+                    CancellationToken.None)));
+                pending.Add(RunWithScopedServiceAsync(async service =>
                 {
                     for (var i = 0; i < 5; i++)
                     {
                         _ = await service.GetLayoutPreferenceAsync(CancellationToken.None);
                         _ = await service.GetEditorPreferenceAsync(CancellationToken.None);
                     }
-                })));
+                }));
+                Assert.Equal(5, connections.Count);
+                Assert.All(pending, operation => Assert.False(operation.IsCompleted));
+            }
+            finally
+            {
+                gate.Resume.TrySetResult();
+                await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(30));
+            }
 
             await using var verifyContext = new AppDbContext(options);
             var verifyService = new AppPreferenceService(
@@ -635,10 +640,22 @@ public sealed class AppPreferenceServiceTests
         }
         finally
         {
-            if (Directory.Exists(preferencesDirectory))
-            {
-                Directory.Delete(preferencesDirectory, recursive: true);
-            }
+            OkfTodo.TestSupport.TestDirectory.Delete(preferencesDirectory);
+        }
+    }
+
+    private sealed class EditorConnectionGate : DbConnectionInterceptor
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult> ConnectionOpeningAsync(
+            DbConnection connection, ConnectionEventData eventData, InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            Entered.TrySetResult();
+            await Resume.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+            return result;
         }
     }
 

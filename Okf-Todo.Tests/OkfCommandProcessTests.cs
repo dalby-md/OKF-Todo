@@ -39,8 +39,7 @@ public sealed class OkfCommandProcessTests
         try
         {
             // Exercise the lock for this disposable database without reserving the user's app lock.
-            using var databaseMutex = new NamedMutexLease(Program.GetSingleInstanceMutexName(databasePath));
-            Assert.True(databaseMutex.Acquired);
+            await using var databaseMutex = await NamedMutexLease.AcquireAsync(Program.GetSingleInstanceMutexName(databasePath));
 
             var request = JsonSerializer.Serialize(new
             {
@@ -161,8 +160,7 @@ public sealed class OkfCommandProcessTests
         try
         {
             var scopedMutexName = Program.GetSingleInstanceMutexName(databasePath);
-            using var mutex = new NamedMutexLease(scopedMutexName);
-            Assert.True(mutex.Acquired);
+            await using var mutex = await NamedMutexLease.AcquireAsync(scopedMutexName);
 
             var createRequest = JsonSerializer.Serialize(new
             {
@@ -263,50 +261,72 @@ public sealed class OkfCommandProcessTests
     private static void DeleteTestDirectory(string path)
     {
         SqliteConnection.ClearAllPools();
-        if (Directory.Exists(path))
-        {
-            Directory.Delete(path, recursive: true);
-        }
+        TestDirectory.Delete(path);
     }
 
-    private sealed class NamedMutexLease : IDisposable
+    [Fact]
+    public async Task NamedMutexLease_ReportsContentionAndReleasesBeforeDisposalCompletes()
     {
-        private readonly ManualResetEventSlim release = new(false);
-        private readonly Thread ownerThread;
-
-        public NamedMutexLease(string name)
+        var name = $"OkfTodo.Tests.{Guid.NewGuid():N}";
+        await using (await NamedMutexLease.AcquireAsync(name))
         {
-            Assert.NotEqual(Program.DefaultSingleInstanceMutexName, name);
-            using var ready = new ManualResetEventSlim(false);
-            ownerThread = new Thread(() =>
-            {
-                using var mutex = new Mutex(false, name);
-                Acquired = mutex.WaitOne(TimeSpan.FromSeconds(5));
-                ready.Set();
-
-                if (!Acquired)
-                {
-                    return;
-                }
-
-                release.Wait();
-                mutex.ReleaseMutex();
-            })
-            {
-                IsBackground = true,
-                Name = "OKF command test mutex owner"
-            };
-            ownerThread.Start();
-            ready.Wait();
+            var error = await Assert.ThrowsAsync<TimeoutException>(
+                () => NamedMutexLease.AcquireAsync(name, TimeSpan.Zero));
+            Assert.Contains(name, error.Message);
         }
 
-        public bool Acquired { get; private set; }
+        await using var next = await NamedMutexLease.AcquireAsync(name, TimeSpan.Zero);
+    }
 
-        public void Dispose()
+    private sealed class NamedMutexLease : IAsyncDisposable
+    {
+        private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly Task owner;
+
+        private NamedMutexLease(string name, TimeSpan timeout, TaskCompletionSource ready)
         {
-            release.Set();
-            ownerThread.Join(TimeSpan.FromSeconds(5));
-            release.Dispose();
+            // A mutex must be released by the same thread that acquired it.
+            owner = Task.Factory.StartNew(() =>
+            {
+                using var mutex = new Mutex(false, name);
+                if (!mutex.WaitOne(timeout))
+                    throw new TimeoutException($"Could not acquire test mutex {name}.");
+
+                try
+                {
+                    ready.SetResult();
+                    release.Task.GetAwaiter().GetResult();
+                }
+                finally
+                {
+                    mutex.ReleaseMutex();
+                }
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+
+        public static async Task<NamedMutexLease> AcquireAsync(string name, TimeSpan? wait = null)
+        {
+            Assert.NotEqual(Program.DefaultSingleInstanceMutexName, name);
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var lease = new NamedMutexLease(name, wait ?? TimeSpan.FromSeconds(5), ready);
+            try
+            {
+                var first = await Task.WhenAny(ready.Task, lease.owner).WaitAsync(TimeSpan.FromSeconds(15));
+                await first;
+                return lease;
+            }
+            catch
+            {
+                // A late owner must still get the signal even if startup timed out.
+                lease.release.TrySetResult();
+                throw;
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            release.TrySetResult();
+            await owner.WaitAsync(TimeSpan.FromSeconds(5));
         }
     }
 

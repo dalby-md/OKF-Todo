@@ -167,7 +167,7 @@ public sealed class TaskMarkdownExportServiceTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 
@@ -224,7 +224,7 @@ public sealed class TaskMarkdownExportServiceTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 
@@ -273,7 +273,7 @@ public sealed class TaskMarkdownExportServiceTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 
@@ -312,7 +312,7 @@ public sealed class TaskMarkdownExportServiceTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 

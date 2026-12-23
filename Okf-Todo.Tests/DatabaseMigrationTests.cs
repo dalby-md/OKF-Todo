@@ -52,7 +52,7 @@ public sealed class DatabaseMigrationTests
         finally
         {
             SqliteConnection.ClearAllPools();
-            Directory.Delete(directory, true);
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 
@@ -99,7 +99,7 @@ public sealed class DatabaseMigrationTests
         finally
         {
             SqliteConnection.ClearAllPools();
-            Directory.Delete(directory, true);
+            OkfTodo.TestSupport.TestDirectory.Delete(directory);
         }
     }
 }

@@ -851,17 +851,7 @@ public sealed class Slice1And3BackendHardeningTests
     private static void DeleteTempDirectory(string path)
     {
         SqliteConnection.ClearAllPools();
-        for (var attempt = 1; attempt <= 5 && Directory.Exists(path); attempt++)
-        {
-            try
-            {
-                Directory.Delete(path, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 5)
-            {
-                Thread.Sleep(150);
-            }
-        }
+        OkfTodo.TestSupport.TestDirectory.Delete(path);
     }
 
     private sealed class FixedPreferencePathProvider(string path) : IAppPreferencePathProvider

@@ -520,10 +520,7 @@ public sealed class NegativePathServiceAndMsbuildTests
     private static void DeleteTempDirectory(string path)
     {
         SqliteConnection.ClearAllPools();
-        if (Directory.Exists(path))
-        {
-            Directory.Delete(path, recursive: true);
-        }
+        OkfTodo.TestSupport.TestDirectory.Delete(path);
     }
 
     private sealed class FixedPreferencePathProvider(string path) : IAppPreferencePathProvider

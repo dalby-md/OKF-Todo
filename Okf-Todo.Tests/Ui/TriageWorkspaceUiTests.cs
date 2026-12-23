@@ -70,8 +70,14 @@ public sealed partial class NewTaskDialogUiTests
             Assert.Equal("Triage order", await page.Locator("#task-sort option[value='ATTENTION']").TextContentAsync());
             Assert.Equal("Status order", await page.Locator("#task-sort option[value='STATUS']").TextContentAsync());
             Assert.Contains("overdue, urgent, ready active work", await page.Locator("#task-sort-help").GetAttributeAsync("title"));
+            await HoldNextReplyAsync(page, "layout.preference.save");
             await page.Locator("#task-sort").SelectOptionAsync("STATUS");
             Assert.Contains("Mainly useful in All", await page.Locator("#task-sort-help").GetAttributeAsync("title"));
+            await WaitForHeldReplyAsync(page);
+            await ReleaseBridgeReplyAsync(page);
+            await page.ReloadAsync();
+            await WaitForAppStartedAsync(page);
+            Assert.Equal("STATUS", await page.Locator("#task-sort").InputValueAsync());
         });
     }
 
