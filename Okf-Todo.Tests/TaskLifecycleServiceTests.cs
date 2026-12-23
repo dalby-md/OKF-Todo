@@ -276,14 +276,14 @@ internal sealed class TestDatabase : IAsyncDisposable
     private readonly SqliteConnection connection;
     private readonly ILoggerFactory loggerFactory;
 
-    private TestDatabase(SqliteConnection connection, AppDbContext dbContext, ILoggerFactory loggerFactory)
+    private TestDatabase(SqliteConnection connection, AppDbContext dbContext, ILoggerFactory loggerFactory, TimeProvider? clock)
     {
         this.connection = connection;
         this.loggerFactory = loggerFactory;
         DbContext = dbContext;
         Lifecycle = new TaskLifecycleService(DbContext, loggerFactory.CreateLogger<TaskLifecycleService>());
         TaskLists = new TaskListService(DbContext);
-        Tasks = new TaskService(DbContext, Lifecycle, TaskLists);
+        Tasks = new TaskService(DbContext, Lifecycle, TaskLists, timeProvider: clock);
         Images = new ImageService(DbContext, loggerFactory.CreateLogger<ImageService>());
     }
 
@@ -297,7 +297,7 @@ internal sealed class TestDatabase : IAsyncDisposable
 
     public ImageService Images { get; }
 
-    public static async Task<TestDatabase> CreateAsync()
+    public static async Task<TestDatabase> CreateAsync(TimeProvider? clock = null)
     {
         var connection = new SqliteConnection(
             DatabasePathProvider.CreateConnectionString(":memory:", pooling: false));
@@ -311,7 +311,7 @@ internal sealed class TestDatabase : IAsyncDisposable
         var dbContext = new AppDbContext(options);
         await dbContext.Database.EnsureCreatedAsync();
 
-        var database = new TestDatabase(connection, dbContext, loggerFactory);
+        var database = new TestDatabase(connection, dbContext, loggerFactory, clock);
         await database.SeedAsync();
         await database.TaskLists.EnsureDefaultListAsync();
 

@@ -31,6 +31,22 @@ public sealed class DesktopTestIsolationTests : IDisposable
     }
 
     [Fact]
+    public void DebugPortRequiresACompleteRecordInTheCurrentSession()
+    {
+        using var session = new DesktopTestSession();
+        using var other = new DesktopTestSession();
+        var data = Directory.CreateDirectory(Path.Combine(session.Root, "profile", "EBWebView"));
+        var file = Path.Combine(data.FullName, "DevToolsActivePort");
+        File.WriteAllText(file, "12345");
+        Assert.Null(session.ReadDebugPort());
+        File.WriteAllLines(file, ["65536", "/devtools/browser/session"]);
+        Assert.Null(session.ReadDebugPort());
+        File.WriteAllLines(file, ["12345", "/devtools/browser/session"]);
+        Assert.Equal(12345, session.ReadDebugPort());
+        Assert.Null(other.ReadDebugPort());
+    }
+
+    [Fact]
     public void WindowsDesktopLaunchesUsePrivatePathsAndPreserveTheSecondInstanceCheck()
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -44,7 +60,8 @@ public sealed class DesktopTestIsolationTests : IDisposable
             Assert.Equal(Path.Combine(testRoot, "desktop.db"), session.DatabasePath);
             Assert.Equal(Path.Combine(testRoot, "app-preferences.json"), session.PreferencesPath);
             Assert.False(File.Exists(session.DatabasePath));
-            var first = session.CreateStartInfo(app, 9222);
+            var first = session.CreateStartInfo(app, enableDebugging: true);
+            Assert.Equal("--remote-debugging-port=0", first.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]);
             var second = session.CreateStartInfo(app, secondInstance: true);
             var args = first.ArgumentList.ToArray();
             Assert.Equal(session.DatabasePath, Photino.Okf_Todo.Program.ResolveDatabasePath(args, isOkfCommandMode: false));

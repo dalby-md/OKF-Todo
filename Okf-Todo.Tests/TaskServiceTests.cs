@@ -337,11 +337,14 @@ public sealed class TaskServiceTests
         Assert.DoesNotContain(settings, tag => tag.Id == unused.Id);
     }
 
-    [Fact]
-    public async Task List_FiltersUsefulViewsAndAppliesWorkPriorityOrder()
+    [Theory]
+    [InlineData(-8)]
+    [InlineData(2)]
+    public async Task List_FiltersUsefulViewsAndAppliesWorkPriorityOrder(int offsetHours)
     {
-        await using var database = await TestDatabase.CreateAsync();
-        var today = DateTime.UtcNow.Date;
+        var clock = FixedTimeProvider.AcrossMidnight(offsetHours);
+        await using var database = await TestDatabase.CreateAsync(clock);
+        var today = clock.GetLocalNow().Date;
 
         var overdue = await database.Tasks.CreateAsync(CreateRequest("Overdue") with
         {
@@ -401,11 +404,14 @@ public sealed class TaskServiceTests
             allTasks.Select(task => task.Id));
     }
 
-    [Fact]
-    public async Task List_ActNowIncludesAttentionTasksExceptThoseWaiting()
+    [Theory]
+    [InlineData(-8)]
+    [InlineData(2)]
+    public async Task List_ActNowIncludesAttentionTasksExceptThoseWaiting(int offsetHours)
     {
-        await using var database = await TestDatabase.CreateAsync();
-        var today = DateTime.UtcNow.Date;
+        var clock = FixedTimeProvider.AcrossMidnight(offsetHours);
+        await using var database = await TestDatabase.CreateAsync(clock);
+        var today = clock.GetLocalNow().Date;
 
         var urgent = await database.Tasks.CreateAsync(CreateRequest("Urgent and actionable") with
         {

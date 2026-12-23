@@ -40,9 +40,9 @@ internal sealed class DesktopTestSession : IDisposable
     }
 
     public Process Start(string executable, DataReceivedEventHandler? onOutput = null,
-        int? debugPort = null, bool secondInstance = false)
+        bool enableDebugging = false, bool secondInstance = false)
     {
-        var info = CreateStartInfo(executable, debugPort, secondInstance);
+        var info = CreateStartInfo(executable, enableDebugging, secondInstance);
         ValidateLaunch(info, secondInstance);
         var process = new Process { StartInfo = info };
         if (onOutput != null)
@@ -63,7 +63,7 @@ internal sealed class DesktopTestSession : IDisposable
         }
     }
 
-    internal ProcessStartInfo CreateStartInfo(string executable, int? debugPort = null, bool secondInstance = false)
+    internal ProcessStartInfo CreateStartInfo(string executable, bool enableDebugging = false, bool secondInstance = false)
     {
         executable = Path.GetFullPath(executable);
         RequireIsolationSupport(executable);
@@ -78,9 +78,51 @@ internal sealed class DesktopTestSession : IDisposable
             ArgumentList = { "--database-path", DatabasePath, "--preferences-path", preferences }
         };
         info.Environment["WEBVIEW2_USER_DATA_FOLDER"] = Path.Combine(Root, secondInstance ? "second-profile" : "profile");
-        if (debugPort.HasValue)
-            info.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = $"--remote-debugging-port={debugPort}";
+        if (enableDebugging)
+            info.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=0";
         return info;
+    }
+
+    // WebView2 owns the socket from allocation onward. Only read its port from
+    // this launch's new private profile, never from a machine-wide endpoint.
+    public async Task<int> WaitForDebugPortAsync(Process process)
+    {
+        var timer = Stopwatch.StartNew();
+        while (timer.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            if (process.HasExited)
+                throw new InvalidOperationException($"Desktop exited with code {process.ExitCode} before WebView2 started.");
+            if (ReadDebugPort() is int port) return port;
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException("WebView2 did not publish DevToolsActivePort in the test profile.");
+    }
+
+    internal int? ReadDebugPort()
+    {
+        var profile = Path.Combine(Root, "profile");
+        RejectLink(profile);
+        var browserData = Path.Combine(profile, "EBWebView");
+        RejectLink(browserData);
+        foreach (var directory in new[] { browserData, profile })
+        {
+            var file = Path.Combine(directory, "DevToolsActivePort");
+            RejectLink(file);
+            try
+            {
+                if (!File.Exists(file)) continue;
+                var lines = File.ReadAllLines(file);
+                if (lines.Length >= 2 && lines[1].StartsWith("/devtools/browser/", StringComparison.Ordinal)
+                    && int.TryParse(lines[0], out var port) && port is > 0 and <= 65535)
+                    return port;
+            }
+            catch (IOException)
+            {
+                // The browser may still be writing the file.
+            }
+        }
+        return null;
     }
 
     internal void ValidateLaunch(ProcessStartInfo info, bool secondInstance)

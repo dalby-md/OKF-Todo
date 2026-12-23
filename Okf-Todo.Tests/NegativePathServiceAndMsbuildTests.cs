@@ -412,13 +412,9 @@ public sealed class NegativePathServiceAndMsbuildTests
             startInfo.ArgumentList.Add("-nologo");
             startInfo.ArgumentList.Add("-getProperty:DefaultItemExcludes");
 
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Could not start dotnet msbuild.");
-            var stdout = await process.StandardOutput.ReadToEndAsync();
-            var stderr = await process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-
-            Assert.True(process.ExitCode == 0, $"dotnet msbuild failed for '{projectPath}': {stderr}");
+            var (exitCode, stdout, stderr) = await OkfTodo.TestSupport.TestProcess.RunAsync(
+                startInfo, TimeSpan.FromSeconds(30));
+            Assert.True(exitCode == 0, $"dotnet msbuild failed for '{projectPath}': {stderr}");
             Assert.Contains("artifacts", stdout, StringComparison.OrdinalIgnoreCase);
         }
     }

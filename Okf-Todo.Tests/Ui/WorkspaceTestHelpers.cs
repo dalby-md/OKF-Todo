@@ -21,9 +21,13 @@ public sealed partial class NewTaskDialogUiTests
         int width = 1487,
         int height = 1058,
         Func<UiAppFixture, Task>? prepare = null,
-        bool failOnConsoleErrors = true)
+        bool failOnConsoleErrors = true,
+        DateTime? fixedLocalTime = null)
     {
-        await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks);
+        var clock = fixedLocalTime is DateTime time
+            ? new Okf_Todo.Tests.FixedTimeProvider(time.ToUniversalTime(), TimeZoneInfo.Local)
+            : null;
+        await using var fixture = await UiAppFixture.CreateAsync(seedSampleTasks, clock: clock);
         if (prepare is not null)
         {
             await prepare(fixture);
@@ -38,6 +42,10 @@ public sealed partial class NewTaskDialogUiTests
         await context.AddInitScriptAsync(BridgeAdapterScript);
 
         var page = await context.NewPageAsync();
+        if (fixedLocalTime.HasValue)
+        {
+            await page.Clock.SetFixedTimeAsync(fixedLocalTime.Value);
+        }
         var browserErrors = new List<string>();
         page.Console += (_, message) =>
         {

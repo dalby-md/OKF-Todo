@@ -28,6 +28,23 @@ internal static class WorkspaceChecks
         Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
     }
 
+    public static async Task AssertColorsResetAsync(IPage page)
+    {
+        await WaitForAppIdleAsync(page);
+        var status = await page.Locator("#lookup-reset-all-colors-status").TextContentAsync();
+        if (status != "All standard colors restored.")
+            throw new InvalidOperationException($"Reset all colors did not finish successfully. {status}");
+        Assert.True(await page.Locator("#lookup-reset-all-colors-button").IsEnabledAsync());
+    }
+
+    public static async Task SaveLookupAsync(IPage page)
+    {
+        await page.Locator("#lookup-edit-save-button").ClickAsync();
+        await WaitForAppIdleAsync(page);
+        await AssertDialogClosedAsync(page, "lookup-edit", "Edit lookup");
+        Assert.Equal("Lookup saved", await page.Locator("#save-status").TextContentAsync());
+    }
+
     public static async Task AssertExportCompletedAsync(IPage page)
     {
         // The clipboard promise can outlive the bridge request. Cancel stays

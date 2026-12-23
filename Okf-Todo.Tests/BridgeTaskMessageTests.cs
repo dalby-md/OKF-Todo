@@ -427,10 +427,13 @@ public sealed class BridgeTaskMessageTests
         Assert.Equal("title", response.RootElement.GetProperty("error").GetProperty("details").GetProperty("field").GetString());
     }
 
-    [Fact]
-    public async Task Bridge_ListsAttentionUrgentWaitingAndOverdueViews()
+    [Theory]
+    [InlineData(-8)]
+    [InlineData(2)]
+    public async Task Bridge_ListsAttentionUrgentWaitingAndOverdueViews(int offsetHours)
     {
-        await using var fixture = await BridgeFixture.CreateAsync();
+        var clock = FixedTimeProvider.AcrossMidnight(offsetHours);
+        await using var fixture = await BridgeFixture.CreateAsync(clock);
 
         var urgent = await fixture.SendAsync("task.create", new
         {
@@ -467,7 +470,7 @@ public sealed class BridgeTaskMessageTests
             taskSourceCode = (string?)null,
             sourceReference = (string?)null,
             sourceUrl = (string?)null,
-            deadline = DateTime.UtcNow.Date.AddDays(-1)
+            deadline = clock.GetLocalNow().Date.AddDays(-1)
         });
 
         var attentionList = await fixture.SendAsync("task.list", new { view = "attention" });
@@ -934,7 +937,7 @@ public sealed class BridgeTaskMessageTests
 
         public string BackupPath => backupDestinationPicker.Path!;
 
-        public static async Task<BridgeFixture> CreateAsync()
+        public static async Task<BridgeFixture> CreateAsync(TimeProvider? clock = null)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
@@ -943,6 +946,7 @@ public sealed class BridgeTaskMessageTests
                 Path.Combine(preferencesDirectory, "bridge-backup.db"));
 
             var serviceCollection = new ServiceCollection();
+            serviceCollection.AddSingleton(clock ?? TimeProvider.System);
             serviceCollection.AddLogging();
             serviceCollection.AddDbContext<AppDbContext>(options => options.UseSqlite(connection));
             serviceCollection.AddSingleton<IAppPreferencePathProvider>(

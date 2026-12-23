@@ -200,12 +200,9 @@ public sealed class Slice4PackagingAndDocsTests
         startInfo.ArgumentList.Add("-Command");
         startInfo.ArgumentList.Add(command);
 
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Could not start powershell.exe.");
-        var stdout = await process.StandardOutput.ReadToEndAsync();
-        var stderr = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        return (process.ExitCode, stdout + "\n" + stderr);
+        var (exitCode, stdout, stderr) = await OkfTodo.TestSupport.TestProcess.RunAsync(
+            startInfo, TimeSpan.FromSeconds(30));
+        return (exitCode, stdout + "\n" + stderr);
     }
 
     private static string ResolveBuiltDesktopHelpDirectory(string repoRoot)

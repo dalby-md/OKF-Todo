@@ -1,18 +1,15 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Net;
 using System.Net.Http;
-using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using OkfTodo.TestSupport;
 
 namespace OkfTodo.InstalledContractTests;
 
+[Collection("Installed desktop")]
 public sealed class InstalledDesktopSmokeCases
 {
-    private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
-
     [Fact]
     [Trait("Category", "DesktopSmoke")]
     public async Task InstalledDesktopApp_OpensVisiblePhotinoWindowLoadsWebView2UiAndEnforcesSingleInstance()
@@ -22,16 +19,10 @@ public sealed class InstalledDesktopSmokeCases
             return;
         }
 
-        using var runnerSemaphore = new Semaphore(1, 1, DesktopSmokeRunnerSemaphoreName);
-        var acquiredRunnerLock = runnerSemaphore.WaitOne(TimeSpan.FromSeconds(120));
-        Assert.True(acquiredRunnerLock, "Timed out waiting for another DesktopSmoke test to finish.");
-
-        try
+        using (var session = new DesktopTestSession())
         {
             var product = InstalledProduct.Load();
-            using var session = new DesktopTestSession();
             var databasePath = session.DatabasePath;
-            var cdpPort = ReserveLoopbackPort();
             var logLines = new ConcurrentQueue<string>();
             var uiLoadingTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             Process? appProcess = null;
@@ -51,7 +42,7 @@ public sealed class InstalledDesktopSmokeCases
                         uiLoadingTcs.TrySetResult(args.Data);
                     }
                 };
-                appProcess = session.Start(product.ApplicationPath, onOutput, cdpPort);
+                appProcess = session.Start(product.ApplicationPath, onOutput, enableDebugging: true);
                 appProcess.BeginOutputReadLine();
                 appProcess.BeginErrorReadLine();
 
@@ -70,6 +61,7 @@ public sealed class InstalledDesktopSmokeCases
                     logLines,
                     line => line.Contains("Static UI is ready at http://localhost:", StringComparison.Ordinal));
 
+                var cdpPort = await session.WaitForDebugPortAsync(appProcess);
                 await WaitForVisibleWindowAndLoadedPageAsync(appProcess, cdpPort);
 
                 // Confirm a second desktop launch against the same database exits immediately without starting a UI server.
@@ -97,10 +89,6 @@ public sealed class InstalledDesktopSmokeCases
                 appProcess?.Dispose();
                 SqliteConnection.ClearAllPools();
             }
-        }
-        finally
-        {
-            runnerSemaphore.Release();
         }
     }
 
@@ -154,13 +142,6 @@ public sealed class InstalledDesktopSmokeCases
 
         throw new TimeoutException(
             "Installed Okf-Todo.exe did not expose a visible Photino window with WebView2 loaded at index.html within 30 seconds.");
-    }
-
-    private static int ReserveLoopbackPort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
 }

@@ -4,11 +4,15 @@ namespace Okf_Todo.UiTests;
 
 public sealed partial class NewTaskDialogUiTests
 {
+    // Keep both clocks just before a date boundary across every reload.
+    private static readonly DateTime DeadlineTestTime = new(2026, 12, 31, 23, 59, 59, DateTimeKind.Local);
+
     [Fact]
     public async Task UpcomingDeadlinePills_HighlightLocalHorizonInLightAndDarkThemesOnlyForActiveTasks()
     {
         await RunWorkspaceTestAsync(
             "upcoming-deadline-pills",
+            fixedLocalTime: DeadlineTestTime,
             width: 1500,
             height: 960,
             failOnConsoleErrors: true,
@@ -16,7 +20,7 @@ public sealed partial class NewTaskDialogUiTests
             {
                 await DismissFirstRunPromptAsync(page);
 
-                var today = DateTime.Today;
+                var today = DeadlineTestTime.Date;
                 const string overdueTitle = "Deadline overdue yesterday";
                 const string dueTodayTitle = "Deadline due today";
                 const string dueSoonTitle = "Deadline due in 13 days";
@@ -109,6 +113,7 @@ public sealed partial class NewTaskDialogUiTests
     {
         await RunWorkspaceTestAsync(
             "upcoming-deadline-setting",
+            fixedLocalTime: DeadlineTestTime,
             width: 1500,
             height: 960,
             failOnConsoleErrors: true,
@@ -116,7 +121,7 @@ public sealed partial class NewTaskDialogUiTests
             {
                 await DismissFirstRunPromptAsync(page);
 
-                var today = DateTime.Today;
+                var today = DeadlineTestTime.Date;
                 const string overdueTitle = "Overdue stays red";
                 const string dueTodayTitle = "Due today toggles with N";
                 const string dueIn13Title = "Due in 13 days toggles with N";

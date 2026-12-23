@@ -31,6 +31,17 @@ public sealed partial class NewTaskDialogUiTests
     }
 
     [Fact]
+    public async Task WorkspaceRace_ConcurrentFixturesKeepSeparateBoundOrigins()
+    {
+        await using var first = await UiAppFixture.CreateAsync();
+        await using var second = await UiAppFixture.CreateAsync();
+        Assert.NotEqual(new Uri(first.BaseUrl).Port, new Uri(second.BaseUrl).Port);
+        await first.SeedTaskAsync("First server only");
+        Assert.Contains("task.create", first.BridgeMessageTypes);
+        Assert.DoesNotContain("task.create", second.BridgeMessageTypes);
+    }
+
+    [Fact]
     public async Task WorkspaceRace_InvalidCreateReportsInlineValidation()
     {
         await RunWorkspaceTestAsync("create-invalid", async (page, _) =>
@@ -54,6 +65,52 @@ public sealed partial class NewTaskDialogUiTests
               }
             }
             """, type);
+
+    [Theory]
+    [InlineData("lookup.settings.update")]
+    [InlineData("lookup.settings.colors.reset")]
+    public async Task WorkspaceRace_LookupFailuresReportTheRejectedOperation(string operation)
+    {
+        await RunWorkspaceTestAsync("lookup-failure", seedSampleTasks: true, test: async (page, _) =>
+        {
+            await page.Locator("#settings-button").ClickAsync();
+            await page.Locator("[data-preference-section='data-values']").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            await RejectBridgeRequestAsync(page, operation);
+            InvalidOperationException error;
+            if (operation == "lookup.settings.update")
+            {
+                await page.Locator("[data-lookup-group='taskTypes']").ClickAsync();
+                await page.Locator(".lookup-list-edit-button[data-code='CRITICAL_ERROR']").ClickAsync();
+                await page.Locator("#lookup-edit-name").FillAsync("Rejected edit");
+                error = await Assert.ThrowsAsync<InvalidOperationException>(() => SaveLookupAsync(page));
+            }
+            else
+            {
+                await page.Locator("#lookup-reset-all-colors-button").ClickAsync();
+                await page.Locator("#confirmation-confirm-button").ClickAsync();
+                error = await Assert.ThrowsAsync<InvalidOperationException>(() => AssertColorsResetAsync(page));
+            }
+            Assert.Contains($"Test bridge rejected {operation}", error.Message);
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_DismissingSelectionTipStaysBusyUntilSaved()
+    {
+        await RunWorkspaceTestAsync("selection-tip", seedSampleTasks: true, test: async (page, _) =>
+        {
+            await HoldNextReplyAsync(page, "layout.preference.save");
+            await page.Locator("#task-selection-coachmark-dismiss").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            Assert.True(await page.Locator("#task-selection-coachmark").IsHiddenAsync());
+            Assert.Null(await page.Locator("body").GetAttributeAsync("data-app-idle"));
+            await ReleaseReplyAsync(page);
+            await page.ReloadAsync();
+            await WaitForAppStartedAsync(page);
+            Assert.True(await page.Locator("#task-selection-coachmark").IsHiddenAsync());
+        });
+    }
 
     [Theory]
     [InlineData(false)]

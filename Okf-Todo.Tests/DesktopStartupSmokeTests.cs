@@ -14,7 +14,6 @@ namespace Okf_Todo.Tests;
 public sealed class DesktopStartupSmokeTests
 {
     private const string ApplicationPathVariable = "OKF_TODO_TEST_APPLICATION_PATH";
-    private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
     private const string UiReadyMessage = "Static UI is ready at";
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan WindowGracePeriod = TimeSpan.FromSeconds(3);
@@ -28,14 +27,9 @@ public sealed class DesktopStartupSmokeTests
             return;
         }
 
-        using var runnerSemaphore = new Semaphore(1, 1, DesktopSmokeRunnerSemaphoreName);
-        Assert.True(
-            runnerSemaphore.WaitOne(TimeSpan.FromSeconds(120)),
-            "Timed out waiting for another DesktopSmoke test to finish.");
-        try
+        using (var other = new DesktopTestSession())
         {
             var applicationPath = GetWindowsApplicationPath();
-            using var other = new DesktopTestSession();
             var otherLock = Program.GetSingleInstanceMutexName(other.DatabasePath);
             Assert.NotEqual(Program.DefaultSingleInstanceMutexName, otherLock);
             using var openWindow = new Mutex(false, otherLock, out var created);
@@ -100,10 +94,6 @@ public sealed class DesktopStartupSmokeTests
                 process?.Dispose();
                 SqliteConnection.ClearAllPools();
             }
-        }
-        finally
-        {
-            runnerSemaphore.Release();
         }
     }
 

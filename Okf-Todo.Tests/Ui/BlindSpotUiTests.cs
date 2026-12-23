@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Net;
-using System.Net.Sockets;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Playwright;
 
@@ -139,11 +137,9 @@ public sealed partial class NewTaskDialogUiTests
                 Path.Combine(stagedWwwroot, "js", "purify.min.js"),
                 originalPurifyJs + "\nwindow.__okfPurifyBuildMarker = '1.0.5-cached';\n");
 
-            var fixedPort = ReserveLoopbackPort();
             await using var fixture = await UiAppFixture.CreateAsync(
                 seedSampleTasks: false,
                 customWwwrootPath: stagedWwwroot,
-                port: fixedPort,
                 staticCacheControlHeader: "public, max-age=31536000, immutable");
 
             using var playwright = await Playwright.CreateAsync();
@@ -157,7 +153,7 @@ public sealed partial class NewTaskDialogUiTests
                 });
             await context.AddInitScriptAsync(BridgeAdapterScript);
 
-            // Launch 1: populate the persistent disk cache on fixedPort with the "old" build.
+            // Launch 1: populate the persistent disk cache on the bound port with the "old" build.
             var firstPage = context.Pages.FirstOrDefault() ?? await context.NewPageAsync();
             await firstPage.GotoAsync(
                 $"{fixture.BaseUrl}/index.html?v=1005",
@@ -297,13 +293,6 @@ public sealed partial class NewTaskDialogUiTests
                     "Typed live inside TOAST UI WYSIWYG",
                     await fixture.ReadTaskBodyAsync("Markdown WYSIWYG live task"));
             });
-    }
-
-    private static int ReserveLoopbackPort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private static void CopyDirectoryRecursive(string sourceDir, string destinationDir)

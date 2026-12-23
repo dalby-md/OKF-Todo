@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Net;
 using System.Net.Http;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -13,11 +11,10 @@ using static OkfTodo.TestSupport.WorkspaceChecks;
 
 namespace OkfTodo.InstalledContractTests;
 
+[Collection("Installed desktop")]
 public sealed class InstalledDesktopShowcaseCases
 {
     private const int TotalChapters = 16;
-    private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
-
     // 24x24 teal badge with gold border so human viewers in Watch mode see a real image inside TinyMCE.
     private const string ShowcaseBadgePngBase64 =
         "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAABISURBVEhLY+Cd0vGflpgBRHydx00TPEwtQA9DUjG6WaMWYGB0s0YtwMDoZo1agIHRzRq1AAOjmzVqAQZGNwvDAmriYWQBLTEAwu5CgAamyQkAAAAASUVORK5CYII=";
@@ -43,15 +40,9 @@ public sealed class InstalledDesktopShowcaseCases
             return;
         }
 
-        using var runnerSemaphore = new Semaphore(1, 1, DesktopSmokeRunnerSemaphoreName);
-        Assert.True(
-            runnerSemaphore.WaitOne(TimeSpan.FromSeconds(180)),
-            "Timed out waiting for another desktop GUI test to finish.");
-
-        try
+        using (var session = new DesktopTestSession(windowed: true))
         {
             var product = InstalledProduct.Load();
-            using var session = new DesktopTestSession(windowed: true);
             var testRoot = session.Root;
             var databasePath = session.DatabasePath;
             var preferencesPath = session.PreferencesPath;
@@ -62,7 +53,6 @@ public sealed class InstalledDesktopShowcaseCases
 
             await File.WriteAllBytesAsync(attachmentFilePath, expectedAttachmentBytes);
 
-            var cdpPort = ReserveLoopbackPort();
             var logLines = new ConcurrentQueue<string>();
             var uiLoadingTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             Process? appProcess = null;
@@ -84,7 +74,7 @@ public sealed class InstalledDesktopShowcaseCases
                         uiLoadingTcs.TrySetResult(args.Data);
                     }
                 };
-                appProcess = session.Start(product.ApplicationPath, onOutput, cdpPort);
+                appProcess = session.Start(product.ApplicationPath, onOutput, enableDebugging: true);
                 appProcess.BeginOutputReadLine();
                 appProcess.BeginErrorReadLine();
 
@@ -103,6 +93,7 @@ public sealed class InstalledDesktopShowcaseCases
                     logLines,
                     line => line.Contains("Static UI is ready at http://localhost:", StringComparison.Ordinal));
 
+                var cdpPort = await session.WaitForDebugPortAsync(appProcess);
                 await WaitForCdpEndpointAsync(cdpPort, appProcess);
 
                 playwright = await Playwright.CreateAsync();
@@ -1071,8 +1062,7 @@ public sealed class InstalledDesktopShowcaseCases
                     waitForIdle: false);
                 await page.Locator("#confirmation-overlay:not([hidden])").WaitForAsync();
                 await pacer.ClickAsync(page.Locator("#confirmation-confirm-button"), "Confirming Reset all colors");
-                await page.WaitForFunctionAsync(
-                    "() => document.querySelector('#lookup-reset-all-colors-status')?.textContent === 'All standard colors restored.'");
+                await AssertColorsResetAsync(page);
                 await CloseSettingsAsync(pacer);
 
                 await pacer.PressShortcutAsync("F1", "Opening offline Help guides", waitForIdle: false);
@@ -1185,10 +1175,6 @@ public sealed class InstalledDesktopShowcaseCases
                 appProcess?.Dispose();
                 SqliteConnection.ClearAllPools();
             }
-        }
-        finally
-        {
-            runnerSemaphore.Release();
         }
     }
 
@@ -1364,29 +1350,17 @@ public sealed class InstalledDesktopShowcaseCases
             Assert.False(Directory.Exists(session.SecondPreferencesDirectory));
         }
 
-        using (var okfCli = new Process
+        var cli = new ProcessStartInfo
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = product.ApplicationPath,
-                WorkingDirectory = product.RootPath,
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                ArgumentList = { "--okf-command", "--okf-database-path", databasePath, "--preferences-path", session.PreferencesPath }
-            }
-        })
-        {
-            Assert.True(okfCli.Start());
-            await okfCli.StandardInput.WriteLineAsync("{\"messageId\":\"showcase-cli-1\",\"type\":\"lookup.settings.get\",\"payload\":{}}");
-            okfCli.StandardInput.Close();
-            var cliJson = await okfCli.StandardOutput.ReadToEndAsync();
-            await okfCli.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
-            Assert.True(okfCli.ExitCode == 0, $"--okf-command exited with {okfCli.ExitCode}: {cliJson}");
-            using var cliDoc = JsonDocument.Parse(cliJson);
-            Assert.True(cliDoc.RootElement.GetProperty("ok").GetBoolean(), cliJson);
-        }
+            FileName = product.ApplicationPath,
+            WorkingDirectory = product.RootPath,
+            ArgumentList = { "--okf-command", "--okf-database-path", databasePath, "--preferences-path", session.PreferencesPath }
+        };
+        var (exitCode, cliJson, stderr) = await TestProcess.RunAsync(
+            cli, TimeSpan.FromSeconds(15), "{\"messageId\":\"showcase-cli-1\",\"type\":\"lookup.settings.get\",\"payload\":{}}");
+        Assert.True(exitCode == 0, $"--okf-command exited with {exitCode}: {stderr} {cliJson}");
+        using var cliDoc = JsonDocument.Parse(cliJson);
+        Assert.True(cliDoc.RootElement.GetProperty("ok").GetBoolean(), cliJson);
     }
 
     private static async Task WaitForCdpEndpointAsync(int cdpPort, Process appProcess)
@@ -1475,13 +1449,6 @@ public sealed class InstalledDesktopShowcaseCases
 
         var result = await command.ExecuteScalarAsync();
         return Convert.ToString(result) ?? string.Empty;
-    }
-
-    private static int ReserveLoopbackPort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
 }

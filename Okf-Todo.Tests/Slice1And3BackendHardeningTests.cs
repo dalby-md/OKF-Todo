@@ -210,6 +210,45 @@ public sealed class Slice1And3BackendHardeningTests
         Assert.Equal([metadataMatch.Id], await SearchIdsAsync("FOO_BAR"));
     }
 
+    private static async Task WithWriteLockAsync(SqliteConnection writer, Func<Task> contend)
+    {
+        // Acquire on the calling path so a failed BEGIN reaches the test immediately.
+        await using var begin = writer.CreateCommand();
+        begin.CommandText = "BEGIN IMMEDIATE;";
+        await begin.ExecuteNonQueryAsync();
+        var release = ReleaseAfterContentionAsync();
+        try
+        {
+            await contend();
+        }
+        finally
+        {
+            await release;
+        }
+
+        async Task ReleaseAfterContentionAsync()
+        {
+            // SQLite may block the contender synchronously. Release on the thread pool.
+            await Task.Delay(350).ConfigureAwait(false);
+            await using var commit = writer.CreateCommand();
+            commit.CommandText = "COMMIT;";
+            await commit.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+    }
+
+    [Fact]
+    public async Task SqliteWriter_FailedBeginReachesCallerWithoutStartingContender()
+    {
+        await using var writer = new SqliteConnection("Data Source=:memory:");
+        await writer.OpenAsync();
+        await using var begin = writer.CreateCommand();
+        begin.CommandText = "BEGIN IMMEDIATE;";
+        await begin.ExecuteNonQueryAsync();
+        await Assert.ThrowsAsync<SqliteException>(() =>
+            WithWriteLockAsync(writer, () => throw new InvalidOperationException("Unexpected contender"))
+                .WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
     [Fact]
     public async Task SqliteWalAndBusyTimeout_AllowConcurrentWritesAndExportPortableReadOnlyBackups()
     {
@@ -267,28 +306,12 @@ public sealed class Slice1And3BackendHardeningTests
 
                 // Hold a write lock briefly on a separate raw connection and confirm AppDbContext
                 // waits via busy_timeout instead of failing immediately with SQLITE_BUSY.
-                var lockAcquired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                var holdLockTask = Task.Run(async () =>
+                await using var rawWriter = new SqliteConnection(
+                    DatabasePathProvider.CreateConnectionString(databasePath, pooling: false));
+                await rawWriter.OpenAsync();
+                await WithWriteLockAsync(rawWriter, async () =>
                 {
-                    await using var rawWriter = new SqliteConnection(
-                        DatabasePathProvider.CreateConnectionString(databasePath, pooling: false));
-                    await rawWriter.OpenAsync();
-                    await using var beginCmd = rawWriter.CreateCommand();
-                    beginCmd.CommandText = "BEGIN IMMEDIATE;";
-                    await beginCmd.ExecuteNonQueryAsync();
-                    lockAcquired.SetResult();
-
-                    await Task.Delay(350);
-
-                    await using var commitCmd = rawWriter.CreateCommand();
-                    commitCmd.CommandText = "COMMIT;";
-                    await commitCmd.ExecuteNonQueryAsync();
-                });
-
-                await lockAcquired.Task;
-
-                await using (var contenderContext = CreateFileContext(databasePath, pooling: true))
-                {
+                    await using var contenderContext = CreateFileContext(databasePath, pooling: true);
                     var contenderService = CreateTaskService(contenderContext, loggerFactory);
                     var createdUnderContention = await contenderService.CreateAsync(
                         new TaskSaveRequest(
@@ -304,9 +327,7 @@ public sealed class Slice1And3BackendHardeningTests
                             null),
                         CancellationToken.None);
                     Assert.True(createdUnderContention.Id > 0);
-                }
-
-                await holdLockTask;
+                });
 
                 // Export a backup from the active WAL database and verify the exported .db file is
                 // converted to single-file DELETE journal mode so ReadOnly inspection and restore work
@@ -837,13 +858,6 @@ public sealed class Slice1And3BackendHardeningTests
                 Thread.Sleep(150);
             }
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset utcNow, TimeZoneInfo localTimeZone) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => utcNow;
-
-        public override TimeZoneInfo LocalTimeZone => localTimeZone;
     }
 
     private sealed class FixedPreferencePathProvider(string path) : IAppPreferencePathProvider

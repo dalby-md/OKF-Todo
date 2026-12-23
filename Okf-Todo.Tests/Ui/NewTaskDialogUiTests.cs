@@ -51,6 +51,7 @@ public sealed partial class NewTaskDialogUiTests
         });
         Assert.True(change.Ok);
         await page.GotoAsync($"{fixture.BaseUrl}/index.html", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await WaitForAppStartedAsync(page);
         await page.Locator("#settings-button").ClickAsync();
         await page.Locator("[data-preference-section='data-values']").ClickAsync();
         await page.Locator("#lookup-reset-all-colors-button").ClickAsync();
@@ -70,8 +71,7 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal("Reset all colors?", await page.Locator("#confirmation-title").TextContentAsync());
         Assert.Equal("Reset all colors", await page.Locator("#confirmation-confirm-button").TextContentAsync());
         await page.Locator("#confirmation-confirm-button").ClickAsync();
-        await page.WaitForFunctionAsync("() => document.querySelector('#lookup-reset-all-colors-status').textContent === 'All standard colors restored.'");
-        Assert.True(await page.Locator("#lookup-reset-all-colors-button").IsEnabledAsync());
+        await AssertColorsResetAsync(page);
         await CaptureViewportAsync(page, "reset-all-colors-light.png");
         await page.EvaluateAsync("""
             () => {
@@ -316,6 +316,7 @@ public sealed partial class NewTaskDialogUiTests
         await context.AddInitScriptAsync(BridgeAdapterScript);
         var page = await context.NewPageAsync();
         await page.GotoAsync($"{fixture.BaseUrl}/index.html?v=lookup-swatches");
+        await WaitForAppStartedAsync(page);
         await page.Locator("#settings-button").ClickAsync();
         await page.Locator("[data-preference-section='data-values']").ClickAsync();
         await page.Locator("[data-lookup-group='taskTypes']").ClickAsync();
@@ -327,7 +328,7 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal("#123456", await page.Locator("#lookup-edit-background-color").InputValueAsync());
         Assert.Equal("#fedcba", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
         await page.Locator("#lookup-edit-name").FillAsync("Preserved custom colors");
-        await page.Locator("#lookup-edit-save-button").ClickAsync();
+        await SaveLookupAsync(page);
         await edit.ClickAsync();
         Assert.Equal("#123456", await page.Locator("#lookup-edit-background-color").InputValueAsync());
         Assert.Equal("#fedcba", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
@@ -341,20 +342,20 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal("#123456", await page.Locator("#lookup-edit-background-color").InputValueAsync());
         await page.Locator("#lookup-background-swatches").GetByRole(AriaRole.Radio, new() { Name = "Blue", Exact = true }).CheckAsync();
         await page.Locator("input[name='lookup-text'][value='auto']").CheckAsync();
-        await page.Locator("#lookup-edit-save-button").ClickAsync();
+        await SaveLookupAsync(page);
         await edit.ClickAsync();
         Assert.Equal("#bfdbfe", await page.Locator("#lookup-edit-background-color").InputValueAsync());
         Assert.Equal("#202124", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
         await page.Locator("#lookup-text-choices").GetByRole(AriaRole.Radio, new() { Name = "White", Exact = true }).CheckAsync();
         await page.Locator("#lookup-background-swatches").GetByRole(AriaRole.Radio, new() { Name = "Dark Blue", Exact = true }).CheckAsync();
         Assert.Equal("#ffffff", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
-        await page.Locator("#lookup-edit-save-button").ClickAsync();
+        await SaveLookupAsync(page);
         await edit.ClickAsync();
         Assert.Equal("#1e40af", await page.Locator("#lookup-edit-background-color").InputValueAsync());
         Assert.Equal("#ffffff", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
         await page.Locator("#lookup-text-choices").GetByRole(AriaRole.Radio, new() { Name = "Dark Purple", Exact = true }).CheckAsync();
         await page.Locator("#lookup-background-swatches").GetByRole(AriaRole.Radio, new() { Name = "White", Exact = true }).CheckAsync();
-        await page.Locator("#lookup-edit-save-button").ClickAsync();
+        await SaveLookupAsync(page);
         await edit.ClickAsync();
         Assert.Equal("#ffffff", await page.Locator("#lookup-edit-background-color").InputValueAsync());
         Assert.Equal("#6b21a8", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
@@ -376,7 +377,7 @@ public sealed partial class NewTaskDialogUiTests
         Assert.True(await page.Locator("#lookup-reset-colors-button").IsVisibleAsync());
         await page.Locator("#lookup-background-swatches").GetByRole(AriaRole.Radio, new() { Name = "Blue", Exact = true }).CheckAsync();
         await page.Locator("#lookup-text-choices").GetByRole(AriaRole.Radio, new() { Name = "Dark Purple", Exact = true }).CheckAsync();
-        await page.Locator("#lookup-edit-save-button").ClickAsync();
+        await SaveLookupAsync(page);
         await shippedEdit.ClickAsync();
         await page.Locator("#lookup-edit-name").FillAsync("Renamed critical issue");
         await page.Locator("#lookup-edit-description").FillAsync("Keep this description");
@@ -391,7 +392,7 @@ public sealed partial class NewTaskDialogUiTests
         Assert.Equal("#6b21a8", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
         await page.Locator("#lookup-edit-name").FillAsync("Renamed critical issue");
         await page.Locator("#lookup-reset-colors-button").ClickAsync();
-        await page.Locator("#lookup-edit-save-button").ClickAsync();
+        await SaveLookupAsync(page);
         await shippedEdit.ClickAsync();
         Assert.Equal("#7f1d1d", await page.Locator("#lookup-edit-background-color").InputValueAsync());
         Assert.Equal("#ffffff", await page.Locator("#lookup-edit-foreground-color").InputValueAsync());
@@ -911,6 +912,20 @@ public sealed partial class NewTaskDialogUiTests
         await AssertNoHorizontalPageOverflowAsync(page);
     }
 
+    private static async Task CopyHelpTextAsync(IPage page, ILocator button)
+    {
+        // Start observing before the click. The label can reset before the test runner resumes.
+        var confirmation = page.WaitForFunctionAsync("""
+            () => {
+              const text = document.querySelector('.help-copy-button')?.textContent
+              return (text === 'Copied' || text === 'Copy failed') && text
+            }
+            """);
+        await button.ClickAsync();
+        var result = await confirmation;
+        Assert.Equal("Copied", await result.JsonValueAsync<string>());
+    }
+
     [Fact]
     public async Task Help_DefaultsToDesktopGuideAndLoadsAllCanonicalTopics()
     {
@@ -968,10 +983,7 @@ public sealed partial class NewTaskDialogUiTests
         Assert.DoesNotContain("{{OKF_TODO_", okfPromptText);
         var copyPromptButton = page.Locator(".help-copy-button");
         Assert.Equal("Copy prompt", await copyPromptButton.TextContentAsync());
-        await copyPromptButton.ClickAsync();
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('.help-copy-button')?.textContent === 'Copied'");
-        // The confirmation resets after 1.5 seconds. Check the durable clipboard result next.
+        await CopyHelpTextAsync(page, copyPromptButton);
         Assert.Equal(okfPromptText.TrimEnd(), await page.EvaluateAsync<string>("window.__clipboardWrite.plainText"));
 
         await page.Locator("[data-help-topic='mcp-server']").ClickAsync();
@@ -997,9 +1009,7 @@ public sealed partial class NewTaskDialogUiTests
         Assert.DoesNotContain("{{OKF_TODO_", mcpConfigurationText);
         var copyConfigurationButton = page.Locator(".help-copy-button");
         Assert.Equal("Copy configuration", await copyConfigurationButton.TextContentAsync());
-        await copyConfigurationButton.ClickAsync();
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('.help-copy-button')?.textContent === 'Copied'");
+        await CopyHelpTextAsync(page, copyConfigurationButton);
         Assert.Equal(mcpConfigurationText.TrimEnd(), await page.EvaluateAsync<string>("window.__clipboardWrite.plainText"));
 
         await page.Locator("[data-help-topic='using-okf-todo']").ClickAsync();
@@ -1512,39 +1522,33 @@ public sealed partial class NewTaskDialogUiTests
         await WaitForAppIdleAsync(page);
         Assert.Equal(taskTitle, await page.Locator("#task-title").InputValueAsync());
 
-        var workspaceScrollPosition = await ReadWorkspaceScrollPositionAsync(page);
-        await page.Locator("#complete-button").ClickAsync();
-        await AssertLifecycleDestinationAsync(
+        await CheckLifecycleActionAsync(
             page,
+            "#complete-button",
             taskTitle,
             "completed",
             "COMPLETED · VIEWING IN COMPLETED",
             "is-transition-completed",
-            "Reopen",
-            workspaceScrollPosition);
+            "Reopen");
         await CaptureWorkspaceAsync(page, "lifecycle-destination-completed.png");
 
-        workspaceScrollPosition = await ReadWorkspaceScrollPositionAsync(page);
-        await page.Locator("#complete-button").ClickAsync();
-        await AssertLifecycleDestinationAsync(
+        await CheckLifecycleActionAsync(
             page,
+            "#complete-button",
             taskTitle,
             "active",
             "ACTIVE · VIEWING IN ACTIVE",
             "is-transition-active",
-            "Complete",
-            workspaceScrollPosition);
+            "Complete");
 
-        workspaceScrollPosition = await ReadWorkspaceScrollPositionAsync(page);
-        await page.Locator("#cancel-button").ClickAsync();
-        await AssertLifecycleDestinationAsync(
+        await CheckLifecycleActionAsync(
             page,
+            "#cancel-button",
             taskTitle,
             "all",
             "CANCELLED · VIEWING IN ALL",
             "is-transition-cancelled",
-            "Reopen",
-            workspaceScrollPosition);
+            "Reopen");
 
         await page.SetViewportSizeAsync(1280, 800);
         Assert.Equal(
@@ -1947,7 +1951,7 @@ public sealed partial class NewTaskDialogUiTests
         {
             State = WaitForSelectorState.Hidden
         });
-        await page.WaitForTimeoutAsync(150);
+        await WaitForAppIdleAsync(page);
         Assert.Contains("layout.preference.save", fixture.BridgeMessageTypes);
 
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
@@ -2139,19 +2143,19 @@ public sealed partial class NewTaskDialogUiTests
             "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
     }
 
-    private static async Task AssertLifecycleDestinationAsync(
+    private static async Task CheckLifecycleActionAsync(
         IPage page,
+        string button,
         string taskTitle,
         string view,
         string headerLabel,
         string transitionClass,
-        string lifecycleButtonText,
-        double[] expectedWorkspaceScrollPosition)
+        string lifecycleButtonText)
     {
-        try
-        {
-            await page.WaitForFunctionAsync(
-                """
+        var expectedWorkspaceScrollPosition = await ReadWorkspaceScrollPositionAsync(page);
+        // Observe focus and the temporary transition indicator from the moment of the click.
+        var destination = page.WaitForFunctionAsync(
+            """
             ({ title, view, headerLabel, transitionClass }) => {
               const row = [...document.querySelectorAll('#task-list .task-row')]
                 .find(candidate => candidate.querySelector('.task-row-title')?.textContent === title)
@@ -2180,7 +2184,13 @@ public sealed partial class NewTaskDialogUiTests
                 && rowBox.bottom <= listBox.bottom + 1
             }
             """,
-                new { title = taskTitle, view, headerLabel, transitionClass });
+            new { title = taskTitle, view, headerLabel, transitionClass });
+        await page.Locator(button).ClickAsync();
+        try
+        {
+            await destination;
+            await WaitForAppIdleAsync(page);
+            Assert.Equal(taskTitle, await page.Locator("#task-title").InputValueAsync());
         }
         catch (TimeoutException exception)
         {
@@ -2452,8 +2462,8 @@ public sealed partial class NewTaskDialogUiTests
         public static async Task<UiAppFixture> CreateAsync(
             bool seedSampleTasks = false,
             string? customWwwrootPath = null,
-            int port = 0,
-            string? staticCacheControlHeader = null)
+            string? staticCacheControlHeader = null,
+            TimeProvider? clock = null)
         {
             var workspaceRoot = FindWorkspaceRoot();
             var wwwrootPath = string.IsNullOrWhiteSpace(customWwwrootPath)
@@ -2474,10 +2484,10 @@ public sealed partial class NewTaskDialogUiTests
                 EnvironmentName = "Development"
             });
             builder.Logging.ClearProviders();
-            builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
+            builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite(DatabasePathProvider.CreateConnectionString(databasePath, pooling: false)));
-            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddSingleton(clock ?? TimeProvider.System);
             builder.Services.AddSingleton<HtmlSanitizerService>();
             builder.Services.AddSingleton(new McpClientConfigurationService(testDirectory));
             builder.Services.AddSingleton(serviceProvider => new HelpRuntimeContextService(

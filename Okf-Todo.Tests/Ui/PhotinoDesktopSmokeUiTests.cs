@@ -11,7 +11,6 @@ namespace Okf_Todo.UiTests;
 
 public sealed partial class NewTaskDialogUiTests
 {
-    private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
     private const string DesktopTestApplicationPathVariable = "OKF_TODO_TEST_APPLICATION_PATH";
     private const string DesktopInstallDirectoryVariable = "OKF_TODO_INSTALL_DIR";
     private const string OneByOneTransparentPngBase64 =
@@ -38,13 +37,6 @@ public sealed partial class NewTaskDialogUiTests
             return;
         }
 
-        using var runnerSemaphore = new Semaphore(1, 1, DesktopSmokeRunnerSemaphoreName);
-        Assert.True(
-            runnerSemaphore.WaitOne(TimeSpan.FromSeconds(120)),
-            "Timed out waiting for another DesktopSmoke test to finish.");
-
-        try
-        {
         var executablePath = ResolveDesktopExecutableToTest();
         var applicationDirectory = Path.GetDirectoryName(executablePath)!;
         Assert.True(File.Exists(executablePath), $"Desktop executable to test was not found at {executablePath}.");
@@ -56,7 +48,6 @@ public sealed partial class NewTaskDialogUiTests
         var attachmentFilePath = Path.Combine(testRoot, "customer-log.txt");
         await File.WriteAllTextAsync(attachmentFilePath, "Real Photino attachment content");
 
-        var cdpPort = ReserveLoopbackPort();
         var logLines = new ConcurrentQueue<string>();
         var uiReadyTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         Process? appProcess = null;
@@ -78,7 +69,7 @@ public sealed partial class NewTaskDialogUiTests
                     uiReadyTcs.TrySetResult(args.Data);
                 }
             };
-            appProcess = session.Start(executablePath, onOutput, cdpPort);
+            appProcess = session.Start(executablePath, onOutput, enableDebugging: true);
             appProcess.BeginOutputReadLine();
             appProcess.BeginErrorReadLine();
 
@@ -94,6 +85,7 @@ public sealed partial class NewTaskDialogUiTests
             session.VerifyStorage();
             Assert.Contains(logLines, line => line.Contains("Static UI is ready at http://localhost:", StringComparison.Ordinal));
 
+            var cdpPort = await session.WaitForDebugPortAsync(appProcess);
             await WaitForCdpEndpointAsync(cdpPort, appProcess);
 
             playwright = await Playwright.CreateAsync();
@@ -140,29 +132,17 @@ public sealed partial class NewTaskDialogUiTests
                 Assert.False(Directory.Exists(session.SecondPreferencesDirectory));
             }
 
-            using (var okfCli = new Process
+            var cli = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = executablePath,
-                    WorkingDirectory = applicationDirectory,
-                    UseShellExecute = false,
-                    RedirectStandardInput = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    ArgumentList = { "--okf-command", "--okf-database-path", databasePath, "--preferences-path", preferencesPath }
-                }
-            })
-            {
-                Assert.True(okfCli.Start());
-                await okfCli.StandardInput.WriteLineAsync("{\"messageId\":\"smoke-1\",\"type\":\"lookup.settings.get\",\"payload\":{}}");
-                okfCli.StandardInput.Close();
-                var cliJson = await okfCli.StandardOutput.ReadToEndAsync();
-                await okfCli.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
-                Assert.True(okfCli.ExitCode == 0, $"--okf-command exited with {okfCli.ExitCode}: {cliJson}");
-                using var cliDoc = JsonDocument.Parse(cliJson);
-                Assert.True(cliDoc.RootElement.GetProperty("ok").GetBoolean(), cliJson);
-            }
+                FileName = executablePath,
+                WorkingDirectory = applicationDirectory,
+                ArgumentList = { "--okf-command", "--okf-database-path", databasePath, "--preferences-path", preferencesPath }
+            };
+            var (exitCode, cliJson, stderr) = await TestProcess.RunAsync(
+                cli, TimeSpan.FromSeconds(15), "{\"messageId\":\"smoke-1\",\"type\":\"lookup.settings.get\",\"payload\":{}}");
+            Assert.True(exitCode == 0, $"--okf-command exited with {exitCode}: {stderr} {cliJson}");
+            using var cliDoc = JsonDocument.Parse(cliJson);
+            Assert.True(cliDoc.RootElement.GetProperty("ok").GetBoolean(), cliJson);
 
             // 3. Create tasks through the real UI over native Photino WebView2 IPC.
             await DismissFirstRunPromptAsync(page);
@@ -368,11 +348,6 @@ public sealed partial class NewTaskDialogUiTests
 
             appProcess?.Dispose();
             SqliteConnection.ClearAllPools();
-        }
-        }
-        finally
-        {
-            runnerSemaphore.Release();
         }
     }
 

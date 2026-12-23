@@ -30,6 +30,7 @@
     <Using Include="OkfTodo.TestSupport.WorkspaceChecks" Static="true" />
     <Compile Include="..\TestSupport\WorkspaceChecks.cs" Link="WorkspaceChecks.cs" />
     <Compile Include="..\TestSupport\DesktopTestSession.cs" Link="DesktopTestSession.cs" />
+    <Compile Include="..\TestSupport\TestProcess.cs" Link="TestProcess.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(ScreenshotCapture)' == 'true'">
