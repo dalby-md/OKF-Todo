@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using OkfTodo.TestSupport;
 
 namespace OkfTodo.InstalledContractTests;
 
@@ -38,7 +39,8 @@ internal sealed class McpClientHarness : IAsyncDisposable
     public async Task<IReadOnlyCollection<string>> ListToolNamesAsync(
         CancellationToken cancellationToken = default)
     {
-        var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
+        var tools = await McpRequest.RunAsync("tools/list",
+            token => client.ListToolsAsync(cancellationToken: token).AsTask(), cancellationToken);
         return tools.Select(tool => tool.Name).ToArray();
     }
 
@@ -47,10 +49,8 @@ internal sealed class McpClientHarness : IAsyncDisposable
         IReadOnlyDictionary<string, object?> arguments,
         CancellationToken cancellationToken = default)
     {
-        var result = await client.CallToolAsync(
-            toolName,
-            arguments,
-            cancellationToken: cancellationToken);
+        var result = await McpRequest.RunAsync(toolName,
+            token => client.CallToolAsync(toolName, arguments, cancellationToken: token).AsTask(), cancellationToken);
         if (result.IsError is true)
         {
             throw new InvalidOperationException($"Installed MCP tool '{toolName}' returned an error: {ReadText(result)}");
@@ -65,10 +65,8 @@ internal sealed class McpClientHarness : IAsyncDisposable
         IReadOnlyDictionary<string, object?> arguments,
         CancellationToken cancellationToken = default)
     {
-        var result = await client.CallToolAsync(
-            toolName,
-            arguments,
-            cancellationToken: cancellationToken);
+        var result = await McpRequest.RunAsync(toolName,
+            token => client.CallToolAsync(toolName, arguments, cancellationToken: token).AsTask(), cancellationToken);
         Assert.True(
             result.IsError is true,
             $"Expected installed MCP tool '{toolName}' to return IsError=true.");

@@ -65,6 +65,7 @@ public sealed partial class NewTaskDialogUiTests
             await page.WaitForFunctionAsync("() => { const el = document.querySelector('.task-editor-panel'); return el.scrollTop + el.clientHeight >= el.scrollHeight - 2; }");
 
             await page.EvaluateAsync("() => { document.documentElement.classList.add('theme-dark'); document.getElementById('dark-theme-stylesheet').disabled = false; }");
+            await WaitForDarkThemeAsync(page);
             Assert.True(await panel.EvaluateAsync<bool>("el => el.offsetWidth - el.clientWidth >= 10"));
             await CaptureViewportAsync(page, $"task-details-scroll-dark-{width}-{height}-{fontSize}.png");
         }, prepare: async fixture =>
@@ -429,6 +430,7 @@ public sealed partial class NewTaskDialogUiTests
         if (await page.Locator("#task-selection-coachmark-dismiss").IsVisibleAsync())
             await page.Locator("#task-selection-coachmark-dismiss").ClickAsync();
         await check(page, fixture);
+        await WaitForAppIdleAsync(page);
         Assert.Empty(errors);
     }
 }

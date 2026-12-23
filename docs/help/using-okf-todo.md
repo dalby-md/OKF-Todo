@@ -368,6 +368,8 @@ Task details scroll independently of the task queue. Use the scrollbar at the ri
 
 Choose **All activity**, **Comments**, or **Changes** to find the history you need. Filtering keeps the existing chronological order. Redundant automatic **Comment added** rows are hidden, while the stored audit history remains intact. Select **Go to comment box** beside the filter to jump to the comment box. Enter your text, then select **Add comment** beside the box to save it. Opening another task resets the filter to All activity.
 
+If you open another task while a checklist item, attachment, or relationship is saving, the change stays with the original task. You can also add a comment while the Timeline refreshes. The new comment stays visible in **All activity** and **Comments**.
+
 If you replace the text in the comment box while a comment is saving, the new text stays in the box. Select **Add comment** again to post it as a separate comment.
 
 Timeline filters also work when a task is read only. Reopen or restore the task before adding a new comment.

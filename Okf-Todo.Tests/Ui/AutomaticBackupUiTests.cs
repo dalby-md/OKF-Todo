@@ -100,6 +100,7 @@ public sealed partial class NewTaskDialogUiTests
                 await page.Locator("[data-preference-section='appearance']").ClickAsync();
                 await page.Locator("[data-preference-select='color-scheme'] .preference-choice[data-value='DARK']").ClickAsync();
                 await WaitForAppIdleAsync(page);
+                await WaitForDarkThemeAsync(page);
                 await page.Locator("[data-preference-section='database']").ClickAsync();
                 await WaitForAppIdleAsync(page);
                 Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.classList.contains('theme-dark')"));

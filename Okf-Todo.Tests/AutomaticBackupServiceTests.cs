@@ -309,6 +309,10 @@ public sealed class AutomaticBackupServiceTests
             Assert.False(File.Exists(Path.Combine(harness.RootDirectory, "Backups", AutomaticBackupService.LatestFileName)));
         }
 
+        Task CheckSnapshotAsync() => DesktopBackupChecks.AssertCurrentAsync(
+            harness.DatabasePath, harness.PreferencesPath, Path.Combine(harness.RootDirectory, "Backups"), expectedCount: 1);
+        await CheckSnapshotAsync();
+
         // Mutate during session, then close -> writes okf-todo-latest.db containing the mutation while daily stays untouched.
         harness.TimeProvider.Advance(TimeSpan.FromHours(3));
         var latestPath = Path.Combine(harness.RootDirectory, "Backups", AutomaticBackupService.LatestFileName);
@@ -318,10 +322,13 @@ public sealed class AutomaticBackupServiceTests
             await taskService.CompleteAsync(taskId, CancellationToken.None);
 
             var autoBackup = dirtyScope.ServiceProvider.GetRequiredService<AutomaticBackupService>();
+            // The daily backup still has the right count, but predates completion.
+            await Assert.ThrowsAsync<Xunit.Sdk.EqualException>(CheckSnapshotAsync);
             var dirtyClose = await autoBackup.RunCloseSnapshotIfDirtyAsync();
             Assert.Equal(AutomaticBackupRunOutcome.Created, dirtyClose.Outcome);
             Assert.Equal(latestPath, dirtyClose.FilePath);
             Assert.True(File.Exists(latestPath));
+            await CheckSnapshotAsync();
 
             // Subsequent close without further edits skips writing again.
             Assert.Equal(AutomaticBackupRunOutcome.Skipped, (await autoBackup.RunCloseSnapshotIfDirtyAsync()).Outcome);

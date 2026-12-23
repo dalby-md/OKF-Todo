@@ -119,6 +119,7 @@ public sealed partial class NewTaskDialogUiTests
                 await OpenAppearancePreferencesAsync(page);
                 await page.Locator("[data-preference-select='color-scheme'] .preference-choice[data-value='DARK']").ClickAsync();
                 await WaitForAppIdleAsync(page);
+                await WaitForDarkThemeAsync(page);
                 await page.Locator("#settings-close-button").ClickAsync();
                 await page.Locator("#settings-overlay").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
 

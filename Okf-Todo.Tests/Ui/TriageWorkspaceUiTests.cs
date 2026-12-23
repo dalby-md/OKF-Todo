@@ -34,6 +34,7 @@ public sealed partial class NewTaskDialogUiTests
             await OpenAppearancePreferencesAsync(page);
             await page.Locator("[data-preference-select='color-scheme'] [data-value='DARK']").ClickAsync();
             await WaitForAppIdleAsync(page);
+            await WaitForDarkThemeAsync(page);
             await page.Locator("#settings-close-button").ClickAsync();
 
             foreach (var selector in fields)
@@ -46,6 +47,7 @@ public sealed partial class NewTaskDialogUiTests
             await WaitForAppIdleAsync(page);
             await page.ReloadAsync();
             await WaitForAppStartedAsync(page);
+            await WaitForDarkThemeAsync(page);
             foreach (var selector in fields)
             {
                 var field = page.Locator(selector);

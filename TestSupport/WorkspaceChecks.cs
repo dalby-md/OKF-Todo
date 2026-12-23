@@ -22,6 +22,16 @@ internal static class WorkspaceChecks
     public static string IsoDate(DateTime date) =>
         date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
+    // The browser fetches the initially disabled stylesheet separately from the bridge.
+    public static Task WaitForDarkThemeAsync(IPage page) =>
+        page.WaitForFunctionAsync("""
+            () => {
+              const link = document.getElementById('dark-theme-stylesheet')
+              return document.documentElement.classList.contains('theme-dark')
+                && !link?.disabled && link?.sheet?.cssRules?.length > 0
+            }
+            """);
+
     public static Task WaitForAppIdleAsync(IPage page) =>
         page.WaitForFunctionAsync("() => document.body?.hasAttribute('data-app-idle')");
 

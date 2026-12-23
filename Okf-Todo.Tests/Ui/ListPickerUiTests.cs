@@ -240,6 +240,7 @@ public sealed partial class NewTaskDialogUiTests
             await OpenAppearancePreferencesAsync(page);
             await page.Locator("[data-preference-select='color-scheme'] [data-value='DARK']").ClickAsync();
             await WaitForAppIdleAsync(page);
+            await WaitForDarkThemeAsync(page);
             await page.Locator("#settings-close-button").ClickAsync();
             await page.SetViewportSizeAsync(740, 800);
             await page.Locator("#list-picker-button").ClickAsync();

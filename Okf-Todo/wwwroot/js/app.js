@@ -238,6 +238,10 @@
   let dirtyTrackingSuppressions = 0
   let taskEditorLoadsInProgress = 0
   let taskEditorLoadGeneration = 0
+  const detailRequests = { relationships: 0, checklist: 0, attachments: 0, timeline: 0, comments: 0 }
+  let detailSaveGeneration = 0
+  let addingComment = false
+  let addingAttachment = false
   let taskSelectionGeneration = 0
   let taskListLoadGeneration = 0
   let searchFocusGeneration = 0
@@ -3758,12 +3762,12 @@
       $('#relationship-type, #relationship-task, #relationship-add-button').prop('disabled', true)
       return
     }
-    const generation = taskEditorLoadGeneration
+    const isCurrent = beginDetailRequest('relationships', taskId)
     const result = await Promise.all([
       sendBridgeMessage('task.relation.list', { taskId }),
       sendBridgeMessage('task.relation.options', { taskId })
     ])
-    if (!isCurrentTaskEditor(taskId, generation)) return
+    if (!isCurrent()) return
     renderRelationships(result[0])
     $('#relationship-type').html(result[1].relationTypes.map(function (type) {
       return `<option value="${encodeAttribute(type.code)}">${encodeText(type.name)}</option>`
@@ -3774,26 +3778,54 @@
     setTaskOwnedControlsEnabled(isTaskEditable(currentTask))
   }
 
+  // A response belongs to one opening of one task. Within that editor, a newer
+  // request for the same section supersedes it, even when both task IDs match.
+  function beginDetailRequest(section, taskId) {
+    const generation = taskEditorLoadGeneration
+    const request = ++detailRequests[section]
+    return function isCurrent() {
+      return isCurrentTaskEditor(taskId, generation) && detailRequests[section] === request
+    }
+  }
+
+  async function saveDetail(section, type, payload, render, statusText, options = {}) {
+    const taskId = currentTask.id
+    const isCurrent = beginDetailRequest(section, taskId)
+    const statusRequest = ++detailSaveGeneration
+    try {
+      // File reading can finish after a task switch. Send the captured task ID.
+      const fields = typeof payload === 'function' ? await payload() : payload
+      const items = await sendBridgeMessage(type, { taskId, ...fields })
+      if (!isCurrent()) return
+      await render(items)
+      if (!isCurrent()) return
+      if (options.refreshQueue) await loadTasks({ keepSelection: true })
+      if (!isCurrent()) return
+      if (options.refreshTimeline) await loadTimeline(taskId)
+      if (isCurrent() && statusRequest === detailSaveGeneration) {
+        setStatus(isDirty ? 'Unsaved changes' : statusText, isDirty ? 'dirty' : 'saved')
+      }
+    } catch (error) {
+      if (isCurrent() && statusRequest === detailSaveGeneration) throw error
+    }
+  }
+
   async function addRelationship() {
     const targetTaskId = Number($('#relationship-task').val())
-    if (!currentTask || !currentTask.id || !targetTaskId || !canMutateCurrentTask()) return
-    const items = await sendBridgeMessage('task.relation.create', {
-      taskId: currentTask.id,
+    if (!currentTask?.id || !targetTaskId || !canMutateCurrentTask()) return
+    await saveDetail('relationships', 'task.relation.create', {
       targetTaskId,
       relationTypeCode: $('#relationship-type').val().toString()
-    })
-    renderRelationships(items)
-    $('#relationship-task').val('')
-    await loadTimeline(currentTask.id)
-    setStatus(isDirty ? 'Unsaved changes' : 'Relationship added', isDirty ? 'dirty' : 'saved')
+    }, function (items) {
+      renderRelationships(items)
+      if (Number($('#relationship-task').val()) === targetTaskId) $('#relationship-task').val('')
+    }, 'Relationship added', { refreshTimeline: true })
   }
 
   async function deleteRelationship(relationId) {
     if (!canMutateCurrentTask()) return
-    const items = await sendBridgeMessage('task.relation.delete', { taskId: currentTask.id, relationId })
-    renderRelationships(items)
-    await loadTimeline(currentTask.id)
-    setStatus(isDirty ? 'Unsaved changes' : 'Relationship removed', isDirty ? 'dirty' : 'saved')
+    await saveDetail('relationships', 'task.relation.delete', { relationId },
+      renderRelationships, 'Relationship removed', { refreshTimeline: true })
   }
 
   function renderChecklist(items) {
@@ -3828,57 +3860,45 @@
       return
     }
 
-    const generation = taskEditorLoadGeneration
+    const isCurrent = beginDetailRequest('checklist', taskId)
     const items = await sendBridgeMessage('task.checklist.list', { taskId })
-    if (!isCurrentTaskEditor(taskId, generation)) return
+    if (!isCurrent()) return
     renderChecklist(items)
     setTaskOwnedControlsEnabled(isTaskEditable(currentTask))
   }
 
-  async function refreshAfterChecklistChange(items, statusText, reloadTimeline) {
-    const wasDirty = isDirty
-    renderChecklist(items)
-    await loadTasks({ keepSelection: true })
-    if (reloadTimeline) await loadTimeline(currentTask.id)
-    setStatus(wasDirty ? 'Unsaved changes' : statusText, wasDirty ? 'dirty' : 'saved')
+  function saveChecklistChange(type, payload, statusText, refreshTimeline = false) {
+    return saveDetail('checklist', type, payload, function (items) {
+      renderChecklist(items)
+      if (type === 'task.checklist.create' && $('#checklist-new-text').val().trim() === payload.text) {
+        $('#checklist-new-text').val('')
+      }
+    }, statusText, { refreshQueue: true, refreshTimeline })
   }
 
   async function addChecklistItem() {
-    if (!currentTask || !currentTask.id || !canMutateCurrentTask()) return
+    if (!currentTask?.id || !canMutateCurrentTask()) return
     const text = $('#checklist-new-text').val().toString().trim()
     if (!text) {
       $('#checklist-new-text').trigger('focus')
       return
     }
-
-    const items = await sendBridgeMessage('task.checklist.create', { taskId: currentTask.id, text })
-    $('#checklist-new-text').val('')
-    await refreshAfterChecklistChange(items, 'Checklist item added', true)
+    await saveChecklistChange('task.checklist.create', { text }, 'Checklist item added', true)
   }
 
   async function updateChecklistItem(checklistItemId, text) {
     if (!canMutateCurrentTask()) return
-    const normalizedText = text.trim()
-    if (!normalizedText) {
+    if (!text.trim()) {
       await loadChecklist(currentTask.id)
       return
     }
-    const items = await sendBridgeMessage('task.checklist.update', {
-      taskId: currentTask.id,
-      checklistItemId,
-      text: normalizedText
-    })
-    await refreshAfterChecklistChange(items, 'Checklist item updated', false)
+    await saveChecklistChange('task.checklist.update', { checklistItemId, text: text.trim() }, 'Checklist item updated')
   }
 
   async function setChecklistItemCompleted(checklistItemId, isCompleted) {
     if (!canMutateCurrentTask()) return
-    const items = await sendBridgeMessage('task.checklist.complete', {
-      taskId: currentTask.id,
-      checklistItemId,
-      isCompleted
-    })
-    await refreshAfterChecklistChange(items, isCompleted ? 'Checklist item completed' : 'Checklist item reopened', true)
+    await saveChecklistChange('task.checklist.complete', { checklistItemId, isCompleted },
+      isCompleted ? 'Checklist item completed' : 'Checklist item reopened', true)
   }
 
   async function moveChecklistItem(checklistItemId, offset) {
@@ -3891,20 +3911,12 @@
     if (index < 0 || targetIndex < 0 || targetIndex >= ids.length) return
     ;[ids[index], ids[targetIndex]] = [ids[targetIndex], ids[index]]
 
-    const items = await sendBridgeMessage('task.checklist.reorder', {
-      taskId: currentTask.id,
-      orderedChecklistItemIds: ids
-    })
-    await refreshAfterChecklistChange(items, 'Checklist reordered', false)
+    await saveChecklistChange('task.checklist.reorder', { orderedChecklistItemIds: ids }, 'Checklist reordered')
   }
 
   async function deleteChecklistItem(checklistItemId) {
     if (!canMutateCurrentTask()) return
-    const items = await sendBridgeMessage('task.checklist.delete', {
-      taskId: currentTask.id,
-      checklistItemId
-    })
-    await refreshAfterChecklistChange(items, 'Checklist item deleted', false)
+    await saveChecklistChange('task.checklist.delete', { checklistItemId }, 'Checklist item deleted')
   }
 
   function formatFileSize(size) {
@@ -3935,9 +3947,9 @@
       renderAttachments([])
       return
     }
-    const generation = taskEditorLoadGeneration
+    const isCurrent = beginDetailRequest('attachments', taskId)
     const items = await sendBridgeMessage('task.attachment.list', { taskId })
-    if (!isCurrentTaskEditor(taskId, generation)) return
+    if (!isCurrent()) return
     renderAttachments(items)
   }
 
@@ -3956,21 +3968,25 @@
     if (!file) return
     if (file.size > 25 * 1024 * 1024) throw new Error('Attachments cannot exceed 25 MB.')
 
+    const taskId = currentTask.id
+    const generation = taskEditorLoadGeneration
+    addingAttachment = true
     $('#attachment-add-button').prop('disabled', true).text('Adding')
     try {
-      const items = await sendBridgeMessage('task.attachment.create', {
-        taskId: currentTask.id,
+      await saveDetail('attachments', 'task.attachment.create', async () => ({
         fileName: file.name,
         contentType: file.type || null,
         base64Data: await readFileAsBase64(file),
         description: null
-      })
-      renderAttachments(items)
-      $('#attachment-file').val('')
-      await loadTimeline(currentTask.id)
-      setStatus('Attachment added', 'saved')
+      }), function (items) {
+        renderAttachments(items)
+        $('#attachment-file').val('')
+      }, 'Attachment added', { refreshTimeline: true })
     } finally {
-      $('#attachment-add-button').prop('disabled', false).text('Add file')
+      if (isCurrentTaskEditor(taskId, generation)) {
+        addingAttachment = false
+        $('#attachment-add-button').prop('disabled', !isTaskEditable(currentTask)).text('Add file')
+      }
     }
   }
 
@@ -3987,13 +4003,8 @@
 
   async function deleteAttachment(attachmentId) {
     if (!canMutateCurrentTask()) return
-    const items = await sendBridgeMessage('task.attachment.delete', {
-      taskId: currentTask.id,
-      attachmentId
-    })
-    renderAttachments(items)
-    await loadTimeline(currentTask.id)
-    setStatus('Attachment removed', 'saved')
+    await saveDetail('attachments', 'task.attachment.delete', { attachmentId },
+      renderAttachments, 'Attachment removed', { refreshTimeline: true })
   }
 
   function renderTagOptions(values) {
@@ -7276,7 +7287,8 @@
   }
 
   function setCommentControlsEnabled(isEnabled) {
-    $('#comment-text, #comment-add-button').prop('disabled', !isEnabled)
+    $('#comment-text').prop('disabled', !isEnabled)
+    $('#comment-add-button').prop('disabled', !isEnabled || addingComment)
   }
 
   function formatDeadlineLogValue(value) {
@@ -7342,13 +7354,26 @@
       return
     }
 
-    const generation = taskEditorLoadGeneration
+    const isCurrent = beginDetailRequest('timeline', taskId)
     const items = await sendBridgeMessage('task.timeline.get', {
       taskId
     })
-    if (!isCurrentTaskEditor(taskId, generation)) return
+    if (!isCurrent()) return
     renderTimeline(items)
     setTaskOwnedControlsEnabled(isTaskEditable(currentTask))
+  }
+
+  function saveCommentChange(type, payload, statusText, onSaved) {
+    const taskId = currentTask.id
+    const timeline = detailRequests.timeline
+    return saveDetail('comments', type, payload, function (items) {
+      if (onSaved) onSaved()
+      // A concurrent refresh may include changes newer than this write's snapshot.
+      // Read both changes together instead of replacing that snapshot blindly.
+      if (timeline !== detailRequests.timeline) return loadTimeline(taskId)
+      detailRequests.timeline += 1
+      renderTimeline(items)
+    }, statusText, { refreshQueue: true })
   }
 
   async function addComment() {
@@ -7367,37 +7392,23 @@
     }
 
     $('#comment-text').removeClass('is-invalid')
+    addingComment = true
     $('#comment-add-button').prop('disabled', true).text('Adding')
     try {
-      const items = await sendBridgeMessage('task.comment.create', {
-        taskId,
-        commentText
+      await saveCommentChange('task.comment.create', { commentText }, 'Comment added', function () {
+        if (revision === commentDraftRevision) $('#comment-text').val('')
       })
-      if (!isCurrentTaskEditor(taskId, generation)) return
-      if (revision === commentDraftRevision) $('#comment-text').val('')
-      renderTimeline(items)
-      await loadTasks({ keepSelection: true })
-      if (isCurrentTaskEditor(taskId, generation) && !hasUnsavedChanges()) {
-        setStatus('Comment added', 'saved')
-      }
     } finally {
-      $('#comment-add-button').prop('disabled', $('#comment-text').prop('disabled')).text('Add comment')
+      if (isCurrentTaskEditor(taskId, generation)) {
+        addingComment = false
+        $('#comment-add-button').prop('disabled', $('#comment-text').prop('disabled')).text('Add comment')
+      }
     }
   }
 
   async function deleteComment(commentId) {
-    if (!currentTask || !currentTask.id || !commentId || !canMutateCurrentTask()) {
-      return
-    }
-
-    const wasDirty = isDirty
-    const items = await sendBridgeMessage('task.comment.delete', {
-      taskId: currentTask.id,
-      commentId
-    })
-    renderTimeline(items)
-    await loadTasks({ keepSelection: true })
-    setStatus(wasDirty ? 'Unsaved changes' : 'Comment deleted', wasDirty ? 'dirty' : 'saved')
+    if (!currentTask?.id || !commentId || !canMutateCurrentTask()) return
+    await saveCommentChange('task.comment.delete', { commentId }, 'Comment deleted')
   }
 
   function restoreCurrentLookupFieldValues() {
@@ -7788,7 +7799,7 @@
   function setTaskOwnedControlsEnabled(isEnabled) {
     $('#timeline-filter').prop('disabled', !currentTask?.id)
     $('#jump-to-comment').prop('hidden', !isEnabled)
-    $('#attachment-add-button, #attachment-file').prop('disabled', !isEnabled)
+    $('#attachment-add-button, #attachment-file').prop('disabled', !isEnabled || addingAttachment)
     $('#checklist-new-text, #checklist-add-button').prop('disabled', !isEnabled)
     $('#relationship-type, #relationship-task, #relationship-add-button').prop('disabled', !isEnabled)
     $('#relationships-list .relationship-delete').prop('disabled', !isEnabled)
@@ -7865,7 +7876,16 @@
     }
 
     try {
+      addingComment = false
+      addingAttachment = false
+      $('#attachment-add-button').text('Add file')
+      $('#comment-add-button').text('Add comment')
       if (currentTask?.id !== task.id) {
+        $('#checklist-new-text, #attachment-file, #comment-text').val('').removeClass('is-invalid')
+        renderRelationships([])
+        renderChecklist([])
+        renderAttachments([])
+        renderTimeline([])
         revealedTaskDetails = false
         currentRelationshipCount = 0
         $('#timeline-filter').val('all')
@@ -10186,7 +10206,7 @@
     })
     $('#attachment-add-button').on('click', function () { $('#attachment-file').trigger('click') })
     $('#attachment-file').on('change', function () {
-      addAttachment().catch(function (error) { setStatus(getErrorMessage(error, 'Could not add attachment'), 'error') })
+      trackAppActivity(addAttachment).catch(function (error) { setStatus(getErrorMessage(error, 'Could not add attachment'), 'error') })
     })
     $('#attachment-list').on('click', '.attachment-download-button', function () {
       downloadAttachment(Number($(this).attr('data-attachment-id'))).catch(function (error) { setStatus(getErrorMessage(error, 'Could not download attachment'), 'error') })

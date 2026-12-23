@@ -26,6 +26,7 @@
     <Compile Include="..\TestSupport\WorkspaceChecks.cs" Link="WorkspaceChecks.cs" />
     <Compile Include="..\TestSupport\DesktopTestSession.cs" Link="DesktopTestSession.cs" />
     <Compile Include="..\TestSupport\TestProcess.cs" Link="TestProcess.cs" />
+    <Compile Include="..\TestSupport\McpRequest.cs" Link="McpRequest.cs" />
     <Compile Include="..\TestSupport\TestDirectory.cs" Link="TestDirectory.cs" />
   </ItemGroup>
 

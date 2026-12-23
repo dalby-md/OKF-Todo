@@ -63,6 +63,43 @@ public sealed partial class NewTaskDialogUiTests
     }
 
     [Fact]
+    public async Task WorkspaceRace_DarkStylesheetCanArriveAfterTheAppIsIdle()
+    {
+        await RunWorkspaceTestAsync("dark-stylesheet", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Dark stylesheet");
+            var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await page.RouteAsync("**/css/dark-theme.css*", async route =>
+            {
+                requested.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                await route.ContinueAsync();
+            }, new() { Times = 1 });
+
+            await OpenAppearancePreferencesAsync(page);
+            await page.Locator("[data-preference-select='color-scheme'] [data-value='DARK']").ClickAsync();
+            try
+            {
+                await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                await WaitForAppIdleAsync(page);
+                var styled = WaitForDarkThemeAsync(page);
+                Assert.False(await page.EvaluateAsync<bool>("!!document.querySelector('#dark-theme-stylesheet').sheet"));
+                Assert.False(styled.IsCompleted);
+                release.TrySetResult();
+                await styled;
+            }
+            finally
+            {
+                release.TrySetResult();
+            }
+            Assert.Equal("rgb(17, 25, 34)", await page.Locator("#waiting-text")
+                .EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor"));
+        });
+    }
+
+    [Fact]
     public async Task WorkspaceRace_ConcurrentFixturesKeepSeparateBoundOrigins()
     {
         await using var first = await UiAppFixture.CreateAsync();
@@ -478,6 +515,104 @@ public sealed partial class NewTaskDialogUiTests
         });
     }
 
+    [Theory]
+    [InlineData("checklist")]
+    [InlineData("attachment")]
+    [InlineData("relation")]
+    public async Task WorkspaceRace_LateDetailSaveCannotChangeAnotherTask(string section)
+    {
+        await RunWorkspaceTestAsync("other-task-save", async (page, fixture) =>
+        {
+            await PrepareDetailTasksAsync(page, section);
+            await HoldNextReplyAsync(page, $"task.{section}.create");
+            await AddDetailAsync(page, fixture, section);
+            await WaitForHeldReplyAsync(page);
+
+            await TaskRowShell(page, "Beta task").Locator(".task-row").ClickAsync();
+            await page.WaitForFunctionAsync("""
+                () => document.querySelector('#task-title').value === 'Beta task'
+                  && !document.querySelector('#task-form').hasAttribute('aria-busy')
+                  && document.querySelector('#save-status').textContent === 'Loaded'
+                """);
+            await page.Locator("#checklist-new-text").FillAsync("Beta draft");
+            await ReleaseBridgeReplyAsync(page);
+
+            Assert.Equal("Beta task", await page.Locator("#task-title").InputValueAsync());
+            Assert.Equal("Beta draft", await page.Locator("#checklist-new-text").InputValueAsync());
+            Assert.Equal(0, await page.Locator(".checklist-row, .attachment-name, .relationship-row").CountAsync());
+            Assert.Equal("Add file", await page.Locator("#attachment-add-button").TextContentAsync());
+            await AssertStatusAsync(page, "Loaded");
+
+            await TaskRowShell(page, "Alpha task").Locator(".task-row").ClickAsync();
+            await WaitForAppIdleAsync(page);
+            Assert.Equal(1, await page.Locator(".checklist-row, .attachment-name, .relationship-row").CountAsync());
+        });
+    }
+
+    [Theory]
+    [InlineData("checklist")]
+    [InlineData("attachment")]
+    [InlineData("relation")]
+    public async Task WorkspaceRace_OlderTimelineCannotHideANewerComment(string section)
+    {
+        await RunWorkspaceTestAsync("same-task-timeline", async (page, fixture) =>
+        {
+            await PrepareDetailTasksAsync(page, section);
+            await HoldNextReplyAsync(page, "task.timeline.get");
+            await AddDetailAsync(page, fixture, section);
+            await WaitForHeldReplyAsync(page);
+            await page.Locator("#comment-text").FillAsync("Newest note");
+            await page.Locator("#comment-add-button").ClickAsync();
+            var comment = page.Locator("#timeline-list").GetByText("Newest note");
+            await comment.WaitForAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#save-status').textContent === 'Comment added'");
+            await ReleaseBridgeReplyAsync(page);
+
+            Assert.True(await comment.IsVisibleAsync());
+            await AssertStatusAsync(page, "Comment added");
+            Assert.Equal(1, (await fixture.ReadTaskEvidenceAsync("Alpha task")).CommentCount);
+        });
+    }
+
+    private static async Task PrepareDetailTasksAsync(IPage page, string section)
+    {
+        await DismissFirstRunPromptAsync(page);
+        if (section == "relation")
+        {
+            await CreateTaskThroughDialogAsync(page, "Related task");
+            await OpenTaskDetailsPreferencesAsync(page);
+            await page.Locator("#show-relationships").CheckAsync();
+            await WaitForAppIdleAsync(page);
+            await page.Locator("#settings-close-button").ClickAsync();
+        }
+        await CreateTaskThroughDialogAsync(page, "Beta task");
+        await CreateTaskThroughDialogAsync(page, "Alpha task");
+    }
+
+    private static async Task AddDetailAsync(IPage page, UiAppFixture fixture, string section)
+    {
+        switch (section)
+        {
+            case "relation":
+                var id = (await fixture.ReadTaskEvidenceAsync("Related task")).TaskId;
+                await page.Locator("#relationship-task").SelectOptionAsync(id.ToString());
+                await page.Locator("#relationship-add-button").ClickAsync();
+                break;
+            case "attachment":
+                await page.Locator("#attachment-file").SetInputFilesAsync(new FilePayload
+                {
+                    Name = "Alpha.txt", MimeType = "text/plain", Buffer = [65]
+                });
+                break;
+            case "checklist":
+                await page.Locator("#checklist-new-text").FillAsync("Alpha item");
+                await page.Locator("#checklist-add-button").ClickAsync();
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(section));
+        }
+    }
+
     [Fact]
     public async Task WorkspaceRace_ReopeningSameTaskRejectsOldTimeline()
     {
@@ -549,6 +684,79 @@ public sealed partial class NewTaskDialogUiTests
                 }
                 """, action);
             Assert.Equal("task-search", focus);
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_LateCommentReplyKeepsNewerChecklistHistory()
+    {
+        await RunWorkspaceTestAsync("late-comment", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            await HoldNextReplyAsync(page, "task.comment.create");
+            await page.Locator("#comment-text").FillAsync("First note");
+            await page.Locator("#comment-add-button").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await AddDetailAsync(page, fixture, "checklist");
+            await page.WaitForFunctionAsync("() => document.querySelector('#save-status').textContent === 'Checklist item added'");
+            Assert.True(await page.Locator("#comment-add-button").IsDisabledAsync());
+            await ReleaseBridgeReplyAsync(page);
+
+            var timeline = await page.Locator("#timeline-list").InnerTextAsync();
+            Assert.Contains("First note", timeline);
+            Assert.Contains("Checklist item added: Alpha item", timeline);
+            Assert.Empty(await page.Locator("#comment-text").InputValueAsync());
+            await AssertStatusAsync(page, "Checklist item added");
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_LateChecklistReplyCannotReplaceNewerItemsOrDraft()
+    {
+        await RunWorkspaceTestAsync("late-checklist", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await CreateTaskThroughDialogAsync(page, "Original");
+            await HoldNextReplyAsync(page, "task.checklist.create");
+            await AddDetailAsync(page, fixture, "checklist");
+            await WaitForHeldReplyAsync(page);
+            var input = page.Locator("#checklist-new-text");
+            await input.FillAsync("Next item");
+            await input.PressAsync("Enter");
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('.checklist-row').length === 2");
+            await input.FillAsync("Unsent draft");
+            await ReleaseBridgeReplyAsync(page);
+
+            Assert.Equal(2, await page.Locator(".checklist-row").CountAsync());
+            Assert.Equal("Unsent draft", await input.InputValueAsync());
+            Assert.Equal(2, (await fixture.ReadTaskEvidenceAsync("Original")).ChecklistItemCount);
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_LateCommentDeletionCannotEraseAnotherTasksTimeline()
+    {
+        await RunWorkspaceTestAsync("late-delete", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            foreach (var title in new[] { "Beta", "Alpha" })
+            {
+                await CreateTaskThroughDialogAsync(page, title);
+                await page.Locator("#comment-text").FillAsync(title + " note");
+                await page.Locator("#comment-add-button").ClickAsync();
+                await AssertStatusAsync(page, "Comment added");
+            }
+            await HoldNextReplyAsync(page, "task.comment.delete");
+            await page.Locator(".timeline-delete-comment-button").ClickAsync();
+            await page.Locator("#confirmation-confirm-button").ClickAsync();
+            await WaitForHeldReplyAsync(page);
+            await TaskRowShell(page, "Beta").Locator(".task-row").ClickAsync();
+            var note = page.Locator("#timeline-list").GetByText("Beta note");
+            await note.WaitForAsync();
+            await ReleaseBridgeReplyAsync(page);
+            Assert.True(await note.IsVisibleAsync());
+            await AssertStatusAsync(page, "Loaded");
         });
     }
 

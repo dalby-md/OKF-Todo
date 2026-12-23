@@ -79,6 +79,7 @@ public sealed partial class NewTaskDialogUiTests
               document.getElementById('dark-theme-stylesheet').disabled = false;
             }
             """);
+        await WaitForDarkThemeAsync(page);
         await CaptureViewportAsync(page, "reset-all-colors-dark.png");
         var read = await page.APIRequest.PostAsync($"{fixture.BaseUrl}/__ui-test/bridge", new APIRequestContextOptions
         {
@@ -199,6 +200,7 @@ public sealed partial class NewTaskDialogUiTests
               document.getElementById('dark-theme-stylesheet').disabled = false
             }
             """);
+        await WaitForDarkThemeAsync(page);
         await page.WaitForFunctionAsync(
             """
             () => getComputedStyle(document.querySelector('.first-run-dialog')).backgroundColor === 'rgb(19, 29, 37)'
@@ -519,6 +521,7 @@ public sealed partial class NewTaskDialogUiTests
             $"{fixture.BaseUrl}/index.html?v=markdown-editor-font-size",
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
 
+        await WaitForAppStartedAsync(page);
         var codeMirror = page.Locator("#editor-host .CodeMirror").First;
         await codeMirror.WaitForAsync();
         Assert.Equal("16px", await codeMirror.EvaluateAsync<string>("editor => getComputedStyle(editor).fontSize"));
@@ -529,7 +532,9 @@ public sealed partial class NewTaskDialogUiTests
             "() => getComputedStyle(document.querySelector('#editor-host .CodeMirror')).fontSize === '20px'");
         await page.Locator("#settings-close-button").ClickAsync();
 
+        await WaitForAppIdleAsync(page);
         await page.Locator("#editor-host .te-switch-button.wysiwyg").ClickAsync();
+        await WaitForAppIdleAsync(page);
         var wysiwygBody = page.Locator("#editor-host .te-ww-container .tui-editor-contents");
         await wysiwygBody.WaitForAsync();
         Assert.Equal("20px", await wysiwygBody.EvaluateAsync<string>("editor => getComputedStyle(editor).fontSize"));
@@ -729,6 +734,7 @@ public sealed partial class NewTaskDialogUiTests
 
         await page.Locator("#checklist-new-text").FillAsync("Confirm the saved task can be extended");
         await page.Locator("#checklist-add-button").ClickAsync();
+        await AssertStatusAsync(page, "Checklist item added");
         var checklistText = page.Locator("#checklist-list .checklist-text");
         await checklistText.WaitForAsync();
         Assert.Equal("Confirm the saved task can be extended", await checklistText.InputValueAsync());
@@ -739,11 +745,12 @@ public sealed partial class NewTaskDialogUiTests
             MimeType = "text/plain",
             Buffer = Encoding.UTF8.GetBytes("The new task is persisted before attachments are enabled.")
         });
-        await page.Locator("#attachment-add-button").ClickAsync();
+        await AssertStatusAsync(page, "Attachment added");
         await page.Locator("#attachment-list").GetByText("saved-task-proof.txt").WaitForAsync();
 
         await page.Locator("#comment-text").FillAsync("The task accepts a note immediately after creation.");
         await page.Locator("#comment-add-button").ClickAsync();
+        await AssertStatusAsync(page, "Comment added");
         await page.Locator("#timeline-list").GetByText("The task accepts a note immediately after creation.").WaitForAsync();
 
         var evidence = await fixture.ReadTaskEvidenceAsync(taskTitle);
@@ -786,6 +793,7 @@ public sealed partial class NewTaskDialogUiTests
         if (await page.Locator("#task-selection-coachmark").IsVisibleAsync())
         {
             await page.Locator("#task-selection-coachmark-dismiss").ClickAsync();
+            await WaitForAppIdleAsync(page);
         }
 
         var title = page.Locator("#task-title");
@@ -904,10 +912,10 @@ public sealed partial class NewTaskDialogUiTests
             "element => getComputedStyle(element).fontSize");
         Assert.Equal(taglineFontSize, linksFontSize);
 
-        var responseTask = page.WaitForResponseAsync(
-            response => response.Url.EndsWith("/__ui-test/bridge", StringComparison.Ordinal));
+        await HoldNextReplyAsync(page, "application.externalLink.open");
         await links.Nth(0).ClickAsync();
-        await responseTask;
+        await WaitForHeldReplyAsync(page);
+        await ReleaseBridgeReplyAsync(page);
 
         Assert.Contains("application.externalLink.open", fixture.BridgeMessageTypes);
         await AssertNoHorizontalPageOverflowAsync(page);
@@ -1049,6 +1057,7 @@ public sealed partial class NewTaskDialogUiTests
               document.getElementById('dark-theme-stylesheet').disabled = false
             }
             """);
+        await WaitForDarkThemeAsync(page);
 
         await page.Locator("#help-button").ClickAsync();
         await page.Locator("[data-help-topic='mcp-server']").ClickAsync();
@@ -1655,11 +1664,13 @@ public sealed partial class NewTaskDialogUiTests
         Assert.False(await page.Locator("#allow-editing-completed-tasks").IsCheckedAsync());
         Assert.False(await page.Locator("#allow-editing-cancelled-tasks").IsCheckedAsync());
         await page.Locator("#allow-editing-completed-tasks").SetCheckedAsync(true);
+        await WaitForAppIdleAsync(page);
         await page.Locator("#settings-close-button").ClickAsync();
         await AssertCurrentTaskEditableAsync(page);
 
         await OpenTaskDetailsPreferencesAsync(page);
         await page.Locator("#allow-editing-completed-tasks").SetCheckedAsync(false);
+        await WaitForAppIdleAsync(page);
         await page.Locator("#settings-close-button").ClickAsync();
         await AssertCurrentTaskReadOnlyAsync(page, "Completed task — read only");
 
@@ -1680,17 +1691,20 @@ public sealed partial class NewTaskDialogUiTests
         Assert.False(await page.Locator("#allow-editing-completed-tasks").IsCheckedAsync());
         Assert.False(await page.Locator("#allow-editing-cancelled-tasks").IsCheckedAsync());
         await page.Locator("#allow-editing-cancelled-tasks").SetCheckedAsync(true);
+        await WaitForAppIdleAsync(page);
         await page.Locator("#settings-close-button").ClickAsync();
         await AssertCurrentTaskEditableAsync(page);
 
         await OpenTaskDetailsPreferencesAsync(page);
         await page.Locator("#allow-editing-cancelled-tasks").SetCheckedAsync(false);
+        await WaitForAppIdleAsync(page);
         await page.Locator("#settings-close-button").ClickAsync();
 
         await AssertCurrentTaskReadOnlyAsync(page, "Cancelled task — read only");
         await page.Locator("#settings-button").ClickAsync();
         await page.Locator("[data-preference-section='general']").ClickAsync();
         await page.Locator("[data-preference-select='editor-mode'] [data-value='MARKDOWN']").ClickAsync();
+        await WaitForAppIdleAsync(page);
         await page.Locator("#settings-close-button").ClickAsync();
         await AssertMarkdownEditorReadOnlyAsync(page);
 
@@ -1895,7 +1909,9 @@ public sealed partial class NewTaskDialogUiTests
         await context.AddInitScriptAsync(BridgeAdapterScript);
         var page = await context.NewPageAsync();
         await page.GotoAsync($"{fixture.BaseUrl}/index.html?v=wide-editor");
+        await WaitForAppStartedAsync(page);
         await page.Locator("#task-list .task-row").First.ClickAsync();
+        await WaitForAppIdleAsync(page);
         await page.Locator($"#editor-host {editorSelector}").First.WaitForAsync();
         foreach (var width in new[] { 2560, 3840 })
         {
@@ -2127,12 +2143,14 @@ public sealed partial class NewTaskDialogUiTests
     {
         await page.Locator("#settings-button").ClickAsync();
         await page.Locator("[data-preference-section='task-details']").ClickAsync();
+        await WaitForAppIdleAsync(page);
     }
 
     private static async Task OpenAppearancePreferencesAsync(IPage page)
     {
         await page.Locator("#settings-button").ClickAsync();
         await page.Locator("[data-preference-section='appearance']").ClickAsync();
+        await WaitForAppIdleAsync(page);
     }
 
     private static async Task AssertEnabledAsync(IPage page, string selector)

@@ -284,6 +284,7 @@ public sealed partial class NewTaskDialogUiTests
             await OpenAppearancePreferencesAsync(page);
             await page.Locator("[data-preference-select='color-scheme'] .preference-choice[data-value='DARK']").ClickAsync();
             await AssertStatusAsync(page, "Color scheme saved");
+            await WaitForDarkThemeAsync(page);
             Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.classList.contains('theme-dark')"));
             await page.Locator("#settings-close-button").ClickAsync();
 
@@ -309,19 +310,8 @@ public sealed partial class NewTaskDialogUiTests
             using var prefsDoc = JsonDocument.Parse(await File.ReadAllTextAsync(preferencesPath));
             Assert.Equal("DARK", prefsDoc.RootElement.GetProperty("colorScheme").GetString());
             Assert.True(prefsDoc.RootElement.TryGetProperty("windowIsMaximized", out _));
-            Assert.Equal("okf-todo-latest.db", prefsDoc.RootElement.GetProperty("lastAutoBackupFileName").GetString());
-
-            var closeLatestBackupPath = Path.Combine(session.BackupDirectory, "okf-todo-latest.db");
-            Assert.True(
-                File.Exists(closeLatestBackupPath),
-                $"Expected WindowClosing to create rolling automatic backup at {closeLatestBackupPath}.");
-            await using (var backupConn = new SqliteConnection($"Data Source={closeLatestBackupPath};Mode=ReadOnly;Pooling=False"))
-            {
-                await backupConn.OpenAsync();
-                await using var checkCmd = backupConn.CreateCommand();
-                checkCmd.CommandText = "SELECT COUNT(*) FROM TaskItems;";
-                Assert.Equal(2L, Convert.ToInt64(await checkCmd.ExecuteScalarAsync()));
-            }
+            await Okf_Todo.Tests.DesktopBackupChecks.AssertCurrentAsync(
+                databasePath, preferencesPath, session.BackupDirectory, expectedCount: 2);
         }
         finally
         {

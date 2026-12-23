@@ -1029,7 +1029,7 @@ public sealed class InstalledDesktopShowcaseCases
                 await pacer.ClickAsync(
                     page.Locator("[data-preference-select='color-scheme'] .preference-choice[data-value='DARK']"),
                     "Switching color scheme to Dark");
-                Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.classList.contains('theme-dark')"));
+                await WaitForDarkThemeAsync(page);
 
                 await pacer.ClickAsync(
                     page.Locator("[data-preference-select='font-size'] .preference-choice[data-value='LARGE']"),
