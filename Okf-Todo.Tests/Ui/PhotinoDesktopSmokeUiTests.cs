@@ -49,7 +49,7 @@ public sealed partial class NewTaskDialogUiTests
         var applicationDirectory = Path.GetDirectoryName(executablePath)!;
         Assert.True(File.Exists(executablePath), $"Desktop executable to test was not found at {executablePath}.");
 
-        using var session = new DesktopTestSession(executablePath);
+        using var session = new DesktopTestSession();
         var testRoot = session.Root;
         var databasePath = session.DatabasePath;
         var preferencesPath = session.PreferencesPath;
@@ -65,8 +65,6 @@ public sealed partial class NewTaskDialogUiTests
 
         try
         {
-            var startInfo = session.CreateStartInfo(cdpPort);
-            appProcess = new Process { StartInfo = startInfo };
             DataReceivedEventHandler onOutput = (_, args) =>
             {
                 if (args.Data is null)
@@ -80,10 +78,7 @@ public sealed partial class NewTaskDialogUiTests
                     uiReadyTcs.TrySetResult(args.Data);
                 }
             };
-            appProcess.OutputDataReceived += onOutput;
-            appProcess.ErrorDataReceived += onOutput;
-
-            Assert.True(appProcess.Start());
+            appProcess = session.Start(executablePath, onOutput, cdpPort);
             appProcess.BeginOutputReadLine();
             appProcess.BeginErrorReadLine();
 
@@ -96,6 +91,7 @@ public sealed partial class NewTaskDialogUiTests
                     + string.Join(Environment.NewLine, logLines));
             }
             Assert.Same(uiReadyTcs.Task, startupCompleted);
+            session.VerifyStorage();
             Assert.Contains(logLines, line => line.Contains("Static UI is ready at http://localhost:", StringComparison.Ordinal));
 
             await WaitForCdpEndpointAsync(cdpPort, appProcess);
@@ -133,9 +129,8 @@ public sealed partial class NewTaskDialogUiTests
 
             // 2. Single-instance mutex per database: a second GUI instance targeting the same database
             // exits cleanly before initializing preferences or UI, while --okf-command bypasses the mutex.
-            using (var secondGui = new Process { StartInfo = session.CreateStartInfo(secondInstance: true) })
+            using (var secondGui = session.Start(executablePath, secondInstance: true))
             {
-                Assert.True(secondGui.Start());
                 var secondStdoutTask = secondGui.StandardOutput.ReadToEndAsync();
                 var secondStderrTask = secondGui.StandardError.ReadToEndAsync();
                 await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));

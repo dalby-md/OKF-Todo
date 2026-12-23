@@ -1,21 +1,19 @@
 using System.Diagnostics;
-using OkfTodo.TestSupport;
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
+using OkfTodo.TestSupport;
+using Photino.Okf_Todo;
 
 namespace Okf_Todo.Tests;
 
 /// <summary>
-/// Starts the real desktop app, as a user would, against a throwaway database, and checks that it
-/// gets as far as serving its UI and opening the window. Versions 1.0.3 and 1.0.4 closed during
-/// startup (the static file server threw before any window opened), and no other test starts the
-/// app without --mcp or --okf-command, so none of them noticed.
+/// Verify that the desktop app can start while another database is in use.
 /// </summary>
 [Collection(DesktopSingleInstanceCollection.Name)]
 public sealed class DesktopStartupSmokeTests
 {
     private const string ApplicationPathVariable = "OKF_TODO_TEST_APPLICATION_PATH";
-    private const string SingleInstanceMutexName = "OkfTodoSingleInstance";
     private const string DesktopSmokeRunnerSemaphoreName = "OkfTodoDesktopSmokeTestRunner";
     private const string UiReadyMessage = "Static UI is ready at";
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
@@ -36,79 +34,101 @@ public sealed class DesktopStartupSmokeTests
             "Timed out waiting for another DesktopSmoke test to finish.");
         try
         {
-        // Simulate an open personal OKF Todo window when none is running, proving that isolated
-        // --database-path desktop windows do not collide with the default OkfTodoSingleInstance mutex.
-        // Win32 Mutex ownership has thread affinity, so acquire and release it on one dedicated thread.
-        using var simulatedPersonalMutex = new DedicatedThreadMutexLease(SingleInstanceMutexName);
+            var applicationPath = GetWindowsApplicationPath();
+            using var other = new DesktopTestSession();
+            var otherLock = Program.GetSingleInstanceMutexName(other.DatabasePath);
+            Assert.NotEqual(Program.DefaultSingleInstanceMutexName, otherLock);
+            using var openWindow = new Mutex(false, otherLock, out var created);
+            Assert.True(created);
+            using var session = new DesktopTestSession();
+            var output = new StringBuilder();
+            var uiReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Process? process = null;
 
-        var applicationPath = GetWindowsApplicationPath();
-        using var session = new DesktopTestSession(applicationPath);
-        var output = new StringBuilder();
-        var uiReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Process? process = null;
-
-        try
-        {
-            var startInfo = session.CreateStartInfo();
-            process = new Process { StartInfo = startInfo };
-            DataReceivedEventHandler collect = (_, line) =>
+            try
             {
-                if (line.Data is null)
+                DataReceivedEventHandler collect = (_, line) =>
                 {
-                    return;
+                    if (line.Data is null)
+                    {
+                        return;
+                    }
+
+                    lock (output)
+                    {
+                        output.AppendLine(line.Data);
+                    }
+
+                    if (line.Data.Contains(UiReadyMessage, StringComparison.Ordinal))
+                    {
+                        uiReady.TrySetResult();
+                    }
+                };
+                process = session.Start(applicationPath, collect);
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+
+                var exited = process.WaitForExitAsync();
+                var first = await Task.WhenAny(uiReady.Task, exited, Task.Delay(StartupTimeout));
+                if (first == exited)
+                {
+                    Assert.Fail($"OKF Todo exited with code 0x{process.ExitCode:X8} before its UI was ready.\n{Snapshot(output)}");
                 }
 
-                lock (output)
+                if (first != uiReady.Task)
                 {
-                    output.AppendLine(line.Data);
+                    Assert.Fail($"OKF Todo did not report \"{UiReadyMessage}\" within {StartupTimeout.TotalSeconds} seconds.\n{Snapshot(output)}");
                 }
 
-                if (line.Data.Contains(UiReadyMessage, StringComparison.Ordinal))
+                await SaveInOtherWorkspaceAsync(other);
+                session.VerifyStorage();
+
+                // The window is created after the UI server is ready; a crash there ends the process too.
+                if (await Task.WhenAny(exited, Task.Delay(WindowGracePeriod)) == exited)
                 {
-                    uiReady.TrySetResult();
+                    Assert.Fail($"OKF Todo exited with code 0x{process.ExitCode:X8} while opening its window.\n{Snapshot(output)}");
                 }
-            };
-            process.OutputDataReceived += collect;
-            process.ErrorDataReceived += collect;
-
-            Assert.True(process.Start());
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-
-            var exited = process.WaitForExitAsync();
-            var first = await Task.WhenAny(uiReady.Task, exited, Task.Delay(StartupTimeout));
-            if (first == exited)
-            {
-                Assert.Fail($"OKF Todo exited with code 0x{process.ExitCode:X8} before its UI was ready.\n{Snapshot(output)}");
             }
-
-            if (first != uiReady.Task)
+            finally
             {
-                Assert.Fail($"OKF Todo did not report \"{UiReadyMessage}\" within {StartupTimeout.TotalSeconds} seconds.\n{Snapshot(output)}");
-            }
+                if (process is { HasExited: false })
+                {
+                    process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync();
+                }
 
-            // The window is created after the UI server is ready; a crash there ends the process too.
-            if (await Task.WhenAny(exited, Task.Delay(WindowGracePeriod)) == exited)
-            {
-                Assert.Fail($"OKF Todo exited with code 0x{process.ExitCode:X8} while opening its window.\n{Snapshot(output)}");
+                process?.Dispose();
+                SqliteConnection.ClearAllPools();
             }
-        }
-        finally
-        {
-            if (process is { HasExited: false })
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
-
-            process?.Dispose();
-            SqliteConnection.ClearAllPools();
-        }
         }
         finally
         {
             runnerSemaphore.Release();
         }
+    }
+
+    private static async Task SaveInOtherWorkspaceAsync(DesktopTestSession other)
+    {
+        static SqliteConnection Open(string path)
+        {
+            var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+            connection.Open();
+            return connection;
+        }
+
+        using var db = Open(other.DatabasePath);
+        using var write = db.CreateCommand();
+        write.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE Tasks (Title TEXT); INSERT INTO Tasks VALUES ('Concurrent edit');";
+        await write.ExecuteNonQueryAsync();
+        var preferences = JsonNode.Parse(await File.ReadAllTextAsync(other.PreferencesPath))!.AsObject();
+        preferences["colorScheme"] = "DARK";
+        await File.WriteAllTextAsync(other.PreferencesPath, preferences.ToJsonString());
+
+        using var backup = Open(Path.Combine(other.BackupDirectory, "okf-todo-latest.db"));
+        db.BackupDatabase(backup);
+        using var read = backup.CreateCommand();
+        read.CommandText = "SELECT Title FROM Tasks";
+        Assert.Equal("Concurrent edit", await read.ExecuteScalarAsync());
     }
 
     private static string GetWindowsApplicationPath()
@@ -130,58 +150,8 @@ public sealed class DesktopStartupSmokeTests
             return output.ToString();
         }
     }
-
-    private sealed class DedicatedThreadMutexLease : IDisposable
-    {
-        private readonly ManualResetEventSlim _release = new(false);
-        private readonly Thread _thread;
-
-        public DedicatedThreadMutexLease(string mutexName)
-        {
-            using var ready = new ManualResetEventSlim(false);
-            _thread = new Thread(() =>
-            {
-                Mutex? mutex = null;
-                var ownsMutex = false;
-                try
-                {
-                    mutex = new Mutex(true, mutexName, out ownsMutex);
-                }
-                catch
-                {
-                    ownsMutex = false;
-                }
-
-                ready.Set();
-                if (ownsMutex && mutex is not null)
-                {
-                    _release.Wait();
-                    mutex.ReleaseMutex();
-                }
-
-                mutex?.Dispose();
-            })
-            {
-                IsBackground = true,
-                Name = "Simulated personal OkfTodoSingleInstance holder"
-            };
-            _thread.Start();
-            ready.Wait();
-        }
-
-        public void Dispose()
-        {
-            _release.Set();
-            _thread.Join(TimeSpan.FromSeconds(5));
-            _release.Dispose();
-        }
-    }
 }
 
-/// <summary>
-/// Tests that start the app process or hold the desktop single-instance mutex run one at a time,
-/// so one test's mutex never makes another test's app exit early.
-/// </summary>
 [CollectionDefinition(Name)]
 public sealed class DesktopSingleInstanceCollection
 {

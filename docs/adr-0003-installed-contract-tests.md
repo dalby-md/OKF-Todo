@@ -25,7 +25,7 @@ The installed executable's OKF command and MCP modes are hard preconditions. A m
 
 Use xUnit, the official .NET MCP client, and `Microsoft.Data.Sqlite` for the headless contract tests. Only the desktop checks use WebView2 automation. The suite runs offline without an AI model or external service.
 
-Each test receives an isolated temporary directory and database. It launches and terminates only the installed processes required for that test, uses bounded timeouts, and removes temporary data after completion. Desktop tests monitor file metadata in the personal OKF Todo data directory to detect unexpected changes. They must never open the personal database or preferences, restore earlier copies, or delete personal files.
+Each test receives an isolated temporary directory and database. It launches and terminates only the installed processes required for that test, uses bounded timeouts, and removes temporary data after completion. Desktop tests check launch arguments, the WebView2 profile and backup destinations before starting a process. They verify the private database and settings at startup and cleanup. The runner must never reserve the personal instance lock, watch the personal data directory, open personal files or restore earlier copies. The user can keep working during a test.
 
 Implement every core business case through both supported installed paths:
 

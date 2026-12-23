@@ -37,9 +37,7 @@ public sealed class OkfCommandProcessTests
 
         try
         {
-            // Desktop startup checks whether the named mutex already exists. Keep the
-            // default name alive even when a running desktop app owns that mutex.
-            using var desktopMutex = new Mutex(false, Program.DefaultSingleInstanceMutexName);
+            // Exercise the lock for this disposable database without reserving the user's app lock.
             using var databaseMutex = new NamedMutexLease(Program.GetSingleInstanceMutexName(databasePath));
             Assert.True(databaseMutex.Acquired);
 
@@ -298,6 +296,7 @@ public sealed class OkfCommandProcessTests
 
         public NamedMutexLease(string name)
         {
+            Assert.NotEqual(Program.DefaultSingleInstanceMutexName, name);
             using var ready = new ManualResetEventSlim(false);
             ownerThread = new Thread(() =>
             {

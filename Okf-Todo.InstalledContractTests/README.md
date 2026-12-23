@@ -25,7 +25,7 @@ The project has no references to OKF Todo application projects and never opens r
 
 Before a desktop test starts OKF Todo, the runner checks that the executable matches the installed DLL and that the DLL declares `OkfTodo.DesktopTestIsolation` version `1`. An older or mismatched installation fails this check before the runner opens a window. Use a current build for desktop tests.
 
-Each desktop test uses a new temporary directory for SQLite, settings, backups and WebView2. You can leave your personal window open. Avoid editing personal tasks or settings during the run. Changes to the personal database, its SQLite sidecars, preferences, pending database operations or files in the default **Backups** folder fail the test, even when another process made the change. The runner checks file metadata and never restores or deletes personal files. It does not read your preferences to locate custom backup folders.
+You can open OKF Todo, edit tasks, change settings and make backups while the tests run. Each desktop test checks its own SQLite, settings, backup and WebView2 paths in a fresh temporary directory. The runner never monitors or restores your personal files. Desktop tests open their own windows.
 
 Run the standard checks from the repository root.
 

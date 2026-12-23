@@ -50,7 +50,7 @@ public sealed class InstalledDesktopShowcaseCases
         try
         {
             var product = InstalledProduct.Load();
-            using var session = new DesktopTestSession(product.ApplicationPath, windowed: true);
+            using var session = new DesktopTestSession(windowed: true);
             var testRoot = session.Root;
             var databasePath = session.DatabasePath;
             var preferencesPath = session.PreferencesPath;
@@ -70,8 +70,6 @@ public sealed class InstalledDesktopShowcaseCases
 
             try
             {
-                var startInfo = session.CreateStartInfo(cdpPort);
-                appProcess = new Process { StartInfo = startInfo };
                 DataReceivedEventHandler onOutput = (_, args) =>
                 {
                     if (args.Data is null)
@@ -85,10 +83,7 @@ public sealed class InstalledDesktopShowcaseCases
                         uiLoadingTcs.TrySetResult(args.Data);
                     }
                 };
-                appProcess.OutputDataReceived += onOutput;
-                appProcess.ErrorDataReceived += onOutput;
-
-                Assert.True(appProcess.Start());
+                appProcess = session.Start(product.ApplicationPath, onOutput, cdpPort);
                 appProcess.BeginOutputReadLine();
                 appProcess.BeginErrorReadLine();
 
@@ -102,6 +97,7 @@ public sealed class InstalledDesktopShowcaseCases
                 }
 
                 Assert.Same(uiLoadingTcs.Task, completed);
+                session.VerifyStorage();
                 Assert.Contains(
                     logLines,
                     line => line.Contains("Static UI is ready at http://localhost:", StringComparison.Ordinal));
@@ -1359,9 +1355,8 @@ public sealed class InstalledDesktopShowcaseCases
         InstalledProduct product, DesktopTestSession session)
     {
         var databasePath = session.DatabasePath;
-        using (var secondGui = new Process { StartInfo = session.CreateStartInfo(secondInstance: true) })
+        using (var secondGui = session.Start(product.ApplicationPath, secondInstance: true))
         {
-            Assert.True(secondGui.Start());
             var stdoutTask = secondGui.StandardOutput.ReadToEndAsync();
             var stderrTask = secondGui.StandardError.ReadToEndAsync();
             await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));

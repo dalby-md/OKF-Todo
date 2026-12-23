@@ -495,16 +495,6 @@ if (-not [string]::IsNullOrWhiteSpace($Filter)) {
 }
 $effectiveFilter = $filterClauses -join '&'
 
-if (-not $SkipDesktopSmoke -and $effectiveFilter -notmatch 'Category!=DesktopSmoke') {
-    $openWindows = @(Get-Process -Name 'Okf-Todo' -ErrorAction SilentlyContinue | Where-Object {
-        try { $_.MainWindowHandle -ne [IntPtr]::Zero }
-        catch { $false }
-    })
-    if ($openWindows.Count -gt 0) {
-        Write-Warning 'OKF Todo can stay open. Changes to personal data or settings during a desktop test will fail its isolation check.'
-    }
-}
-
 $dotnetArgs = @(
     'test'
     $testProjectPath

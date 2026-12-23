@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using OkfTodo.TestSupport;
 
 namespace Okf_Todo.Tests;
@@ -17,14 +19,15 @@ public sealed class DesktopTestIsolationTests : IDisposable
     [Fact]
     public void MissingUnmarkedOrMismatchedInstallationsAreRejectedBeforeLaunch()
     {
+        using var session = new DesktopTestSession();
         var host = Path.Combine(root, "Okf-Todo.exe");
         var dll = Path.ChangeExtension(host, ".dll");
         File.Copy(typeof(DesktopTestIsolationTests).Assembly.Location, host);
-        Assert.Throws<InvalidOperationException>(() => new DesktopTestSession(host));
+        Assert.Throws<InvalidOperationException>(() => session.CreateStartInfo(host));
         File.Copy(typeof(DesktopTestIsolationTests).Assembly.Location, dll);
-        Assert.Throws<InvalidOperationException>(() => new DesktopTestSession(host));
+        Assert.Throws<InvalidOperationException>(() => session.CreateStartInfo(host));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Okf-Todo.dll"), dll, overwrite: true);
-        Assert.Throws<InvalidOperationException>(() => new DesktopTestSession(host));
+        Assert.Throws<InvalidOperationException>(() => session.CreateStartInfo(host));
     }
 
     [Fact]
@@ -33,16 +36,16 @@ public sealed class DesktopTestIsolationTests : IDisposable
         if (!OperatingSystem.IsWindows()) return;
         var app = Path.Combine(AppContext.BaseDirectory, "Okf-Todo.exe");
         string testRoot;
-        using (var session = new DesktopTestSession(app))
-        using (var other = new DesktopTestSession(app))
+        using (var session = new DesktopTestSession())
+        using (var other = new DesktopTestSession())
         {
             testRoot = session.Root;
             Assert.NotEqual(testRoot, other.Root);
             Assert.Equal(Path.Combine(testRoot, "desktop.db"), session.DatabasePath);
             Assert.Equal(Path.Combine(testRoot, "app-preferences.json"), session.PreferencesPath);
             Assert.False(File.Exists(session.DatabasePath));
-            var first = session.CreateStartInfo(9222);
-            var second = session.CreateStartInfo(secondInstance: true);
+            var first = session.CreateStartInfo(app, 9222);
+            var second = session.CreateStartInfo(app, secondInstance: true);
             var args = first.ArgumentList.ToArray();
             Assert.Equal(session.DatabasePath, Photino.Okf_Todo.Program.ResolveDatabasePath(args, isOkfCommandMode: false));
             Assert.Equal(session.PreferencesPath, Photino.Okf_Todo.Program.ResolvePreferencesPath(args));
@@ -71,46 +74,108 @@ public sealed class DesktopTestIsolationTests : IDisposable
     [InlineData("Backups/okf-todo-daily-2026-01-01.db", "delete")]
     [InlineData("Backups/okf-todo-latest.db", "edit")]
     [InlineData("Backups/manual.db", "create")]
-    public void PersonalChangesFailTheTestAndAreNeverUndone(string relativePath, string operation)
+    public void ChangesOutsideTheSessionDoNotFailTestsOrGetRolledBack(string relativePath, string operation)
     {
         var path = Path.Combine(root, relativePath);
-        if (operation != "create")
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, "old");
-        }
-        var guard = new PersonalFileGuard(root);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        if (operation == "delete") File.Delete(path);
-        else File.WriteAllText(path, "new personal contents");
+        if (operation != "create") File.WriteAllText(path, "old");
 
-        var failure = Assert.Throws<InvalidOperationException>(guard.Dispose);
-        Assert.Contains(Path.GetFileName(path), failure.Message);
+        string testRoot;
+        using (var session = new DesktopTestSession())
+        {
+            testRoot = session.Root;
+            File.WriteAllText(session.DatabasePath, "private data");
+            if (operation == "delete") File.Delete(path);
+            else File.WriteAllText(path, "personal change");
+            session.VerifyStorage();
+            Assert.Equal("private data", File.ReadAllText(session.DatabasePath));
+        }
+
+        Assert.False(Directory.Exists(testRoot));
         if (operation == "delete") Assert.False(File.Exists(path));
-        else Assert.Equal("new personal contents", File.ReadAllText(path));
+        else Assert.Equal("personal change", File.ReadAllText(path));
     }
 
     [Fact]
-    public void GuardChecksForChangesEvenWhenTheTestThrows()
+    public void FailedTestPreservesTheOriginalErrorAndConcurrentEdits()
     {
         var path = Path.Combine(root, "app-preferences.json");
+        string? testRoot = null;
         void FailingTest()
         {
-            using var guard = new PersonalFileGuard(root);
+            using var session = new DesktopTestSession();
+            testRoot = session.Root;
             File.WriteAllText(path, "personal change");
             throw new IOException("Simulated desktop failure");
         }
-        var failure = Assert.Throws<InvalidOperationException>(FailingTest);
-        Assert.Contains("app-preferences.json", failure.Message);
+        var failure = Assert.Throws<IOException>(FailingTest);
+        Assert.Equal("Simulated desktop failure", failure.Message);
+        Assert.False(Directory.Exists(testRoot));
         Assert.Equal("personal change", File.ReadAllText(path));
     }
 
-    [Fact]
-    public void GuardAllowsUnrelatedFilesAndDoesNotNeedToOpenTheDatabase()
+    [Theory]
+    [InlineData("database")]
+    [InlineData("preferences")]
+    [InlineData("profile")]
+    [InlineData("missing")]
+    [InlineData("duplicate")]
+    public void RejectsMisdirectedOrAmbiguousLaunchArguments(string change)
     {
-        using var locked = File.Create(Path.Combine(root, "okf-todo.db"));
-        using var guard = new PersonalFileGuard(root);
-        File.WriteAllText(Path.Combine(root, "unrelated.log"), "normal activity");
+        using var session = new DesktopTestSession();
+        var info = LaunchOptions(session);
+        session.ValidateLaunch(info, secondInstance: false);
+        switch (change)
+        {
+            case "database": info.ArgumentList[1] = Path.Combine(root, "okf-todo.db"); break;
+            case "preferences": info.ArgumentList[3] = Path.Combine(root, "app-preferences.json"); break;
+            case "profile": info.Environment["WEBVIEW2_USER_DATA_FOLDER"] = root; break;
+            case "missing": info.ArgumentList.RemoveAt(3); break;
+            case "duplicate": info.ArgumentList.Add("--database-path"); info.ArgumentList.Add(session.DatabasePath); break;
+        }
+        Assert.Throws<InvalidOperationException>(() => session.ValidateLaunch(info, secondInstance: false));
+        Assert.Empty(Directory.GetFileSystemEntries(root));
+    }
+
+    [Theory]
+    [InlineData("backupDirectory")]
+    [InlineData("autoBackupDirectory")]
+    [InlineData("AutoBackupDirectory")]
+    public void RejectsExternalBackupDestinationsBeforeLaunchAndAtVerification(string field)
+    {
+        using var session = new DesktopTestSession();
+        var preferences = JsonNode.Parse(File.ReadAllText(session.PreferencesPath))!.AsObject();
+        preferences[field] = root;
+        File.WriteAllText(session.PreferencesPath, preferences.ToJsonString());
+        var info = LaunchOptions(session);
+        Assert.Throws<InvalidOperationException>(() => session.ValidateLaunch(info, secondInstance: false));
+        File.WriteAllText(session.DatabasePath, "private data");
+        Assert.Throws<InvalidOperationException>(() => session.VerifyStorage());
+        Assert.Empty(Directory.GetFileSystemEntries(root));
+    }
+
+    [Fact]
+    public void SecondWindowChecksTheSamePrivateDatabaseAndRequiresUnusedSettings()
+    {
+        using var session = new DesktopTestSession();
+        var info = LaunchOptions(session);
+        info.ArgumentList[3] = Path.Combine(session.SecondPreferencesDirectory, "prefs.json");
+        info.Environment["WEBVIEW2_USER_DATA_FOLDER"] = Path.Combine(session.Root, "second-profile");
+        Assert.Throws<InvalidOperationException>(() => session.ValidateLaunch(info, secondInstance: true));
+        File.WriteAllText(session.DatabasePath, "private data");
+        session.ValidateLaunch(info, secondInstance: true);
+        Directory.CreateDirectory(session.SecondPreferencesDirectory);
+        Assert.Throws<InvalidOperationException>(() => session.ValidateLaunch(info, secondInstance: true));
+    }
+
+    private static ProcessStartInfo LaunchOptions(DesktopTestSession session)
+    {
+        var info = new ProcessStartInfo
+        {
+            ArgumentList = { "--database-path", session.DatabasePath, "--preferences-path", session.PreferencesPath }
+        };
+        info.Environment["WEBVIEW2_USER_DATA_FOLDER"] = Path.Combine(session.Root, "profile");
+        return info;
     }
 
     public void Dispose() => Directory.Delete(root, recursive: true);

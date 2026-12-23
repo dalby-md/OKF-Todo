@@ -29,7 +29,7 @@ public sealed class InstalledDesktopSmokeCases
         try
         {
             var product = InstalledProduct.Load();
-            using var session = new DesktopTestSession(product.ApplicationPath);
+            using var session = new DesktopTestSession();
             var databasePath = session.DatabasePath;
             var cdpPort = ReserveLoopbackPort();
             var logLines = new ConcurrentQueue<string>();
@@ -38,8 +38,6 @@ public sealed class InstalledDesktopSmokeCases
 
             try
             {
-                var startInfo = session.CreateStartInfo(cdpPort);
-                appProcess = new Process { StartInfo = startInfo };
                 DataReceivedEventHandler onOutput = (_, args) =>
                 {
                     if (args.Data is null)
@@ -53,10 +51,7 @@ public sealed class InstalledDesktopSmokeCases
                         uiLoadingTcs.TrySetResult(args.Data);
                     }
                 };
-                appProcess.OutputDataReceived += onOutput;
-                appProcess.ErrorDataReceived += onOutput;
-
-                Assert.True(appProcess.Start());
+                appProcess = session.Start(product.ApplicationPath, onOutput, cdpPort);
                 appProcess.BeginOutputReadLine();
                 appProcess.BeginErrorReadLine();
 
@@ -70,6 +65,7 @@ public sealed class InstalledDesktopSmokeCases
                 }
 
                 Assert.Same(uiLoadingTcs.Task, completed);
+                session.VerifyStorage();
                 Assert.Contains(
                     logLines,
                     line => line.Contains("Static UI is ready at http://localhost:", StringComparison.Ordinal));
@@ -77,9 +73,8 @@ public sealed class InstalledDesktopSmokeCases
                 await WaitForVisibleWindowAndLoadedPageAsync(appProcess, cdpPort);
 
                 // Confirm a second desktop launch against the same database exits immediately without starting a UI server.
-                using (var secondGui = new Process { StartInfo = session.CreateStartInfo(secondInstance: true) })
+                using (var secondGui = session.Start(product.ApplicationPath, secondInstance: true))
                 {
-                    Assert.True(secondGui.Start());
                     var secondStdoutTask = secondGui.StandardOutput.ReadToEndAsync();
                     var secondStderrTask = secondGui.StandardError.ReadToEndAsync();
                     await secondGui.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
