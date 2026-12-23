@@ -135,19 +135,35 @@ public sealed partial class NewTaskDialogUiTests
         });
     }
 
-    [Fact]
-    public async Task ListPicker_RestoresFinishedGroupAndFallsBackWhenRememberedTaskIsGone()
+    private static async Task<int> CreateStarredTaskAsync(UiAppFixture fixture, string title)
     {
-        await RunWorkspaceTestAsync("list-finished", async (page, fixture) =>
+        await fixture.SendBridgeAsync("task.create", new
         {
-            await DismissFirstRunPromptAsync(page);
-            await CreateTaskThroughDialogAsync(page, "Finished star");
-            var finishedId = (await fixture.ReadTaskEvidenceAsync("Finished star")).TaskId;
-            await fixture.SendBridgeAsync("task.star.set", new { id = finishedId, isStarred = true });
+            title,
+            taskTypeCode = "REQUEST",
+            taskPriorityCode = "NORMAL",
+            body = "",
+            bodyFormatCode = "HTML"
+        });
+        var id = (await fixture.ReadTaskEvidenceAsync(title)).TaskId;
+        await fixture.SendBridgeAsync("task.star.set", new { id, isStarred = true });
+        return id;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListPicker_RestoresFinishedGroupAndFallsBackWhenRememberedTaskIsGone(bool keepActiveStar)
+    {
+        int finishedId = 0, activeId = 0;
+        await RunWorkspaceTestAsync("list-finished", prepare: async fixture =>
+        {
+            finishedId = await CreateStarredTaskAsync(fixture, "Finished star");
             await fixture.SendBridgeAsync("task.complete", new { id = finishedId });
-            await CreateTaskThroughDialogAsync(page, "Active star");
-            var activeId = (await fixture.ReadTaskEvidenceAsync("Active star")).TaskId;
-            await fixture.SendBridgeAsync("task.star.set", new { id = activeId, isStarred = true });
+            activeId = await CreateStarredTaskAsync(fixture, "Active star");
+        }, test: async (page, fixture) =>
+        {
+            Assert.Equal("Active star", await page.Locator("#task-title").InputValueAsync());
             await OpenTaskViewAsync(page, "starred", "Starred");
             var toggle = page.Locator("#starred-finished-toggle");
             Assert.Equal("false", await toggle.GetAttributeAsync("aria-expanded"));
@@ -167,11 +183,26 @@ public sealed partial class NewTaskDialogUiTests
             await page.Keyboard.PressAsync("Control+Tab");
             await WaitForFocusedTaskAsync(page, "Active star");
             await fixture.SendBridgeAsync("task.star.set", new { id = finishedId, isStarred = false });
+            if (!keepActiveStar)
+            {
+                await fixture.SendBridgeAsync("task.star.set", new { id = activeId, isStarred = false });
+            }
+
             await page.Keyboard.PressAsync("Control+Tab");
-            await WaitForListScopeAndTaskAsync(page, "Default list", "Active star");
-            await WaitForFocusedTaskAsync(page, "Active star");
+            await WaitForAppIdleAsync(page);
+            Assert.Equal("Default list", await page.Locator("#task-list-switcher option:checked").TextContentAsync());
             Assert.Equal("Starred", await page.Locator("#task-list-title").TextContentAsync());
             Assert.True(await toggle.IsHiddenAsync());
+            if (keepActiveStar)
+            {
+                await WaitForFocusedTaskAsync(page, "Active star");
+            }
+            else
+            {
+                Assert.Empty(await page.Locator("#task-list .task-row").AllAsync());
+                Assert.True(await page.Locator("#task-form").IsHiddenAsync());
+                Assert.Equal("task-list", await page.EvaluateAsync<string>("document.activeElement.id"));
+            }
         });
     }
 

@@ -114,12 +114,18 @@ public sealed partial class NewTaskDialogUiTests
         await page.Locator("#new-task-button").ClickAsync();
         await page.Locator("#new-task-title-input").FillAsync(title);
         await page.Locator("#new-task-save-button").ClickAsync();
-        await page.Locator("#new-task-overlay").WaitForAsync(new LocatorWaitForOptions
-        {
-            State = WaitForSelectorState.Hidden
-        });
+        // A failed save leaves the dialog open for correction. Waiting for it to close
+        // would hide the actual failure behind a Playwright timeout.
         await WaitForAppIdleAsync(page);
-        Assert.Equal("Saved", await page.Locator("#save-status").TextContentAsync());
+        var status = await page.Locator("#save-status").TextContentAsync();
+        if (await page.Locator("#new-task-overlay").IsVisibleAsync())
+        {
+            var validation = page.Locator("#new-task-error");
+            var reason = await validation.IsVisibleAsync() ? await validation.TextContentAsync() : status;
+            throw new InvalidOperationException($"New task dialog stayed open after Create task. {reason}");
+        }
+
+        Assert.Equal("Saved", status);
     }
 
     /// <summary>

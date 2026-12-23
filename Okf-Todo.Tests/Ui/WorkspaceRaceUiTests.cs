@@ -31,6 +31,63 @@ public sealed partial class NewTaskDialogUiTests
     }
 
     [Fact]
+    public async Task WorkspaceRace_InvalidCreateReportsInlineValidation()
+    {
+        await RunWorkspaceTestAsync("create-invalid", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CreateTaskThroughDialogAsync(page, "   "));
+            Assert.Contains("Title is required.", error.Message);
+            Assert.Equal("new-task-title-input", await page.EvaluateAsync<string>("document.activeElement.id"));
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_RejectedCreateReportsTheBridgeError()
+    {
+        await RunWorkspaceTestAsync("create-rejected", async (page, _) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await page.EvaluateAsync("""
+                () => {
+                  const send = window.chrome.webview.postMessage
+                  window.chrome.webview.postMessage = message => {
+                    if (JSON.parse(message).type === 'task.create')
+                      throw new Error('Test bridge rejected task.create')
+                    send(message)
+                  }
+                }
+                """);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CreateTaskThroughDialogAsync(page, "Rejected task"));
+            Assert.Contains("Test bridge rejected task.create", error.Message);
+            Assert.True(await page.Locator("#new-task-save-button").IsEnabledAsync());
+        });
+    }
+
+    [Fact]
+    public async Task WorkspaceRace_CreateWaitsForTheSavedTaskBeforeOpeningStarred()
+    {
+        await RunWorkspaceTestAsync("create-delayed", async (page, fixture) =>
+        {
+            await DismissFirstRunPromptAsync(page);
+            await HoldNextReplyAsync(page, "task.get");
+            var creation = CreateTaskThroughDialogAsync(page, "Delayed task");
+            await WaitForHeldReplyAsync(page);
+            Assert.True(await page.Locator("#new-task-overlay").IsVisibleAsync());
+            Assert.True(await page.Locator("#new-task-save-button").IsDisabledAsync());
+            Assert.False(creation.IsCompleted);
+            await ReleaseReplyAsync(page);
+            await creation;
+            var id = (await fixture.ReadTaskEvidenceAsync("Delayed task")).TaskId;
+            await fixture.SendBridgeAsync("task.star.set", new { id, isStarred = true });
+            await OpenTaskViewAsync(page, "starred", "Starred");
+            Assert.Equal("Delayed task", await page.Locator("#task-title").InputValueAsync());
+        });
+    }
+
+    [Fact]
     public async Task WorkspaceRace_ChangingEditorKeepsWorkspaceBusyDuringInitialization()
     {
         await RunWorkspaceTestAsync("editor-loading-race", async (page, _) =>
