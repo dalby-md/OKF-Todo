@@ -15,7 +15,7 @@ description: Draft, rewrite and proofread prose in Søren's plain, concrete hous
 
 ## Writing rules
 
-1. State the main point early. Say what a tool is and does before its architecture or philosophy.
+1. State the main point early. Say what a tool is and does before its architecture or philosophy. When you introduce a part, first say what is missing without it, then what it does: "The site already has the answers. What it needs is a way to tell which one fits the question."
 2. Name who performs each action: the person, the AI assistant, the application or the service.
 3. Use concrete verbs and say what someone can actually do, instead of abstract claims.
 4. Explain necessary jargon on first use, and cut terms that add no precision.
