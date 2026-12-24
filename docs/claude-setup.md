@@ -43,14 +43,13 @@ Three safeguards enforce synchronization:
 See [Maintainer workstation setup](workstation-setup.md#2-repository-instructions-and-skills)
 for the list of repository skills.
 
-## 3. Personal skills and new-machine restore
+## 3. Personal skills on a new PC
 
-Personal skills used alongside this repository (such as `domain-modeling`,
-`grilling`, `grill-with-docs`, `drawio-skill`, `silent-breakage-audit`, and
-`skill-trigger-test`), project memories, and scheduled prompts live in
-`%USERPROFILE%\.claude\` and are backed up in the maintainer's private
-`C:\git\claude-config` repository. Follow `C:\git\claude-config\README.md` and
-`%USERPROFILE%\.claude\SETUP.md` to restore them on a new PC.
+Claude Code keeps personal skills in `%USERPROFILE%\.claude\skills`.
+Check that the skills you use, such as `domain-modeling` and `drawio-skill`,
+are available in a new session. Check personal instructions, project
+memory and scheduled prompts under `%USERPROFILE%\.claude`.
+The maintainer's checklist is in `%USERPROFILE%\.claude\SETUP.md`.
 
 ## 4. MCP servers and desktop features
 
@@ -74,7 +73,7 @@ Personal skills used alongside this repository (such as `domain-modeling`,
 - [ ] `git config --get core.hooksPath` prints `.githooks`.
 - [ ] In a new session in the repository, `/mcp` (or `claude mcp list` if the
   CLI is installed) shows your configured MCP servers connected, and asking the
-  session to list its skills includes all seven repository skills.
+  session to list its skills includes all repository skills.
 - [ ] If `drawio-skill` is installed, `python3 --version` prints a version
   (without opening Microsoft Store) and
   `python "$env:USERPROFILE\.claude\skills\drawio-skill\scripts\diagramctl.py" doctor --probe`

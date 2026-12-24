@@ -22,7 +22,7 @@ to OKF Todo as an end user, see [AI assistants](ai-assistants.md) and
 
 Codex reads `AGENTS.md` and `.agents/skills` directly from the repository; see
 [Maintainer workstation setup](workstation-setup.md#2-repository-instructions-and-skills)
-for the seven repository skills. Whenever you edit `.agents/skills`, run
+for the repository skills. Whenever you edit `.agents/skills`, run
 `.\tools\sync-claude-skills.ps1` so `.claude/skills` stays synchronized.
 
 Mark the repository folder as trusted in `%USERPROFILE%\.codex\config.toml`
@@ -34,20 +34,14 @@ open:
 trust_level = "trusted"
 ```
 
-## 3. Personal skills and new-machine restore
+## 3. Personal skills on a new PC
 
-Personal instructions, rules, memories, and user-level skills in
-`%USERPROFILE%\.agents\skills` and `%USERPROFILE%\.codex\skills` (such as
-`domain-modeling`, `grilling`, `excalidraw-skill`, `drawio-skill`, `find-skills`,
-`silent-breakage-audit`, and `skill-trigger-test`) are backed up in the
-maintainer's private `C:\git\claude-config` repository. Put new personal skills
-in `%USERPROFILE%\.agents\skills` rather than deprecated `.codex\skills`.
+Install new personal skills under `%USERPROFILE%\.agents\skills`. Check
+`%USERPROFILE%\.codex\skills` for existing skills you also use on this PC.
 
-On a new machine, start Codex once so it writes its own app-managed entries in
-`config.toml`, then follow `C:\git\claude-config\README.md` to restore the skill
-and memory folders and merge the desired sections from
-`codex\config.sanitized.toml` (never overwrite app-managed `node_repl` or
-versioned desktop plugin entries from another PC).
+Start Codex once before editing `%USERPROFILE%\.codex\config.toml`.
+Configure the MCP servers you need and keep the app-managed `node_repl`
+and desktop plugin entries that Codex created on this PC.
 
 ## 4. MCP servers
 
@@ -85,6 +79,6 @@ the [`okf-todo-connect` skill](../skills/okf-todo-connect/SKILL.md).
 ## 5. Check the setup
 
 Run `codex mcp list`, then start a Codex session in the repository and ask it to
-list its active skills and MCP servers. Confirm all seven repository skills
+list its active skills and MCP servers. Confirm all repository skills
 appear and complete the build/test checks in
 [Maintainer workstation setup](workstation-setup.md#1-build-test-and-release-tools).

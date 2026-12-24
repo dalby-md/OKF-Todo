@@ -16,7 +16,6 @@ It is mastered in DalbyWeb and copied to OKF-Todo with `tools\publish-shared-ski
 - **Edit only after Søren's yes.** Never commit or push.
 - **Scheduled or unattended runs only report.** List the gaps in the run's report; never edit a skill.
 - **Fix the source of a fact.** If the fact belongs in a runbook, a repository guide or AGENTS.md, propose the change there, and let the skill point to it rather than copy it.
-- **Prose in house style:** write the new wording with the `proofread` skill.
 
 ## 1. Compare the run with the skill
 

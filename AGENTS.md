@@ -76,7 +76,7 @@ dotnet test .\Okf-Todo.InstalledContractTests\Okf-Todo.InstalledContractTests.cs
 - Work in small vertical slices (one feature per change) and keep local data portable.
 - Leave changes uncommitted by default; commit or push only when explicitly instructed by the user.
 - Never switch away from the `main` branch unless Søren explicitly gives permission. This includes creating a new branch and switching to it.
-- **Agent references:** read `docs/agents/domain.md` before exploring the codebase, `docs/agents/issue-tracker.md` before reading/writing GitHub Issues, `docs/agents/triage-labels.md` before triaging, and `.agents/skills/proofread/SKILL.md` before writing or editing any prose (`proofread` master lives in DalbyWeb; edits here are pulled back there).
+- **Agent references:** read `docs/agents/domain.md` before exploring the codebase, `docs/agents/issue-tracker.md` before reading/writing GitHub Issues, and `docs/agents/triage-labels.md` before triaging.
 - **Repository skill sync:** `.agents/skills` is the source of truth and `.claude/skills` is a committed copy for Claude Code. Never edit `.claude/skills` directly; run `.\tools\sync-claude-skills.ps1` after any `.agents/skills` edit and confirm `.\tools\sync-claude-skills.ps1 -Check` passes (enforced by `.githooks/pre-commit` once `git config core.hooksPath .githooks` is set, CI, and `ClaudeSkillsCopyTests`). When a doc procedure becomes a skill, remove the duplicate procedure from `docs/` and leave a pointer. When adding, removing, renaming, or repurposing a skill, update `docs/skills.md` in DalbyWeb (or report that it needs updating).
 
 ## When Finishing A Task

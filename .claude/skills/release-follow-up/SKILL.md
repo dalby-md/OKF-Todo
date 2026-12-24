@@ -18,7 +18,6 @@ Sources:
 - **Never commit or push**, in OKF-Todo or DalbyWeb.
 - **Check, don't assume.** A version in `server.json` or a file in `docs/release-notes/` is not proof that anything is published. Check every public place.
 - **No tracking parameters** in any link.
-- **Release notes in house style:** write them with the `proofread` skill.
 - **Commands Søren runs:** give each in its own code block, starting with `cd C:\git\OKF-Todo;`, with no `PS …>` prompt and no output lines. PowerShell runs every pasted line as a command: on the 1.0.4 release, pasted terminal output ran an old `-Draft` command again (the dirty-tree check stopped it). When he reports an error, read his terminal before answering.
 
 ## 0. Find the version and where it stands

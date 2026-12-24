@@ -67,7 +67,7 @@ succeeds:
 
 ## 2. Repository instructions and skills
 
-All coding agents share one instruction source and seven repository skills
+All coding agents use the same instructions and skills
 committed in this repository:
 
 - `AGENTS.md` holds the repository rules (`CLAUDE.md` imports it with
@@ -85,21 +85,15 @@ committed in this repository:
 | `photino-diagnostics` | Diagnose build, startup, static-asset, or JS/.NET bridge failures |
 | `photino-feature` | Add or change a Photino desktop feature cleanly |
 | `photino-packaging` | Package, publish, and verify self-contained release payloads |
-| `proofread` | Write and proofread Help, READMEs, release notes, and docs in house style |
 | `release-follow-up` | Verify and update every public release destination after a version is built |
 | `skill-gap-review` | Compare a completed skill run with the skill text and propose concrete fixes |
 
 ## 3. Moving personal assistant configuration to another PC
 
-Personal instructions, user-level skills (such as `domain-modeling`, `grilling`,
-`silent-breakage-audit`, and `skill-trigger-test`), memories, scheduled prompts,
-and sanitized MCP configurations across Claude Code, Codex, Gemini CLI, and
-Antigravity are backed up outside this repository in the maintainer's private
-`C:\git\claude-config` repository (`backup.ps1`, checked by `check-backup.ps1`).
-The complete cross-project skill inventory is maintained in DalbyWeb's
-`docs/skills.md`.
+A fresh clone includes the project instructions and skills. Set up personal
+instructions, user skills and MCP connections separately on the new PC.
+DalbyWeb lists the skills for both projects in `docs/skills.md`.
 
-On a new machine, clone `C:\git\claude-config` and follow its `README.md`
-restore steps before running the assistant-specific checks in
+Follow the checks for each assistant you use in
 [Claude Code setup](claude-setup.md), [Codex setup](codex-setup.md), and
 [Antigravity and Gemini setup](antigravity-setup.md).

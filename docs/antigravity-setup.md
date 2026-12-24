@@ -36,24 +36,15 @@ Signing in with your Google account in Antigravity restores your plan, quota,
 and model access, while plugins, local MCP configurations, automations, and
 conversation history stay local to the PC.
 
-The maintainer's private `C:\git\claude-config` backup (`backup.ps1`) mirrors
-`%USERPROFILE%\.gemini\config\plugins` (such as `migrated-settings` and
-`chrome-devtools-plugin`), `sidecars`, `%USERPROFILE%\.agents\skills`, and
-optional loose customizations, and writes secret-redacted copies of
-`mcp_config.json` and `settings.json` (`*.sanitized.json`).
-
-On a new Windows PC:
-
-1. Install Antigravity (and Node.js / Python 3 from
-   [Maintainer workstation setup](workstation-setup.md)), start Antigravity
-   once, and sign in.
-2. Restore the `gemini\` and `agents\` folders from `C:\git\claude-config` using
-   the `robocopy` / `Copy-Item` commands in `C:\git\claude-config\README.md`.
-   Do not copy or overwrite `%USERPROFILE%\.gemini\config\config.json` by hand.
-3. Reconstruct `%USERPROFILE%\.gemini\config\mcp_config.json` and each
-   `%USERPROFILE%\.gemini\config\plugins\<plugin>\mcp_config.json` from their
-   `mcp_config.sanitized.json` files, filling in any `"<redacted>"` values (such
-   as `EXPRESS_SERVER_URL` and `ENABLE_CANVAS_SYNC` for `excalidraw`).
+1. Install Antigravity and the tools listed in
+   [Maintainer workstation setup](workstation-setup.md). Start Antigravity
+   and sign in.
+2. Install the plugins and personal skills you need. If Claude Code or Codex
+   is already set up on this PC, you can use `migrate-agent-settings` to
+   import rules, skills and MCP servers into
+   `%USERPROFILE%\.gemini\config\plugins\migrated-settings\`.
+3. Configure the MCP servers and scheduled automations you use. Let the app
+   manage `%USERPROFILE%\.gemini\config\config.json`.
 4. Check executable paths in `mcp_config.json` if your Windows user profile path
    changed:
    - For OKF Todo's own MCP server, either use the username-independent
@@ -62,19 +53,13 @@ On a new Windows PC:
      [`okf-todo-connect` skill](../skills/okf-todo-connect/SKILL.md) to refresh
      the path for the new machine.
 5. Restart Antigravity, open **Plugins** in the sidebar to confirm your plugins
-   are enabled and reconnect any OAuth-backed Marketplace plugins, and re-enable
-   any restored scheduled automations in the Automations view (restored sidecars
-   start disabled).
-
-*(Alternative without `claude-config`)*: If `~/.claude` and `~/.codex` are
-already set up on a machine, ask Antigravity to run its built-in
-`migrate-agent-settings` skill to import rules, skills, and MCP servers into
-`%USERPROFILE%\.gemini\config\plugins\migrated-settings\`.
+   are enabled, reconnect any OAuth-backed Marketplace plugins and check
+   your schedules in the Automations view.
 
 ## 4. Check the setup
 
 - [ ] Open `c:\git\Okf-Todo` in Antigravity and start a new conversation. Check
-  that all seven repository skills from
+  that all repository skills from
   [Maintainer workstation setup](workstation-setup.md#2-repository-instructions-and-skills)
   and your personal plugin skills are available.
 - [ ] Open **Additional Options (...) → MCP Servers** (or **Plugins →

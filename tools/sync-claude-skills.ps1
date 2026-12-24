@@ -96,11 +96,45 @@ if ($Check) {
     exit 1
 }
 
-if (Test-Path $target) {
-    Remove-Item $target -Recurse -Force
+# Windows can lock a skill folder while its files are still writable.
+# Copy first so a locked directory cannot leave unrelated skills missing.
+$sourceFiles = @(Get-RelativeFiles $source)
+if ($sourceFiles.Count -eq 0) {
+    throw "No skill files found in $source. The existing copy was left alone."
 }
 
-New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
-Copy-Item $source $target -Recurse
+# Never write through a link in the generated tree.
+if (Test-Path -LiteralPath $target) {
+    $rootItem = Get-Item -LiteralPath $target -Force
+    if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        (Get-ChildItem -LiteralPath $target -Recurse -Force -Attributes ReparsePoint)) {
+        throw "Unexpected link in $target. Check the generated skill folders."
+    }
+}
+
+foreach ($file in $sourceFiles) {
+    $destination = Join-Path $target $file
+    [IO.Directory]::CreateDirectory((Split-Path -Parent $destination)) | Out-Null
+    [IO.File]::Copy((Join-Path $source $file), $destination, $true)
+}
+
+foreach ($file in (Get-RelativeFiles $target)) {
+    if ($sourceFiles -notcontains $file) {
+        Remove-Item -LiteralPath (Join-Path $target $file) -Force
+    }
+}
+
+# An empty directory contains no skill. Leave it for the next run if it is in use.
+Get-ChildItem -LiteralPath $target -Directory -Recurse | Sort-Object FullName -Descending | ForEach-Object {
+    $folder = $_.FullName
+    if (-not (Get-ChildItem -LiteralPath $folder -Force)) {
+        try {
+            [IO.Directory]::Delete($folder, $false)
+        }
+        catch [IO.IOException] {
+            Write-Warning "Could not remove empty directory: $folder"
+        }
+    }
+}
 
 Write-Output "Copied $(@(Get-RelativeFiles $target).Count) files to .claude\skills."
