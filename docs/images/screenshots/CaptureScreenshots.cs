@@ -139,12 +139,17 @@ public sealed partial class NewTaskDialogUiTests
         await Capture("04-keep-the-details-together.png");
         await page.Locator("#task-title").ScrollIntoViewIfNeededAsync();
         await page.Locator("#settings-button").ClickAsync();
+        await page.Locator("[data-preference-section='appearance']").ClickAsync();
         await page.Locator("[data-preference-select='color-scheme'] [data-value='DARK']").ClickAsync();
         await page.Locator("#settings-close-button").ClickAsync();
         await Capture("05-work-in-dark-mode.png");
         await page.Locator("#settings-button").ClickAsync();
+        await page.Locator("[data-preference-section='appearance']").ClickAsync();
         await page.Locator("[data-preference-select='color-scheme'] [data-value='LIGHT']").ClickAsync();
         await page.Locator("[data-preference-section='database']").ClickAsync();
+        // Keep the temporary test directory and Windows account out of public artwork.
+        await page.Locator("#auto-backup-directory:not(:empty)").EvaluateAsync(
+            "(el, path) => el.textContent = path", @"C:\Users\you\AppData\Local\Okf-Todo\Backups");
         await Capture("06-protect-your-local-work.png");
     }
 
